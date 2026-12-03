@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#080d1b">
+  <title>Xạ thủ gõ phím · Cam&amp;Coca</title>
+  <link rel="icon" href="assets/images/brand/favicon-orange.png">
+  <link rel="stylesheet" href="assets/css/typing-shooter.css?v=3">
+  <script type="module" src="assets/js/typing-shooter.js?v=3"></script>
+</head>
+<body>
+  <header class="top wrap">
+    <a class="brand" href="index.html"><img src="assets/images/brand/favicon-orange.png" alt="" width="34" height="34">Cam&amp;Coca</a>
+    <a class="back" href="index.html">← Trang chủ</a>
+  </header>
+  <main class="wrap">
+    <section class="intro" aria-labelledby="game-title">
+      <div>
+        <h1 id="game-title">Xạ thủ <span>gõ phím</span></h1>
+        <p>Gõ pinyin hoặc nghĩa để bảo vệ phi thuyền trước làn sóng chữ Hán.</p>
+      </div>
+      <div class="record"><span>Kỷ lục cá nhân</span><strong id="record">0</strong></div>
+    </section>
+    <div class="layout">
+      <section class="console" aria-label="Màn chơi">
+        <div class="hud">
+          <div><small>Đợt</small><strong id="wave">— / 6</strong></div>
+          <div><small>Điểm</small><strong id="score">0</strong></div>
+          <div><small>Chuỗi đúng</small><strong id="combo">0</strong></div>
+          <div><small>Máu</small><strong id="health">3 / 5</strong></div>
+          <button class="subtle expand" id="expand" aria-pressed="false" type="button">Mở rộng</button>
+          <button class="subtle" id="pause" type="button" disabled>Tạm dừng</button>
+        </div>
+        <div class="arena" id="arena" data-map="azure" aria-label="Khu vực mục tiêu">
+          <picture class="landscape" aria-hidden="true">
+            <source media="(max-width: 760px)" srcset="assets/images/typing-shooter/azure-mobile.webp">
+            <img src="assets/images/typing-shooter/azure.webp" width="1536" height="1024" alt="" fetchpriority="high">
+          </picture>
+          <div class="zone"><span></span><b id="map-name">Quỹ đạo Lam</b></div>
+          <span id="boost-clock" hidden></span>
+          <div class="targets" id="targets"></div>
+          <canvas class="trajectory" id="trajectory" aria-hidden="true"></canvas>
+          <div class="defense" aria-hidden="true"><div class="turret"><img src="assets/images/typing-shooter/fighter-azure.webp" alt="" width="74" height="76"></div></div>
+          <div class="cover" id="cover">
+            <div class="cover-card">
+              <img class="launch-ship" src="assets/images/typing-shooter/fighter-azure.webp" alt="" width="210" height="220">
+              <h2 id="cover-title">Sẵn sàng xuất kích?</h2>
+              <p id="cover-copy">Vượt 6 đợt tấn công, từ Quỹ đạo Lam tới Tâm Ngân Hà.</p>
+              <button class="primary" id="start" type="button">Xuất kích <span aria-hidden="true">→</span></button>
+              <button class="pause-exit" id="exit-overlay" type="button" hidden>Kết thúc lượt</button>
+            </div>
+          </div>
+        </div>
+        <form class="answer" id="answer-form">
+          <label for="answer">Đáp án</label>
+          <div class="answer-row">
+            <input id="answer" type="text" placeholder="Ví dụ: ni hao" maxlength="160" enterkeyhint="send" autocapitalize="off" autocomplete="off" spellcheck="false" disabled>
+            <button class="primary" id="fire" type="submit" disabled>Bắn <kbd>↵</kbd></button>
+          </div>
+          <p id="feedback" class="feedback" role="status">Gõ đúng để bắn trúng. Nhấn Enter để xác nhận ngay.</p>
+        </form>
+      </section>
+      <aside class="panel setup" id="setup">
+        <h2>Thiết lập trận</h2>
+        <div class="settings">
+          <label>Cấp từ vựng
+            <select id="level"><option value="1">HSK 1</option><option value="2">HSK 2</option><option value="3">HSK 3</option><option value="4">HSK 4</option><option value="5">HSK 5</option><option value="6">HSK 6</option></select>
+          </label>
+          <label>Trả lời bằng
+            <select id="mode"><option value="pinyin">Pinyin</option><option value="meaning">Nghĩa tiếng Việt</option></select>
+          </label>
+          <label>Tốc độ
+            <select id="pace"><option value="relaxed">Thư thả</option><option value="standard" selected>Tiêu chuẩn</option><option value="fast">Thử thách</option></select>
+          </label>
+        </div>
+        <h2 class="items-title">Kho vật phẩm</h2>
+        <ul class="items">
+          <li><span class="item-icon heart-icon" aria-hidden="true">♥</span><div><strong>Hồi máu</strong><small>Nhặt tim để hồi 1 máu, tối đa 5.</small></div></li>
+          <li><img class="item-icon bomb" src="assets/images/typing-shooter/plasma.webp" alt="" width="48" height="48"><div><strong>Bom</strong><small>Gõ đúng hai từ trên bom để quét sạch màn hình.</small></div></li>
+          <li><img class="item-icon barrel" src="assets/images/typing-shooter/emitter.webp" alt="" width="48" height="48"><div><strong>Thêm nòng</strong><small>Mỗi lõi thêm 1 nòng trong 5 giây, tối đa 3 nòng.</small></div></li>
+        </ul>
+        <p class="pickup-tip">Chạm tim hoặc lõi đang rơi để nhặt. Trên bàn phím, nhấn Shift + Enter để thu vật phẩm sắp biến mất.</p>
+        <button class="subtle quit" id="quit" type="button" hidden>Kết thúc lượt</button>
+      </aside>
+    </div>
+    <section class="panel review" id="review" aria-labelledby="review-title" hidden>
+      <h2 id="review-title">Ôn sau trận</h2><p id="review-summary"></p><ul id="missed"></ul>
+    </section>
+  </main>
+</body>
+</html>
