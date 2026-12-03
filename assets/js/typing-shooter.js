@@ -1,5 +1,5 @@
-import { createFlightEffects } from './typing-flight.js?v=3';
-import { missions as stages, startingHealth, maxHealth, boostDuration, pickupLifetime, flightPath, flightPosition, rollDrop, imageRoot } from './typing-missions.js?v=3';
+import { createFlightEffects, createFlightAudio } from './typing-flight.js?v=9';
+import { missions as stages, startingHealth, maxHealth, boostDuration, pickupLifetime, flightPath, flightPosition, rollDrop, imageRoot } from './typing-missions.js?v=6';
 
 const $ = (id) => document.getElementById(id);
 const ui = Object.fromEntries([
@@ -11,12 +11,20 @@ const ui = Object.fromEntries([
 const reducedFlight = matchMedia('(prefers-reduced-motion: reduce)');
 
 const paceScale = { relaxed: 1.42, standard: 1, fast: .78 };
+const fleet = ['azure', 'belt', 'pillars', 'harbor', 'flare', 'singularity'];
 const mapSource = ui.arena.querySelector('.landscape source');
 const mapImage = ui.arena.querySelector('.landscape img');
 const playerShip = ui.arena.querySelector('.turret img');
+const turret = playerShip.parentElement;
+const guns = Object.fromEntries(['center','left','right'].map(side => {
+  const port = turret.querySelector('.port-' + side);
+  return [side, { port, base: port.querySelector('.gun-base'), tip: port.querySelector('.gun-tip') }];
+}));
+const gunGroups = [[], [guns.center], [guns.left, guns.right], [guns.center, guns.left, guns.right]];
 const formatNumber = new Intl.NumberFormat('vi');
 const dictionaries = new Map();
 const effects = createFlightEffects(ui.trajectory);
+const audio = createFlightAudio();
 const mobileLayout = matchMedia('(max-width:760px), (pointer:coarse) and (max-height:600px)');
 const field = { width: 0, top: 0, left: 0, height: 0, muzzle: 0 };
 let locked;
@@ -28,7 +36,10 @@ function measureField() {
   field.height = ui.targets.clientHeight;
   field.top = ui.targets.offsetTop;
   field.left = ui.targets.offsetLeft;
-  field.muzzle = document.querySelector('.defense').offsetTop + 6;
+  const defense = ui.arena.querySelector('.defense');
+  field.muzzle = defense.offsetTop + defense.offsetHeight * .12;
+  field.pivotX = defense.offsetLeft + defense.offsetWidth / 2;
+  field.pivotY = defense.offsetTop + defense.offsetHeight / 2;
 }
 const fieldObserver = new ResizeObserver(measureField);
 fieldObserver.observe(ui.arena);
@@ -126,19 +137,28 @@ function updateHud() {
   ui.wave.textContent = run ? (run.stage + 1) + ' / ' + stages.length : '— / ' + stages.length;
   ui.score.textContent = formatNumber.format(run?.score || 0);
   ui.combo.textContent = run?.combo || 0;
-  ui.health.textContent = (run?.health ?? startingHealth) + ' / ' + maxHealth;
+  const hp = run?.health ?? startingHealth;
+  ui.health.textContent = '♥'.repeat(hp) + '♡'.repeat(maxHealth - hp);
+  ui.health.setAttribute('aria-label', hp + ' trên ' + maxHealth + ' máu');
+  $('ship-tier').textContent = (run?.tier ?? 0) + 1;
   ui.record.textContent = formatNumber.format(Math.max(savedScore(), run?.score || 0));
+  if (run) {
+    const stage = stages[run.stage];
+    const scouts = run.targets.filter(t => !t.boss && !t.bomb).length;
+    const boss = stage.boss && (!run.bossSent || run.carrier) ? 1 : 0;
+    $('enemy-count').textContent = 'Địch: ' + (stage.count - run.spawned + scouts + boss);
+  }
   syncBarrels();
 }
 
 function syncBarrels() {
   if (run && run.barrels > 1 && run.elapsed >= run.boostUntil) run.barrels = 1;
   const active = run?.barrels > 1;
-  const label = active ? run.barrels + ' nòng · ' + Math.ceil((run.boostUntil - run.elapsed) / 1000) + ' s' : '';
+  const label = active ? run.barrels + ' nòng · ' + Math.ceil((run.boostUntil - run.elapsed) / 1000) + ' s' : '1 nòng';
   if (label === boostLabel) return;
   boostLabel = label;
+  ui.arena.dataset.barrels = String(run?.barrels || 1);
   ui['boost-clock'].textContent = label;
-  ui['boost-clock'].hidden = !label;
   ui.arena.classList.toggle('is-boosted', active);
 }
 
@@ -149,17 +169,20 @@ function message(text, kind = '') {
 
 function controls() {
   const playing = phase === 'playing';
-  const inGame = playing || phase === 'paused';
+  audio.setPlaying(playing);
+  const inGame = playing || phase === 'paused' || phase === 'between';
   for (const setting of [ui.level, ui.mode, ui.pace]) setting.disabled = inGame || phase === 'loading';
   const immersive = inGame || phase === 'loading';
   document.body.classList.toggle('flight-mode', immersive);
-  ui['exit-overlay'].hidden = phase !== 'paused';
+  ui['exit-overlay'].hidden = phase !== 'paused' && phase !== 'between';
+  ui.cover.classList.toggle('stage-clear', phase === 'between');
   if (!playing) clearTimeout(pendingHit);
   ui.answer.disabled = !(playing || phase === 'loading');
   ui.fire.disabled = !playing;
   ui.pause.disabled = !playing;
   ui.quit.hidden = !inGame;
   ui.cover.hidden = playing;
+  ui.cover.classList.toggle('opening', phase === 'ready');
   ui.start.disabled = phase === 'loading';
 }
 
@@ -170,15 +193,53 @@ function cover(title, copy, action) {
 }
 
 function positionOf(target) {
+  if (target.boss && target.el.isConnected) {
+    const port = target.el.getBoundingClientRect();
+    const arena = ui.arena.getBoundingClientRect();
+    return { x: port.left - arena.left + port.width / 2, y: port.top - arena.top + port.height / 2 };
+  }
   return {
     x: field.left + target.x,
     y: field.top + target.y + Math.min(target.height * .32, 27)
   };
 }
 
-function drawBeam(target) {
-  const { x, y } = positionOf(target);
-  effects.hit(x, y, field.muzzle, target.boss);
+function turnShip(point) {
+  const angle = point ? Math.atan2(point.x - field.pivotX, field.pivotY - point.y) : 0;
+  if (run.bank !== angle) {
+    turret.style.setProperty('--bank', angle + 'rad');
+    run.bank = angle;
+  }
+  return angle;
+}
+
+function secondaryTargets(primary) {
+  return nearestTargets().filter(t => t !== primary && !t.boss && !t.bomb).slice(0, run.barrels - 1);
+}
+
+function fireVolley(primary, extras, power = false) {
+  const focus = primary ? positionOf(primary) : null;
+  const bank = turnShip(focus);
+  const canvas = ui.trajectory.getBoundingClientRect();
+  const shots = gunGroups[run.barrels].map((gun, i) => {
+    const base = gun.base.getBoundingClientRect();
+    const x = base.x - canvas.x, y = base.y - canvas.y;
+    const target = extras[i - 1] || primary;
+    const aim = target === primary ? focus : positionOf(target);
+    const end = aim || { x, y: -20 };
+    const angle = Math.atan2(end.x - x, y - end.y);
+    return { gun, target, end, swivel: angle - bank };
+  });
+  for (const shot of shots) shot.gun.port.style.setProperty('--aim', shot.swivel + 'rad');
+  for (const { gun, target, end } of shots) {
+    const tip = gun.tip.getBoundingClientRect();
+    const x = tip.x - canvas.x, y = tip.y - canvas.y;
+    const color = power ? '#ffdc88' : gun === guns.center ? '#59e9ff' : '#cf98ff';
+    effects.bolt(x, y, end.x, end.y, color, power);
+    if (power && target) target.shotOrigin = { x, y };
+  }
+  audio.cue(power ? 'shot' : 'volley', shots.length > 1);
+  run.nextVolley = run.elapsed + (reducedFlight.matches ? 340 : shots.length > 1 ? 118 : 145);
 }
 
 function removePickup(drop) {
@@ -189,6 +250,7 @@ function removePickup(drop) {
 function collect(drop) {
   if (phase !== 'playing' || !run.drops.includes(drop)) return;
   removePickup(drop);
+  audio.cue('pickup');
   if (drop.kind === 'heart') {
     run.health = Math.min(maxHealth, run.health + 1);
     message('Đã thu tim · ' + run.health + ' / ' + maxHealth + ' máu.', 'good');
@@ -228,36 +290,69 @@ function placePickup(drop) {
 function applyMissionArt(map) {
   mapSource.srcset = imageRoot + map + '-mobile.webp';
   mapImage.src = imageRoot + map + '.webp';
-  playerShip.src = imageRoot + 'fighter-' + map + '.webp';
+}
+
+function equipShip() {
+  playerShip.src = imageRoot + 'fighter-' + fleet[run.tier] + '.webp';
   ui.arena.querySelector('.launch-ship').src = playerShip.src;
 }
 
+function bombStatus(available) {
+  $('bomb-status').textContent = available ? 'Bom sẵn sàng' : 'Bom chờ';
+  $('bomb-status').classList.toggle('available', available);
+}
+
 function chooseCard(cap = 6, minimum = 1) {
-  const candidates = run.deck.filter((card) => card.hanzi.length >= minimum && card.hanzi.length <= cap && !run.used.has(card.hanzi));
-  const card = candidates[0] ?? run.deck.find((item) => !run.used.has(item.hanzi)) ?? run.deck[0];
+  let pool = run.deck.filter(card => card.hanzi.length >= minimum && card.hanzi.length <= cap);
+  if (!pool.length) pool = run.deck;
+  let card = pool.find(item => !run.used.has(item.hanzi));
+  if (!card) {
+    for (const item of pool) run.used.delete(item.hanzi);
+    card = pool[0];
+  }
   run.used.add(card.hanzi);
   return card;
 }
 
-function bossParts(stage) {
-  if (stage.boss === 5 && run.mode === 'pinyin') {
-    const example = run.deck.flatMap((card) => card.examples).find((entry) =>
-      typeof entry.hanzi === 'string' && /^[\p{Script=Han}，。！？、]{8,18}$/u.test(entry.hanzi)
-      && typeof entry.pinyin === 'string' && pinyinKey(entry.pinyin.replace(/[，。！？、,!?]/g, '')).length >= 12
-      && typeof entry.translation === 'string' && entry.translation.trim());
-    if (example) {
-      return [
-        chooseCard(4), chooseCard(4),
-        makeCard(example.hanzi, example.pinyin.replace(/[，。！？、,!?]/g, ''), example.translation, true)
-      ];
-    }
+function launchBoss(stage) {
+  const hull = document.createElement('div');
+  hull.className = 'carrier';
+  const gauge = document.createElement('small');
+  gauge.className = 'carrier-gauge';
+  hull.append(gauge);
+  ui.targets.append(hull);
+  run.carrier = hull;
+  run.bossSent = true;
+  const stations = stage.boss === 3 ? [[24,55], [50,31], [76,55]]
+    : [[17,51], [33,69], [50,29], [67,69], [83,51]];
+  const singles = shuffle(run.deck.filter(card => [...card.hanzi].length === 1));
+  for (const [x, y] of stations) {
+    const el = document.createElement('div');
+    el.className = 'target gun-station';
+    el.style.left = x + '%';
+    el.style.top = y + '%';
+    const card = singles.pop() || chooseCard(1);
+    run.used.add(card.hanzi);
+    const word = document.createElement('strong');
+    word.className = 'word-line';
+    word.lang = 'zh';
+    word.textContent = card.hanzi;
+    const echo = document.createElement('span');
+    echo.className = 'echo';
+    const target = { el, echo, boss: true, cards: [card], part: 0, age: 0, travel: (stage.boss === 3 ? 32000 : 48000) * run.scale };
+    el.flightTarget = target;
+    el.append(word, echo);
+    hull.append(el);
+    run.targets.push(target);
   }
-  return Array.from({ length: stage.boss }, () => chooseCard(4));
+  gauge.textContent = 'Ụ súng · ' + stations.length + ' / ' + stage.boss;
+  message('Gõ đáp án của bất kỳ ụ súng nào để phá hủy nó.');
+  if (ui.answer.value) refreshTyping();
 }
 
-function drawBoss(target) {
+function drawBomb(target) {
   const label = document.createElement('small');
-  label.textContent = (target.bomb ? 'BOM · ' : 'BOSS · ') + (target.part + 1) + ' / ' + target.cards.length;
+  label.textContent = 'BOM · ' + (target.part + 1) + ' / ' + target.cards.length;
   const words = target.cards.map((card, index) => {
     const word = document.createElement(index < target.part ? 's' : index === target.part ? 'strong' : 'span');
     word.lang = 'zh';
@@ -271,32 +366,30 @@ function drawBoss(target) {
 }
 
 function spawn(stage, kind = 'scout', origin) {
-  const boss = kind === 'boss';
   const bomb = kind === 'bomb';
   const occupied = new Set(run.targets.filter((target) => !target.boss && !target.bomb && target.age < stage.travel * run.scale * .25)
     .map((target) => target.lane));
   const lanes = shuffle([0, 1, 2]).filter((lane) => !occupied.has(lane));
-  if (!boss && !bomb && !lanes.length) return false;
-  const lane = boss || bomb ? 1 : lanes[0];
+  if (!bomb && !lanes.length) return false;
+  const lane = bomb ? 1 : lanes[0];
   const el = document.createElement('div');
-  el.className = boss ? 'target boss' : bomb ? 'target bomb-target' : 'target';
+  el.className = bomb ? 'target bomb-target' : 'target';
   el.style.left = '0';
   const minLength = run.stage >= 3 ? 2 : 1;
-  const cards = boss ? bossParts(stage) : bomb ? [chooseCard(4, 2), chooseCard(4, 2)] : [chooseCard(stage.length, minLength)];
+  const cards = bomb ? [chooseCard(4, 2), chooseCard(4, 2)] : [chooseCard(stage.length, minLength)];
   const echo = document.createElement('span');
   echo.className = 'echo';
   const originX = origin ? (origin.x - field.left) / Math.max(1, field.width) : [.17, .5, .83][lane];
   const originY = origin ? Math.max(0, Math.min(.64, (origin.y - field.top) / Math.max(1, field.height))) : 0;
-  const duration = boss ? (run.stage === 5 ? 42000 : 26500) : bomb ? 11400 : stage.travel;
-  const target = { el, echo, lane, boss, bomb, cards, originX, originY, path: flightPath(run.stage),
+  const duration = bomb ? 11400 : stage.travel;
+  const target = { el, echo, lane, boss: false, bomb, cards, originX, originY, path: flightPath(run.stage),
     part: 0, age: 0, x: originX * field.width, y: originY * field.height, height: 58,
-    width: boss ? Math.min(440, field.width * .82) : Math.min(130, field.width * .3),
+    width: Math.min(130, field.width * .3),
     travel: duration * run.scale };
   el.style.transform = 'translate3d(calc(' + target.x + 'px - 50%),' + target.y + 'px,0)';
   el.flightTarget = target;
-  if (boss || bomb) {
-    if (cards.some((card) => card.example)) target.travel *= 1.45;
-    drawBoss(target);
+  if (bomb) {
+    drawBomb(target);
   } else {
     const word = document.createElement('span');
     word.className = 'word-line';
@@ -305,6 +398,7 @@ function spawn(stage, kind = 'scout', origin) {
     el.lang = 'zh';
   }
   run.targets.push(target);
+  if (bomb) bombStatus(true);
   ui.targets.append(el);
   sizeObserver.observe(el);
   if (ui.answer.value) refreshTyping();
@@ -312,6 +406,7 @@ function spawn(stage, kind = 'scout', origin) {
 }
 
 function removeTarget(target) {
+  if (target.bomb) bombStatus(false);
   sizeObserver.unobserve(target.el);
   if (locked === target) {
     clearTimeout(pendingHit);
@@ -320,12 +415,28 @@ function removeTarget(target) {
   }
   target.el.remove();
   run.targets.splice(run.targets.indexOf(target), 1);
+  if (target.boss && run.carrier) {
+    const count = run.targets.filter(t => t.boss).length;
+    if (count) {
+      run.carrier.querySelector('.carrier-gauge').textContent = 'Ụ súng · ' + count + ' / ' + stages[run.stage].boss;
+    } else {
+      if (phase === 'playing') {
+        const hull = run.carrier.getBoundingClientRect(), arena = ui.arena.getBoundingClientRect();
+        effects.fireball(hull.left - arena.left + hull.width / 2, hull.top - arena.top + hull.height / 2, Math.min(340, hull.width * .75));
+        effects.burst(hull.left - arena.left + hull.width / 2, hull.top - arena.top + hull.height / 2, '#ff9665', true);
+      }
+      run.carrier.remove();
+      run.carrier = null;
+    }
+  }
 }
 
 function beginStage(index) {
   run.stage = index;
   run.spawned = 0;
   run.bossSent = false;
+  run.warningUntil = 0;
+  $('warning').hidden = true;
   run.nextSpawn = run.elapsed;
   const stage = stages[index];
   ui.arena.dataset.map = stage.map;
@@ -341,6 +452,10 @@ function loseTarget(target) {
   for (const card of target.cards.slice(target.part)) run.missed.set(card.hanzi, card);
   const card = target.cards[target.part];
   run.health = Math.max(0, run.health - (target.boss ? 2 : 1));
+  audio.cue('damage');
+  if (!reducedFlight.matches) {
+    ui.health.animate([{ transform: 'scale(1.16)', color: '#fff' }, { transform: 'scale(1)' }], 260);
+  }
   run.combo = 0;
   removeTarget(target);
   message('Mục tiêu lọt qua · ' + card.hanzi + ' — ' + card.pinyin + ' — ' + card.meaning, 'error');
@@ -352,6 +467,7 @@ function advance(time) {
   const delta = lastFrame === undefined ? 0 : Math.min(80, time - lastFrame);
   lastFrame = time;
   run.elapsed += delta;
+  audio.tick();
   const stage = stages[run.stage];
   syncBarrels();
   for (const drop of [...run.drops]) {
@@ -362,15 +478,31 @@ function advance(time) {
   if (run.spawned < stage.count && run.elapsed >= run.nextSpawn && spawn(stage)) {
     run.spawned++;
     run.nextSpawn = run.elapsed + stage.interval * run.scale;
-  } else if (stage.boss && run.spawned === stage.count && !run.bossSent && run.elapsed >= run.nextSpawn) {
-    spawn(stage, 'boss');
-    run.bossSent = true;
-    message('Tàu chỉ huy xuất hiện. Gõ lần lượt các phần tô vàng.');
+  } else if (stage.boss && run.spawned === stage.count && !run.bossSent && !run.targets.length) {
+    if (!run.warningUntil) {
+      run.warningUntil = run.elapsed + 2600;
+      audio.cue('warning');
+      $('warning').hidden = false;
+    } else if (run.elapsed >= run.warningUntil) {
+      $('warning').hidden = true;
+      launchBoss(stage);
+    }
   }
 
   for (const target of [...run.targets]) {
     target.age += delta;
     const ratio = target.age / target.travel;
+    if (target.boss) {
+      if (ratio >= 1) {
+        for (const station of run.targets.filter(t => t.boss)) {
+          const card = station.cards[0];
+          run.missed.set(card.hanzi, card);
+        }
+        finish(false);
+        return;
+      }
+      continue;
+    }
     const point = flightPosition(target, Math.min(ratio, 1), field, reducedFlight.matches);
     target.x = point.x;
     target.y = point.y;
@@ -378,27 +510,30 @@ function advance(time) {
     target.el.classList.toggle('is-near', ratio >= .73);
     if (ratio >= 1) {
       loseTarget(target);
-      if (target.boss && run.stage === stages.length - 1) { finish(false); return; }
       if (ui.answer.value) refreshTyping();
     }
     if (!run.health) { finish(false); return; }
   }
   const aim = locked || run.targets[0];
-  const focus = aim ? positionOf(aim) : null;
-  const bank = focus ? Math.round((focus.x / Math.max(1, field.width) - .5) * 24) : 0;
-  if (bank !== run.bank) {
-    ui.arena.style.setProperty('--bank', bank + 'deg');
-    run.bank = bank;
-  }
-  const extraTargets = run.barrels > 1 ? nearestTargets().filter(t => t !== aim && !t.boss && !t.bomb).slice(0, run.barrels - 1).map(positionOf) : [];
-  effects.tick(delta, focus, extraTargets, run.barrels, field.muzzle);
+  if (run.elapsed >= run.nextVolley) fireVolley(aim, run.barrels > 1 ? secondaryTargets(aim) : []);
+  else turnShip(aim ? positionOf(aim) : null);
+  effects.tick(delta);
   if (run.spawned === stage.count && (!stage.boss || run.bossSent) && !run.targets.length) {
 
     run.advanceAt ??= run.elapsed + 1250;
     if (run.elapsed >= run.advanceAt) {
       delete run.advanceAt;
-      if (run.stage + 1 === stages.length) { finish(true); return; }
-      beginStage(run.stage + 1);
+      const lastStage = run.stage + 1 === stages.length;
+      if (lastStage && run.tier + 1 === fleet.length) { finish(true); return; }
+      phase = 'between';
+      audio.cue('clear');
+      cover(lastStage ? 'Đã hạ boss cuối cấp ' + (run.tier + 1) : 'Hoàn thành màn ' + (run.stage + 1),
+        lastStage ? 'Phi thuyền mới đã mở khóa. Điểm và số tim được giữ sang cấp tiếp theo.'
+          : 'Màn ' + (run.stage + 2) + ' · ' + stages[run.stage + 1].name,
+        lastStage ? 'Nhận tàu · Vào cấp ' + (run.tier + 2) : 'Vào màn ' + (run.stage + 2));
+      controls();
+      ui.start.focus({ preventScroll: true });
+      return;
     }
   }
   frameId = requestAnimationFrame(advance);
@@ -441,31 +576,33 @@ function shoot(event) {
   run.combo++;
   run.bestCombo = Math.max(run.bestCombo, run.combo);
   run.correct++;
-  run.score += (target.boss ? 180 : 100) + Math.min(50, (run.combo - 1) * 5);
-  drawBeam(target);
+  const points = target.boss ? 180 : 100;
+  run.score += points;
+  const extras = run.barrels > 1 && !target.bomb ? secondaryTargets(target) : [];
+  fireVolley(target, extras, true);
+  const impact = positionOf(target);
+  effects.burst(impact.x, impact.y, target.boss ? '#ff90cf' : '#ffc977');
   target.part++;
-  if (target.part === target.cards.length) removeTarget(target);
-  else drawBoss(target);
+  if (target.part === target.cards.length) destroyTarget(target, points);
+  else drawBomb(target);
 
   let bonus = '';
   if (target.bomb && target.part === target.cards.length) {
-    const victims = [...run.targets];
+    const victims = run.targets.filter(item => !item.boss);
     for (const victim of victims) {
-      drawBeam(victim);
-      removeTarget(victim);
+      destroyTarget(victim, 20);
       run.score += 20;
     }
     const blast = positionOf(target);
     effects.burst(blast.x, blast.y, '#ffcb6a', true);
     bonus = 'Bom đã quét sạch ' + victims.length + ' mục tiêu.';
-  } else if (!target.bomb && run.barrels > 1) {
-    for (const extra of nearestTargets().filter(item => !item.boss && !item.bomb && item !== target).slice(0, run.barrels - 1)) {
-      drawBeam(extra);
-      removeTarget(extra);
+  } else {
+    for (const extra of extras) {
+      destroyTarget(extra, 25);
       run.score += 25;
     }
   }
-  const drop = !target.bomb && target.part === target.cards.length ? dropFrom(target) : '';
+  const drop = !target.boss && !target.bomb && target.part === target.cards.length ? dropFrom(target) : '';
 
 
   ui.answer.value = '';
@@ -476,11 +613,20 @@ function shoot(event) {
   updateHud();
 }
 
+function destroyTarget(target, points) {
+  audio.cue('blast', target.boss || target.bomb);
+  const position = positionOf(target);
+  const card = target.cards[Math.min(target.part, target.cards.length - 1)];
+  effects.destroy(position.x, position.y, card.hanzi, points, target.boss || target.bomb, target.shotOrigin);
+  removeTarget(target);
+}
+
 function resume() {
   phase = 'playing';
   lastFrame = undefined;
   controls();
   ui.answer.focus({ preventScroll: true });
+  refreshTyping();
   frameId = requestAnimationFrame(advance);
 }
 
@@ -497,6 +643,8 @@ function pause() {
 function finish(won, abandoned = false) {
   cancelAnimationFrame(frameId);
   phase = 'finished';
+  if (won) audio.cue('clear');
+  $('warning').hidden = true;
   saveScore();
   for (const target of [...run.targets]) removeTarget(target);
   for (const drop of [...run.drops]) removePickup(drop);
@@ -522,12 +670,73 @@ function finish(won, abandoned = false) {
     ui.missed.append(item);
   }
   ui.review.hidden = false;
+  $('review-form').hidden = true;
+  $('review-start').hidden = !run.missed.size;
+  $('review-feedback').textContent = '';
+  ui.missed.hidden = false;
   controls();
   updateHud();
   ui.start.focus({ preventScroll: true });
 }
 
+let reviewCards = [];
+let reviewIndex = 0;
+
+function showReviewCard() {
+  const card = reviewCards[reviewIndex];
+  const mode = run.mode === 'pinyin' ? 'pinyin' : 'nghĩa tiếng Việt';
+  $('review-question').textContent = (reviewIndex + 1) + ' / ' + reviewCards.length + ' · Gõ ' + mode + ' của ' + card.hanzi;
+  $('review-input').value = '';
+  $('review-input').focus();
+}
+
+$('review-start').addEventListener('click', () => {
+  reviewCards = [...run.missed.values()];
+  reviewIndex = 0;
+  ui.missed.hidden = true;
+  $('review-start').hidden = true;
+  $('review-form').hidden = false;
+  $('review-feedback').textContent = '';
+  showReviewCard();
+});
+
+$('review-form').addEventListener('submit', event => {
+  event.preventDefault();
+  if (phase !== 'finished' || $('review-form').hidden) return;
+  const card = reviewCards[reviewIndex];
+  if (!matches(card, $('review-input').value.trim())) {
+    $('review-feedback').textContent = 'Thử lại. Gợi ý: ' + (run.mode === 'pinyin' ? card.pinyin : card.meaning);
+    $('review-input').select();
+    return;
+  }
+  reviewIndex++;
+  if (reviewIndex < reviewCards.length) {
+    $('review-feedback').textContent = 'Đúng · ' + card.hanzi + ' — ' + card.meaning;
+    showReviewCard();
+    return;
+  }
+  $('review-feedback').textContent = 'Đã ôn đúng cả ' + reviewCards.length + ' mục.';
+  $('review-form').hidden = true;
+  ui.missed.hidden = false;
+  $('review-start').hidden = false;
+  $('review-start').focus();
+});
+
 async function start() {
+  audio.unlock();
+  if (phase === 'between') {
+    if (run.stage + 1 === stages.length) {
+      run.tier++;
+      run.scale = paceScale[ui.pace.value] / (1 + .08 * run.tier);
+      equipShip();
+      beginStage(0);
+    } else {
+      beginStage(run.stage + 1);
+    }
+    ui.answer.value = '';
+    resume();
+    return;
+  }
   if (phase === 'paused') { resume(); return; }
   if (phase === 'loading' || phase === 'playing') return;
   phase = 'loading';
@@ -547,15 +756,16 @@ async function start() {
     const deck = shuffle(dictionaries.get(level));
     if (deck.length < 30) throw new Error('Not enough vocabulary');
     run = {
-      deck, used: new Set(), targets: [], missed: new Map(), stage: 0, elapsed: 0,
+      deck, used: new Set(), targets: [], missed: new Map(), tier: 0, stage: 0, elapsed: 0,
       score: 0, combo: 0, bestCombo: 0, health: startingHealth, barrels: 1, boostUntil: 0, correct: 0,
-      drops: [], nextBomb: 0,
+      drops: [], nextBomb: 0, nextVolley: 0,
       mode: ui.mode.value, scale: paceScale[ui.pace.value]
     };
     ui.review.hidden = true;
     ui.answer.value = '';
     effects.clear();
     measureField();
+    equipShip();
     beginStage(0);
     resume();
   } catch {
@@ -575,6 +785,20 @@ ui.expand.addEventListener('click', () => {
   if (phase === 'playing') ui.answer.focus({ preventScroll: true });
 });
 ui.start.addEventListener('click', start);
+for (const [key, id, title] of [['music', 'music-switch', 'Nhạc nền'], ['fx', 'effects-switch', 'Hiệu ứng âm thanh']]) {
+  const button = $(id);
+  const render = () => {
+    button.setAttribute('aria-label', title);
+    button.setAttribute('aria-pressed', String(audio.enabled[key]));
+    button.title = title + (audio.enabled[key] ? ' · Đang bật' : ' · Đang tắt');
+  };
+  button.addEventListener('click', () => {
+    audio.toggle(key);
+    render();
+    if (phase === 'playing') ui.answer.focus({ preventScroll: true });
+  });
+  render();
+}
 ui.pause.addEventListener('click', pause);
 ui.quit.addEventListener('click', () => finish(false, true));
 ui['answer-form'].addEventListener('submit', shoot);
@@ -624,7 +848,7 @@ ui['exit-overlay'].addEventListener('click', () => finish(false, true));
 ui.answer.addEventListener('compositionstart', () => { composing = true; clearTimeout(pendingHit); });
 ui.answer.addEventListener('compositionend', () => { composing = false; refreshTyping(); });
 ui.answer.addEventListener('input', () => refreshTyping());
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); audio.hide(); } });
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Enter' && event.shiftKey && phase === 'playing' && !event.isComposing) {
     event.preventDefault();

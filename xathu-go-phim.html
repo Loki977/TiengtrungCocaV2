@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#080d1b">
   <title>Xạ thủ gõ phím · Cam&amp;Coca</title>
   <link rel="icon" href="assets/images/brand/favicon-orange.png">
-  <link rel="stylesheet" href="assets/css/typing-shooter.css?v=3">
-  <script type="module" src="assets/js/typing-shooter.js?v=3"></script>
+  <link rel="stylesheet" href="assets/css/typing-shooter.css?v=8">
+  <script type="module" src="assets/js/typing-shooter.js?v=9"></script>
 </head>
 <body>
   <header class="top wrap">
@@ -25,28 +25,70 @@
     <div class="layout">
       <section class="console" aria-label="Màn chơi">
         <div class="hud">
-          <div><small>Đợt</small><strong id="wave">— / 6</strong></div>
-          <div><small>Điểm</small><strong id="score">0</strong></div>
+          <div><small>Màn</small><strong id="wave">— / 6</strong></div>
+          <div><small>Điểm ×1</small><strong id="score">0</strong></div>
           <div><small>Chuỗi đúng</small><strong id="combo">0</strong></div>
-          <div><small>Máu</small><strong id="health">3 / 5</strong></div>
+          <div><small>Cấp tàu</small><strong id="ship-tier">1</strong></div>
           <button class="subtle expand" id="expand" aria-pressed="false" type="button">Mở rộng</button>
           <button class="subtle" id="pause" type="button" disabled>Tạm dừng</button>
         </div>
+        <div class="ship-status" aria-label="Tình trạng chiến đấu">
+          <span id="health" role="img" aria-label="3 trên 5 máu"></span>
+          <span id="boost-clock">1 nòng</span>
+          <span id="enemy-count">Địch: 15</span>
+          <span id="bomb-status">Bom chờ</span>
+          <div class="sound-controls" aria-label="Âm thanh">
+            <button type="button" id="music-switch" aria-pressed="true">Nhạc</button>
+            <button type="button" id="effects-switch" aria-pressed="true">Âm FX</button>
+          </div>
+        </div>
         <div class="arena" id="arena" data-map="azure" aria-label="Khu vực mục tiêu">
           <picture class="landscape" aria-hidden="true">
-            <source media="(max-width: 760px)" srcset="assets/images/typing-shooter/azure-mobile.webp">
+            <source media="(max-width: 760px)" srcset="assets/images/typing-shooter/azure.webp">
             <img src="assets/images/typing-shooter/azure.webp" width="1536" height="1024" alt="" fetchpriority="high">
           </picture>
+          <svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute">
+            <filter id="hangar-detail" color-interpolation-filters="sRGB">
+              <feConvolveMatrix order="3" kernelMatrix="0 -0.18 0 -0.18 1.72 -0.18 0 -0.18 0" preserveAlpha="true"/>
+            </filter>
+          </svg>
           <div class="zone"><span></span><b id="map-name">Quỹ đạo Lam</b></div>
-          <span id="boost-clock" hidden></span>
+          <div id="warning" role="alert" hidden><strong>WARNING</strong><span>Tàu chỉ huy đang tiếp cận</span></div>
           <div class="targets" id="targets"></div>
           <canvas class="trajectory" id="trajectory" aria-hidden="true"></canvas>
-          <div class="defense" aria-hidden="true"><div class="turret"><img src="assets/images/typing-shooter/fighter-azure.webp" alt="" width="74" height="76"></div></div>
+          <div class="defense" aria-hidden="true"><div class="turret"><i class="gun-port port-left"><b class="gun-base"></b><b class="gun-tip"></b></i><i class="gun-port port-center"><b class="gun-base"></b><b class="gun-tip"></b></i><i class="gun-port port-right"><b class="gun-base"></b><b class="gun-tip"></b></i><img src="assets/images/typing-shooter/fighter-azure.webp" alt="" width="74" height="76"></div></div>
           <div class="cover" id="cover">
+            <svg class="opening-shot" viewBox="0 0 340 380" aria-hidden="true" focusable="false">
+              <defs>
+                <linearGradient id="round-metal" x2="0" y2="1" gradientUnits="objectBoundingBox">
+                  <stop stop-color="#fff9df"/><stop offset=".25" stop-color="#ffc873"/>
+                  <stop offset=".6" stop-color="#f28040"/><stop offset="1" stop-color="#762f2f"/>
+                </linearGradient>
+                <linearGradient id="round-trail"><stop stop-color="#fc6732" stop-opacity="0"/><stop offset="1" stop-color="#ffce79"/></linearGradient>
+                <clipPath id="glyph-left"><path d="M0 0H272L115 225H0Z"/></clipPath>
+                <clipPath id="glyph-right"><path d="M272 0H340V225H115Z"/></clipPath>
+                <text id="hangar-glyph" x="195" y="161" text-anchor="middle" font-family="Microsoft YaHei, sans-serif" font-size="116" font-weight="900">星</text>
+              </defs>
+              <g transform="translate(28 0)">
+              <g fill="#fff2cf" stroke="#683b36" stroke-width="1.6" paint-order="stroke">
+                <use href="#hangar-glyph" clip-path="url(#glyph-left)" transform="translate(-4,-2)"/>
+                <use href="#hangar-glyph" clip-path="url(#glyph-right)" transform="translate(5,3)"/>
+              </g>
+              <g transform="translate(212 90) rotate(-55)">
+                <path d="M-122 0L-7 -5V5Z" fill="url(#round-trail)"/>
+                <path d="M-20 0L0 -4V4Z" fill="#fff7bd"/>
+                <path d="M-2 -7H23Q36 -6 48 0Q36 6 23 7H-2Z" fill="url(#round-metal)" stroke="#452434" stroke-width="2.5"/>
+                <path d="M2 -7V7M8 -7V7" stroke="#734645" stroke-width="3"/>
+                <path d="M12 -4H25L37 -1" fill="none" stroke="#fff8d7" stroke-width="3" stroke-linecap="round"/>
+              </g>
+              <g fill="#ffd597"><path d="M169 123l-12 -7 8 1zM216 133l16 5 -12 1zM179 83l-6 -16 7 10zM224 113l14 -6 -9 8z"/></g>
+              </g>
+              <image href="assets/images/typing-shooter/ship.webp" x="26" y="183" width="170" height="185" transform="rotate(35 111 275)"/>
+            </svg>
             <div class="cover-card">
               <img class="launch-ship" src="assets/images/typing-shooter/fighter-azure.webp" alt="" width="210" height="220">
               <h2 id="cover-title">Sẵn sàng xuất kích?</h2>
-              <p id="cover-copy">Vượt 6 đợt tấn công, từ Quỹ đạo Lam tới Tâm Ngân Hà.</p>
+              <p id="cover-copy">Mỗi cấp có 6 màn. Hạ boss ở Tâm Ngân Hà để sang cấp và nhận phi thuyền mới.</p>
               <button class="primary" id="start" type="button">Xuất kích <span aria-hidden="true">→</span></button>
               <button class="pause-exit" id="exit-overlay" type="button" hidden>Kết thúc lượt</button>
             </div>
@@ -77,7 +119,7 @@
         <h2 class="items-title">Kho vật phẩm</h2>
         <ul class="items">
           <li><span class="item-icon heart-icon" aria-hidden="true">♥</span><div><strong>Hồi máu</strong><small>Nhặt tim để hồi 1 máu, tối đa 5.</small></div></li>
-          <li><img class="item-icon bomb" src="assets/images/typing-shooter/plasma.webp" alt="" width="48" height="48"><div><strong>Bom</strong><small>Gõ đúng hai từ trên bom để quét sạch màn hình.</small></div></li>
+          <li><img class="item-icon bomb" src="assets/images/typing-shooter/plasma.webp" alt="" width="48" height="48"><div><strong>Bom</strong><small>Gõ đúng hai từ trên bom để quét sạch tàu trinh sát.</small></div></li>
           <li><img class="item-icon barrel" src="assets/images/typing-shooter/emitter.webp" alt="" width="48" height="48"><div><strong>Thêm nòng</strong><small>Mỗi lõi thêm 1 nòng trong 5 giây, tối đa 3 nòng.</small></div></li>
         </ul>
         <p class="pickup-tip">Chạm tim hoặc lõi đang rơi để nhặt. Trên bàn phím, nhấn Shift + Enter để thu vật phẩm sắp biến mất.</p>
@@ -85,7 +127,17 @@
       </aside>
     </div>
     <section class="panel review" id="review" aria-labelledby="review-title" hidden>
-      <h2 id="review-title">Ôn sau trận</h2><p id="review-summary"></p><ul id="missed"></ul>
+      <h2 id="review-title">Ôn sau trận</h2><p id="review-summary"></p>
+      <button class="subtle" id="review-start" type="button" hidden>Luyện lại các từ bị lọt</button>
+      <form class="answer" id="review-form" hidden>
+        <label for="review-input" id="review-question"></label>
+        <div class="answer-row">
+          <input id="review-input" required autocomplete="off" spellcheck="false" enterkeyhint="done">
+          <button class="primary" type="submit">Kiểm tra</button>
+        </div>
+      </form>
+      <p id="review-feedback" role="status"></p>
+      <ul id="missed"></ul>
     </section>
   </main>
 </body>

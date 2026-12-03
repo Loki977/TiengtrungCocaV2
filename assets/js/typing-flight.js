@@ -3,6 +3,12 @@ export function createFlightEffects(canvas) {
   const ctx = canvas.getContext('2d');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const bolts = [], sparks = [], rings = [];
+  const shards = [], awards = [];
+  // Cuzco, "explosion", CC0. https://opengameart.org/content/explosion
+  // Spark layer by Sinestesia, CC0. https://opengameart.org/content/2d-explosion-animations-3-frame-by-frame
+  const atlas = new Image();
+  atlas.src = new URL('../images/typing-shooter/explosion.webp', import.meta.url).href;
+  const explosions = [];
   const glowTextures = new Map();
   function glowTexture(color) {
     if (glowTextures.has(color)) return glowTextures.get(color);
@@ -23,7 +29,7 @@ export function createFlightEffects(canvas) {
     x: ((i * 197 + 31) % 997) / 997, y: ((i * 281 + 17) % 983) / 983,
     speed: 4 + i % 9, radius: i % 3 === 0 ? 1.25 : .7
   }));
-  let width = 1, height = 1, cooldown = 0, alternate = false;
+  let width = 1, height = 1;
 
   function resize() {
     width = canvas.clientWidth;
@@ -40,7 +46,7 @@ export function createFlightEffects(canvas) {
     const dx = destX - x, dy = destY - y;
     const length = Math.max(1, Math.hypot(dx, dy));
     const speed = Math.max(620, height * 1.9);
-    bolts.push({ x, y, dx: dx / length, dy: dy / length, speed, left: length, color, power });
+    bolts.push({ x, y, dx: dx / length, dy: dy / length, speed, left: length, traveled: 0, color, power });
   }
 
   function burst(x, y, color = '#7ff6ff', large = false) {
@@ -54,7 +60,36 @@ export function createFlightEffects(canvas) {
     }
   }
 
-  function tick(ms, aim, extraAims, barrels, muzzle) {
+  function fireball(x, y, diameter) {
+    if (ctx && atlas.complete && atlas.naturalWidth) {
+      explosions.push({ x, y, diameter, elapsed: 0, duration: reduced.matches ? 220 : 690 });
+    }
+  }
+
+  function destroy(x, y, word, points, heavy, origin) {
+    if (!ctx) return;
+    const color = heavy ? '#ff84be' : '#ffd387';
+    burst(x, y, color, heavy);
+    fireball(x, y, heavy ? 155 : 98);
+    awards.push({ x, y, points, life: .8 });
+    if (reduced.matches) return;
+    if (origin) {
+      const dx = x - origin.x, dy = y - origin.y;
+      const distance = Math.max(1, Math.hypot(dx, dy));
+      const trail = heavy ? 96 : 58;
+      bolt(x, y, x + dx / distance * trail, y + dy / distance * trail, '#fff3a8', true);
+    }
+    const glyphs = [...word].slice(0, 4);
+    glyphs.forEach((glyph, i) => {
+      for (const side of [-1, 1]) {
+        shards.push({ glyph, side, color, life: .65, angle: 0,
+          x: x + (i - (glyphs.length - 1) / 2) * 16, y,
+          vx: side * (36 + Math.random() * 80), vy: -45 - Math.random() * 85 });
+      }
+    });
+  }
+
+  function tick(ms) {
     if (!ctx || !height) return;
     const dt = ms / 1000;
     ctx.clearRect(0, 0, width, height);
@@ -63,29 +98,25 @@ export function createFlightEffects(canvas) {
       ctx.fillStyle = star.radius > 1 ? '#c0e9ff99' : '#a2cbff65';
       ctx.fillRect(star.x * width, star.y * height, star.radius, star.radius);
     }
-    cooldown -= ms;
-    if (cooldown <= 0) {
-      cooldown = reduced.matches ? 340 : barrels > 1 ? 118 : 145;
-      alternate = !alternate;
-      const destX = aim?.x ?? width * .5, destY = aim?.y ?? -14;
-      const offset = alternate ? -5 : 5;
-      bolt(width * .5 + offset, muzzle, destX, destY, '#59e9ff', false);
-      for (let i = 1; i < barrels; i++) {
-        const direction = i === 1 ? -1 : 1;
-        const sideAim = extraAims[i - 1];
-        bolt(width * .5 + direction * 12, muzzle + 4, sideAim?.x ?? destX + direction * 14, sideAim?.y ?? destY, '#c898ff', false);
-      }
-    }
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.lineCap = 'round';
     for (let i = bolts.length - 1; i >= 0; i--) {
       const b = bolts[i], step = Math.min(b.left, b.speed * dt);
       b.x += b.dx * step; b.y += b.dy * step; b.left -= step;
-      const tail = b.power ? 34 : 16;
+      b.traveled += step;
+      const tail = Math.min(b.traveled, b.power ? 34 : 16);
       ctx.beginPath(); ctx.moveTo(b.x - b.dx * tail, b.y - b.dy * tail); ctx.lineTo(b.x, b.y);
       ctx.strokeStyle = b.color; ctx.lineWidth = b.power ? 7 : 4; ctx.globalAlpha = .28; ctx.stroke();
       ctx.lineWidth = b.power ? 2.8 : 1.4; ctx.globalAlpha = .96; ctx.stroke();
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(Math.atan2(b.dy, b.dx));
+      ctx.fillStyle = b.power ? '#ffdb76' : b.color;
+      ctx.beginPath(); ctx.moveTo(6, 0); ctx.quadraticCurveTo(2, -3.5, -8, -2.5);
+      ctx.lineTo(-8, 2.5); ctx.quadraticCurveTo(2, 3.5, 6, 0); ctx.fill();
+      ctx.fillStyle = '#fffbea'; ctx.fillRect(-5, -1.5, 6, 1.2);
+      ctx.restore();
       if (b.left <= 0) bolts.splice(i, 1);
     }
     for (let i = sparks.length - 1; i >= 0; i--) {
@@ -114,17 +145,203 @@ export function createFlightEffects(canvas) {
       ctx.beginPath(); ctx.arc(ring.x, ring.y, (1 - ring.life) * (ring.large ? 53 : 27) + 3, 0, Math.PI * 2); ctx.stroke();
     }
     ctx.restore();
+    ctx.save();
+    for (let i = explosions.length - 1; i >= 0; i--) {
+      const blast = explosions[i];
+      blast.elapsed += ms;
+      const t = blast.elapsed / blast.duration;
+      if (t >= 1) { explosions.splice(i, 1); continue; }
+      const frame = reduced.matches ? 11 : Math.floor(t * 48);
+      const size = blast.diameter * (reduced.matches ? 1 : .88 + .22 * t);
+      ctx.globalAlpha = reduced.matches ? 1 - t : 1;
+      ctx.drawImage(atlas, frame % 8 * 128, Math.floor(frame / 8) * 128, 128, 128,
+        blast.x - size / 2, blast.y - size / 2, size, size);
+    }
+    ctx.restore();
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 20px "Microsoft YaHei", sans-serif';
+    for (let i = shards.length - 1; i >= 0; i--) {
+      const s = shards[i];
+      s.life -= dt;
+      if (s.life <= 0) { shards.splice(i, 1); continue; }
+      s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 280 * dt;
+      s.angle += s.side * dt * 4;
+      ctx.save();
+      ctx.translate(s.x, s.y); ctx.rotate(s.angle);
+      ctx.beginPath(); ctx.rect(s.side < 0 ? -13 : 0, -14, 13, 28); ctx.clip();
+      ctx.globalAlpha = Math.min(1, s.life * 3);
+      ctx.fillStyle = s.color;
+      ctx.fillText(s.glyph, 0, 0);
+      ctx.restore();
+    }
+    ctx.font = 'bold 16px monospace';
+    for (let i = awards.length - 1; i >= 0; i--) {
+      const a = awards[i];
+      a.life -= dt;
+      if (a.life <= 0) { awards.splice(i, 1); continue; }
+      if (!reduced.matches) a.y -= dt * 30;
+      ctx.globalAlpha = Math.min(1, a.life * 4);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#081321'; ctx.fillStyle = '#fff4ae';
+      ctx.strokeText('+' + a.points, a.x, a.y - 17);
+      ctx.fillText('+' + a.points, a.x, a.y - 17);
+    }
+    ctx.restore();
   }
   return {
-    tick, burst,
-    hit(x, y, muzzle, boss) {
-      bolt(width * .5, muzzle, x, y, '#ffdc88', true);
-      burst(x, y, boss ? '#ff90cf' : '#ffc977', boss);
-    },
+    tick, bolt, burst, destroy, fireball,
     clear() {
-      bolts.length = sparks.length = rings.length = 0;
-      cooldown = 0;
+      bolts.length = sparks.length = rings.length = shards.length = awards.length = explosions.length = 0;
       ctx?.clearRect(0, 0, width, height);
     }
+  };
+}
+
+// Both buses use the same audio clock. Gameplay calls tick only while time advances.
+export function createFlightAudio() {
+  let ctx, music, fx, noise, nextBeat = 0, step = 0, playing = false;
+  let laser;
+  // "Pew Laser fire Sound" by sketcherskt (CC0).
+  // https://opengameart.org/content/pew-laser-fire-sound
+  const laserFile = fetch(new URL('../audio/typing-shooter/laser-pew.ogg', import.meta.url))
+    .then(response => response.ok ? response.arrayBuffer() : null)
+    .catch(() => null);
+  const enabled = { music: true, fx: true };
+  for (const key of Object.keys(enabled)) {
+    try { enabled[key] = localStorage.getItem('cc-flight-' + key) !== 'off'; } catch {}
+  }
+
+  function unlock() {
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (!Context) return;
+    try {
+      if (!ctx) {
+        ctx = new Context();
+        music = ctx.createGain(); fx = ctx.createGain();
+        music.gain.value = playing && enabled.music ? .42 : 0;
+        fx.gain.value = enabled.fx ? .62 : 0;
+        music.connect(ctx.destination); fx.connect(ctx.destination);
+        noise = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * .85), ctx.sampleRate);
+        const samples = noise.getChannelData(0);
+        for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+        laserFile.then(bytes => bytes && ctx.decodeAudioData(bytes)).then(buffer => {
+          laser = buffer;
+        }).catch(() => {});
+      }
+      if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    } catch { /* Audio is optional on devices without an output. */ }
+  }
+
+  function voice(source, bus, when, duration, level, filter) {
+    const envelope = ctx.createGain();
+    envelope.gain.setValueAtTime(.0001, when);
+    envelope.gain.exponentialRampToValueAtTime(level, when + .009);
+    envelope.gain.exponentialRampToValueAtTime(.0001, when + duration);
+    source.connect(filter || envelope);
+    if (filter) filter.connect(envelope);
+    envelope.connect(bus);
+    source.onended = () => { source.disconnect(); filter?.disconnect(); envelope.disconnect(); };
+    source.start(when); source.stop(when + duration + .01);
+  }
+
+  function tone(bus, time, pitch, duration, level, type = 'sine', endPitch = pitch) {
+    const osc = ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(pitch, time);
+    osc.frequency.exponentialRampToValueAtTime(endPitch, time + duration);
+    voice(osc, bus, time, duration, level);
+  }
+
+  function hiss(bus, time, duration, level, cutoff, endCutoff) {
+    const source = ctx.createBufferSource(), filter = ctx.createBiquadFilter();
+    source.buffer = noise;
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(cutoff, time);
+    filter.frequency.exponentialRampToValueAtTime(endCutoff, time + duration);
+    voice(source, bus, time, duration, level, filter);
+  }
+
+  function fireLaser(time, rate, volume) {
+    if (!laser) {
+      tone(fx, time, 1280 * rate, .10, volume * .4, 'triangle', 260);
+      return;
+    }
+    const shot = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    shot.buffer = laser;
+    shot.playbackRate.value = rate;
+    const end = time + Math.min(.21, laser.duration / rate);
+    gain.gain.setValueAtTime(volume, time);
+    gain.gain.setValueAtTime(volume, Math.max(time, end - .025));
+    gain.gain.linearRampToValueAtTime(0, end);
+    shot.connect(gain).connect(fx);
+    shot.onended = () => { shot.disconnect(); gain.disconnect(); };
+    shot.start(time);
+    shot.stop(end);
+  }
+
+  const roots = [146.83, 116.54, 174.61, 130.81];
+  const motif = [1, 1.5, 1.78, 2.25, 2, 1.78, 1.5, 1.335];
+  function tick() {
+    if (!playing || !enabled.music || ctx?.state !== 'running') return;
+    const now = ctx.currentTime;
+    if (nextBeat < now) nextBeat = now;
+    while (nextBeat < now + .10) {
+      const root = roots[Math.floor(step / 16) % roots.length];
+      const slot = step % 16;
+      if (slot % 4 === 0) {
+        tone(music, nextBeat, 115, .12, .15, 'sine', 41);
+        tone(music, nextBeat, root / 2, .36, .13, 'triangle');
+      }
+      if (slot % 2 === 0) {
+        tone(music, nextBeat, root * 2 * motif[slot / 2], .31, .074, 'sine');
+        tone(music, nextBeat + .10, root * 2 * motif[slot / 2], .19, .018);
+      } else if (slot % 4 === 3) {
+        hiss(music, nextBeat, .055, .055, 6500, 2500);
+      }
+      nextBeat += .145;
+      step = (step + 1) % 64;
+    }
+  }
+
+  function mix() {
+    if (!music || !fx) return;
+    music.gain.setTargetAtTime(playing && enabled.music ? .42 : 0, ctx.currentTime, .018);
+    fx.gain.setTargetAtTime(enabled.fx ? .62 : 0, ctx.currentTime, .012);
+  }
+
+  function cue(event, heavy = false) {
+    if (!enabled.fx || ctx?.state !== 'running' || document.hidden) return;
+    const t = ctx.currentTime;
+    switch (event) {
+      case 'volley':
+        fireLaser(t, heavy ? 1.37 : 1.53, heavy ? .28 : .23);
+        break;
+      case 'shot': fireLaser(t, heavy ? 1.02 : 1.17, .49); break;
+      case 'blast':
+        hiss(fx, t, heavy ? .67 : .32, heavy ? .36 : .23, 3200, 170);
+        tone(fx, t, heavy ? 110 : 145, heavy ? .46 : .23, .19, 'sine', 37);
+        break;
+      case 'pickup':
+        [540, 720, 960].forEach((hz,i) => tone(fx, t + i * .055, hz, .14, .13)); break;
+      case 'warning':
+        [0, .28, .56].forEach(delay => tone(fx, t + delay, 430, .16, .11, 'triangle', 330)); break;
+      case 'damage': tone(fx, t, 175, .24, .18, 'triangle', 65); break;
+      case 'clear':
+        [392, 494, 587, 784].forEach((hz,i) => tone(fx, t + i * .09, hz, .24, .11)); break;
+    }
+  }
+  return { unlock, tick, cue, enabled,
+    setPlaying(active) {
+      playing = active; nextBeat = 0; mix();
+    },
+    toggle(key) {
+      enabled[key] = !enabled[key];
+      try { localStorage.setItem('cc-flight-' + key, enabled[key] ? 'on' : 'off'); } catch {}
+      unlock(); mix();
+    },
+    hide() { if (ctx?.state === 'running') ctx.suspend().catch(() => {}); }
   };
 }
