@@ -61,7 +61,7 @@
 .stop-course { left: 20%; top: 31%; }
 .stop-writing { left: 51%; top: 40%; }
 .stop-library { left: 69.5%; top: max(26px, 12%); transform: translate(-100%,-50%); }
-.stop-exam { left: clamp(40px, 92.5%, calc(100% - 52px)); top: 52%; }
+.stop-exam { left: clamp(40px, 92.5%, calc(100% - 52px)); top: 33%; }
 .village-stop::after, .village-card span::after {
   content: ""; display: inline-block; width: .37em; height: .37em; border: solid currentColor; border-width: 2.5px 2.5px 0 0; transform: rotate(45deg); vertical-align: .12em;
 }
@@ -127,6 +127,9 @@
   .village-home { --cc-shell-rail: clamp(176px,14.1vw,220px); --cc-shell-panel: clamp(212px,16.5vw,256px); margin-left: var(--cc-shell-rail); }
   .village-home .cc-shell__menu { position: absolute; top: -7px; left: -5px; width: 33px; height: 33px; opacity: .7; }
 }
+@media (max-width: 1280px) {
+  .village-controls { top: auto; bottom: 12px; }
+}
 @media (max-width: 899px) {
   body.village-home.cc-shell-ready { padding-top: 0; }
   .village-mobile-brand { display: flex; align-items: center; gap: 3px; min-height: 62px; justify-content: center; background: #074529; color: #fff9e7; font: 800 1.25rem/1 var(--round); }
@@ -148,8 +151,8 @@
   .stop-course { left: 19%; top: 48%; }
   .stop-writing { left: 51%; top: 61%; }
   .stop-library { left: 64%; top: max(26px, 13%); }
-  .stop-exam { left: 87%; top: 51%; }
-  .village-controls { display: flex; right: 5px; top: 5px; }
+  .stop-exam { left: 87%; top: 28%; }
+  .village-controls { display: flex; right: 5px; bottom: 5px; }
   .village-controls button { width: 44px; height: 44px; }
   .village-actions { gap: 6px; }
   .village-actions a { font-size: clamp(.88rem,3.7vw,1.05rem); padding: 8px; flex: 1; }
