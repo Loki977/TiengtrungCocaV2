@@ -40,22 +40,16 @@ for (const file of fs.readdirSync(root).filter((name) => name.endsWith('.html'))
 }
 
 const indexHtml = read('index.html');
-assert.equal((indexHtml.match(/class="quick-card /g) || []).length, 4, 'Home must keep four quick cards');
-assert.equal((indexHtml.match(/quick-card__description/g) || []).length, 4, 'every quick card needs a short description');
-assert.equal((indexHtml.match(/quick-card__cta/g) || []).length, 4, 'every quick card needs a Start action');
-assert.doesNotMatch(indexHtml, /assets\/images\/home\/h1\.png/, 'Home must not request the removed video poster');
-
-const quickMenu = read('assets/js/quick-menu.js');
-const quickMenuCss = read('assets/css/quick-menu.css');
-assert.match(quickMenu, /aria-expanded/);
-assert.match(quickMenu, /event\.key (?:===|!==) ' '/, 'Space must operate a focused card');
-assert.match(quickMenu, /event\.key === 'Escape'/, 'Escape must collapse the cards');
-assert.match(quickMenuCss, /white-space:\s*nowrap/, 'expanded Home card titles must remain visually stable');
-assert.match(quickMenuCss, /@media \(min-width:\s*769px\)[\s\S]*\.quick-card:not\(\.is-active\) \.quick-card__body\s*\{[^}]*gap:\s*0/s, 'hidden desktop card rows must not leave a vertical gap above the visible titles');
-assert.match(quickMenuCss, /@media \(min-width:\s*769px\)[\s\S]*\.quick-card:not\(\.is-active\) \.quick-card__cta\s*\{[^}]*min-height:\s*0/s, 'hidden desktop card actions must not shift the visible titles');
-assert.match(quickMenuCss, /@media \(max-width:\s*768px\)[\s\S]*\.quick-card:not\(\.is-active\) \.quick-card__body\s*\{[^}]*min-height:\s*calc\(3 \* 1\.08em\)/s, 'mobile quick-card labels must reserve equal height so their icons stay aligned');
-assert.match(quickMenuCss, /@media \(max-width:\s*768px\)[\s\S]*\.quick-card:not\(\.is-active\) \.quick-card__description,[\s\S]*\.quick-card:not\(\.is-active\) \.quick-card__cta\s*\{[^}]*display:\s*none/s, 'hidden mobile quick-card rows must not shift the visible icon and title');
-assert.match(indexHtml, /assets\/css\/quick-menu\.css\?v=(?:[6-9]|\d{2,})/, 'Home must invalidate the pre-alignment quick-menu stylesheet');
+const villageStops = indexHtml.match(/<nav class="village-stops"[^>]*>([\s\S]*?)<\/nav>/)?.[1] || '';
+for (const destination of ['hsk.html', 'hsk-writing.html', 'vocabulary.html']) {
+  assert.ok(villageStops.includes('href="' + destination + '"'), 'Each map stop must open its learning activity');
+}
+assert.doesNotMatch(indexHtml, /href="tu-hoc\.html"/, 'Self study belongs in the shared sidebar');
+assert.match(read('assets/js/site-shell.js'), /href: 'tu-hoc\.html'/);
+assert.ok(indexHtml.includes('href="xathu-go-phim.html"'));
+assert.doesNotMatch(indexHtml, /assets\/images\/home\/h2\.mp4|quick-menu\.js/);
+assert.ok(indexHtml.includes('riverside-small.webp'), 'Phones should receive the smaller map image');
+assert.ok(indexHtml.includes('data-placement-direct'));
 
 const shell = read('assets/js/site-shell.js');
 const shellCss = read('assets/css/app-shell.css');
@@ -134,7 +128,6 @@ assert.match(hudCss, /\.cc-learning-hud__head\s*\{[^}]*touch-action:\s*none/s, '
 assert.match(hudCss, /@media \(max-width:\s*767px\)[\s\S]*\.cc-learning-hud__grid\s*\{[^}]*display:\s*none/s, 'mobile HUD must start collapsed');
 assert.match(hudCss, /\.cc-learning-hud\.is-expanded \.cc-learning-hud__grid\s*\{[^}]*display:\s*grid/s, 'expanded mobile HUD must show all session information');
 assert.match(hudCss, /\.cc-learning-hud\.is-expanded \.cc-learning-hud__toggle\s*\{[^}]*width:\s*44px/s, 'expanded mobile HUD must keep a compact close control');
-assert.match(quickMenuCss, /@media \(max-width:\s*768px\)[\s\S]*font-size:\s*clamp\(\.82rem,\s*3\.6vw,\s*1rem\)/, 'Home quick-card titles must be larger on mobile');
 
 assert.doesNotMatch(read('package.json'), /theme-preferences\.js/);
 assert.ok(fs.existsSync(path.join(root, 'assets/css/responsive.css')), 'referenced responsive.css must exist');
@@ -184,8 +177,6 @@ assert.match(shellCss, /main\.page > header\.topbar\[data-cc-legacy-shell-header
 assert.match(read('assets/css/dark-mode.css'), /html\.dark-mode \.fc-page[\s\S]*linear-gradient\(145deg,\s*#080e1b/, 'Flashcard must use the shared dark canvas');
 assert.match(read('assets/css/dark-mode.css'), /html\.dark-mode \.fc-card__front[\s\S]*rgba\(24,\s*37,\s*61/, 'Flashcard faces must stay readable in dark mode');
 assert.match(read('assets/css/hsk-hero-scene.css'), /padding-top:\s*calc\(var\(--header-h/, 'course hero characters must start below the website brand');
-assert.match(read('assets/css/quick-menu.css'), /\.quick-menu\s*\{[\s\S]*padding-top:\s*clamp\(118px/, 'Home quick cards must sit lower below the header');
-assert.match(read('assets/css/quick-menu.css'), /@media \(max-width:\s*768px\)[\s\S]*\.quick-menu\s*\{[\s\S]*padding-top:\s*96px/, 'Home quick cards must also clear the mobile brand header');
 assert.match(read('index.html'), /id="homeTrailerVideo"[\s\S]*preload="none"[\s\S]*trailer\.mp4\?v=3/, 'Home trailer must avoid eager metadata loading and use the optimized asset');
 assert.match(read('assets/js/home-trailer.js'), /video\.play\(\)\.then\(revealTrailer\)/, 'Home trailer must stay hidden until playback actually starts');
 assert.doesNotMatch(read('assets/css/home-trailer.css'), /backdrop-filter:\s*blur\(3px\)/, 'Home trailer must avoid an expensive full-screen blur');

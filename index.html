@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="vi">
   <head>
     <meta charset="UTF-8" />
@@ -17,12 +17,12 @@
     <link rel="stylesheet" href="assets/css/responsive.css" />
     <link rel="stylesheet" href="assets/css/dark-mode.css?v=2" />
     <link rel="stylesheet" href="assets/css/app-shell.css?v=9" />
-    <link rel="stylesheet" href="assets/css/home-responsive-smart.css?v=1" />
-    <link rel="stylesheet" href="assets/css/quick-menu.css?v=7.1" />
     <link rel="stylesheet" href="assets/css/hsk-placement-invite.css" />
     <script src="assets/js/dark-mode.js"></script>
+    <link rel="stylesheet" href="assets/css/home-village.css?v=1">
+    <script defer src="assets/js/home-village.js?v=1"></script>
   </head>
-  <body>
+  <body class="village-home">
     <div class="home-trailer" id="homeTrailer" role="dialog" aria-modal="true" aria-label="Trailer giới thiệu" aria-hidden="true">
       <div class="home-trailer__window">
         <video class="home-trailer__video" id="homeTrailerVideo" muted playsinline preload="none" aria-label="Trailer Tiếng Trung Cam &amp; Coca" data-src="assets/videos/trailer.mp4?v=3"></video>
@@ -33,545 +33,56 @@
       </div>
     </div>
     <!-- ========== HEADER ========== -->
-    <header class="header" id="header">
-      <div class="container header__inner">
-        <a href="#" class="logo logo--reveal">
-          <span class="logo__icon">🍊</span>
-          <span class="logo__text">Tiếng Trung Cam &amp; Coca</span>
-        </a>
-        <div class="header__actions">
-          <div class="streak-badge" title="Streak 0 ngày">
-            <span class="streak-badge__icon">🔥</span>
-            <span class="streak-badge__count" data-progress="streak">0</span>
+    <a class="village-skip" href="#village-main">Đến nội dung học</a>
+    <div class="village-mobile-brand"><img src="assets/images/home/village/coca.webp" alt="" width="42" height="32">Cam<b>&amp;Coca</b></div>
+    <main class="village-main" id="village-main">
+      <header class="village-intro">
+        <h1>Hôm nay mình học gì?<i aria-hidden="true"></i></h1>
+        <p>Học tiếng Trung mỗi ngày cùng <strong>Cam&amp;Coca</strong></p>
+      </header>
+      <section class="village-map" aria-label="Khám phá khu phố học tiếng Trung">
+        <div class="village-viewport" id="village-viewport">
+          <div class="village-scene">
+            <picture>
+              <source media="(max-width: 680px)" srcset="assets/images/home/village/riverside-small.webp">
+              <img class="village-landscape" src="assets/images/home/village/riverside.webp" alt="Coca đeo ba lô đi dọc bờ kênh, qua các hiệu sách và cầu đá." width="1600" height="624" fetchpriority="high">
+            </picture>
+            <nav class="village-stops" aria-label="Điểm đến trên bản đồ">
+              <a class="village-stop stop-course" href="hsk.html">Khóa học HSK</a>
+              <a class="village-stop stop-writing" href="hsk-writing.html">Luyện viết</a>
+              <a class="village-stop stop-library" href="vocabulary.html">Tàng Thư Các</a>
+            </nav>
           </div>
-          <div class="streak-badge" title="Xu hiện có">
-            <span class="streak-badge__icon">🪙</span>
-            <span class="streak-badge__count js-user-coins" data-progress="coins">0</span>
-          </div>
-          <button class="btn btn--outline" id="loginBtn">Đăng nhập</button>
-        
         </div>
-        <button class="hamburger" id="hamburger" type="button" aria-label="Mở menu" aria-controls="mobileNav" aria-expanded="false">
-          <span></span><span></span><span></span>
-        </button>
+        <div class="village-controls" aria-label="Thu phóng bản đồ" hidden>
+          <button type="button" data-zoom="in" aria-label="Phóng to bản đồ" title="Phóng to">+</button>
+          <button type="button" data-zoom="out" aria-label="Thu nhỏ bản đồ" title="Thu nhỏ" disabled>−</button>
+        </div>
+      </section>
+      <div class="village-actions">
+        <a class="village-start" href="hsk.html?level=hsk1&amp;lesson=1"><span aria-hidden="true">▶</span> Bắt đầu từ HSK 1</a>
+        <a class="village-placement" href="hsk-placement.html" data-placement-direct>Kiểm tra trình độ</a>
       </div>
-    </header>
-
-    <!-- Mobile Nav -->
-    <div class="mobile-nav" id="mobileNav" aria-hidden="true">
-      <div class="mobile-nav__inner">
-        <div class="mobile-nav__summary" aria-label="Thông tin tài khoản">
-          <div class="mobile-nav__stat" title="Streak hiện tại">
-            <span class="mobile-nav__stat-icon">🔥</span>
-            <span><strong data-progress="streak">0</strong> ngày</span>
-          </div>
-          <div class="mobile-nav__stat" title="Xu hiện có">
-            <span class="mobile-nav__stat-icon">🪙</span>
-            <span><strong class="js-user-coins" data-progress="coins">0</strong> xu</span>
-          </div>
-        </div>
-
-        <nav class="mobile-nav__links" aria-label="Menu trên điện thoại">
-          <a href="#path-section" class="nav__link">Lộ trình</a>
-        </nav>
-
-        <div class="mobile-nav__divider"></div>
-
-        <div class="mobile-nav__actions">
-          <button class="btn btn--outline btn--full" id="loginBtnMobile">Đăng nhập</button>
-          <a href="lesson.html?level=hsk1&lesson=1" class="btn btn--primary btn--full ripple">
-            Bắt đầu miễn phí
-          </a>
-        </div>
-      </div>
-    </div>
-
-    <main>
-      <!-- ========== QUICK MENU CARDS ========== -->
-      <section class="quick-menu">
-  <div class="container quick-menu__inner">
-    <a href="hsk.html" class="quick-card quick-card--blue" data-bg="📚" aria-label="Khóa học HSK">
-      <span class="quick-card__content">
-        <span class="quick-card__icon" aria-hidden="true">📚</span>
-        <span class="quick-card__body">
-          <span class="quick-card__text">Khóa học</span>
-          <span class="quick-card__description">Học HSK theo lộ trình từng bài.</span>
-          <span class="quick-card__cta">Bắt đầu</span>
-        </span>
-      </span>
-    </a>
-
-    <a href="hsk-writing.html" class="quick-card quick-card--purple" data-bg="✍️" aria-label="Luyện viết chữ Hán">
-      <span class="quick-card__content">
-        <span class="quick-card__icon" aria-hidden="true">✍️</span>
-        <span class="quick-card__body">
-          <span class="quick-card__text">Luyện viết</span>
-          <span class="quick-card__description">Nhớ chữ Hán qua từ và câu.</span>
-          <span class="quick-card__cta">Bắt đầu</span>
-        </span>
-      </span>
-    </a>
-
-    <a href="flashcard.html" class="quick-card quick-card--green" data-bg="🃏" aria-label="Ôn tập Flashcard">
-      <span class="quick-card__content">
-        <span class="quick-card__icon" aria-hidden="true">🃏</span>
-        <span class="quick-card__body">
-          <span class="quick-card__text">Flashcard</span>
-          <span class="quick-card__description">Ôn từ vựng nhanh theo cấp HSK.</span>
-          <span class="quick-card__cta">Bắt đầu</span>
-        </span>
-      </span>
-    </a>
-
-    <a href="vocabulary.html" class="quick-card quick-card--mint" data-bg="🏯" aria-label="Mở Tàng Thư Các">
-      <span class="quick-card__content">
-        <span class="quick-card__icon" aria-hidden="true">🏯</span>
-        <span class="quick-card__body">
-          <span class="quick-card__text">Tàng Thư Các</span>
-          <span class="quick-card__description">Tra từ, ngữ pháp và thành ngữ.</span>
-          <span class="quick-card__cta">Bắt đầu</span>
-        </span>
-      </span>
-    </a>
-  </div>
-  <div class="container quick-menu__features">
-    <a class="quick-menu__study" href="tu-hoc.html">
-      <span class="quick-menu__study-icon" lang="zh-CN" aria-hidden="true">自学</span>
-      <span>
-        <strong>Tự học</strong>
-        <small>Từ mới, bài khóa, ngữ pháp và bài tập HSK 6 tập 2.</small>
-      </span>
-      <span class="quick-menu__feature-cta" aria-hidden="true">Vào học →</span>
-    </a>
-    <a class="quick-menu__game" href="xathu-go-phim.html">
-      <img src="assets/images/typing-shooter/fighter-azure.webp" alt="" width="44" height="44" />
-      <span>
-        <strong>Xạ thủ gõ phím</strong>
-        <small>Ôn pinyin và nghĩa từ vựng qua 6 bản đồ.</small>
-      </span>
-      <span class="quick-menu__feature-cta" aria-hidden="true">Chơi ngay →</span>
-    </a>
-  </div>
-</section>
-
-      <section class="home-banner" aria-label="Video trang trí trang chủ">
-        <div class="home-video-frame">
-          <span class="home-video-frame__seal home-video-frame__seal--left" aria-hidden="true">學</span>
-          <span class="home-video-frame__seal home-video-frame__seal--right" aria-hidden="true">華</span>
-          <div class="home-video-frame__inner">
-            <video
-              class="home-video-frame__video"
-              data-motion-autoplay
-              muted
-              loop
-              playsinline
-              preload="auto"
-              aria-label="Mỗi ngày một chữ - Mỗi bước một xa"
-              width="1408"
-              height="768"
-            >
-              <source src="assets/images/home/h2.mp4?v=2" type="video/mp4" />
-            </video>
-          </div>
+      <section class="village-practice" aria-labelledby="practice-heading">
+        <h2 id="practice-heading">Luyện theo cách của bạn<i aria-hidden="true"></i></h2>
+        <div class="village-cards">
+          <a class="village-card card-flash" href="flashcard.html"><span>Flashcard</span><img src="assets/images/home/village/flashcards.webp" alt="" width="182" height="144"></a>
+          <a class="village-card card-library" href="vocabulary.html"><span>Tàng Thư Các</span><img src="assets/images/home/village/library.webp" alt="" width="192" height="147"></a>
+          <a class="village-card card-game" href="xathu-go-phim.html"><span>Xạ thủ gõ phím</span><img src="assets/images/home/village/arcade.webp" alt="" width="161" height="149"></a>
         </div>
       </section>
-
-      <!-- ========== DAILY CHALLENGE ========== -->
-      <section class="challenge-section" id="challenge-section">
-        <div class="container">
-          <article class="challenge-card">
-            <div class="challenge-card__info">
-              <span class="challenge-card__eyebrow">⚡ Thử thách hôm nay</span>
-              <h2 class="challenge-card__title">Dịch 10 câu trong 5 phút!</h2>
-              <p class="challenge-card__desc">Bạn có 3 mạng. Vượt qua đủ 10 câu để nhận <strong>30 XP</strong> và <strong>30 xu</strong>!</p>
-              <div class="challenge-card__meta">
-                <div class="challenge-card__timer">
-                  <span class="timer-icon">⏰</span>
-                  <span>Thời gian:</span>
-                  <span class="timer-display">05:00</span>
-                </div>
-                <span class="challenge-card__participants">❤️❤️❤️ · 10 câu · HSK 1–6</span>
-              </div>
-            </div>
-            <div class="challenge-card__visual">
-              <div class="challenge-card__reward" aria-label="Phần thưởng 30 XP và 30 xu">
-                <span class="challenge-card__reward-icon" aria-hidden="true">🏅</span>
-                <span><small>Phần thưởng</small><strong>+30 XP · +30 xu</strong></span>
-              </div>
-              <a class="btn btn--primary btn--lg ripple" id="startChallengeBtn" href="challenge.html">Chấp nhận thử thách</a>
-            </div>
-          </article>
+      <section class="village-journey" aria-labelledby="journey-heading" id="dashboard">
+        <header><h2 id="journey-heading">Hành trình của bạn</h2><a href="profile.html">Trang cá nhân ↗</a></header>
+        <div class="village-progress">
+          <div><h3 data-progress="currentLessonTitle">Chưa có bài học gần đây</h3>
+            <p data-progress="currentLessonMeta">Chọn một bài để bắt đầu hành trình.</p>
+            <button id="continueLearningBtn" type="button">Chọn bài học →</button></div>
+          <dl><div><dt>Ngày liên tiếp</dt><dd data-progress="streak">0</dd></div><div><dt>Tổng XP</dt><dd data-progress="xp">0</dd></div><div><dt>Bài hoàn thành</dt><dd data-progress="completedLessons">0</dd></div></dl>
         </div>
+        <nav class="village-more" aria-label="Luyện tập thêm"><a href="challenge.html">Thử thách hôm nay →</a><a href="ThiThu.html">Thi thử HSK →</a></nav>
       </section>
-
-      <!-- ========== HSK PLACEMENT TEST ========== -->
-      <section class="placement-home-section" aria-labelledby="placementHomeTitle">
-        <div class="container">
-          <article class="placement-home-card">
-            <div class="placement-home-card__art" aria-hidden="true">
-              <img src="assets/images/hsk-placement/seal.svg" alt="" width="76" height="76" />
-              <span>HSK</span>
-            </div>
-            <div class="placement-home-card__copy">
-              <span class="placement-home-card__eyebrow">Kiểm tra thích ứng HSK 1–6</span>
-              <h2 id="placementHomeTitle">Chưa biết nên bắt đầu từ cấp độ nào?</h2>
-              <p>Làm bài kiểm tra ngắn để ước tính trình độ và nhận gợi ý khóa học phù hợp với bạn.</p>
-              <div class="placement-home-card__meta" aria-label="Thông tin bài kiểm tra">
-                <span>⏱ 15–25 phút</span>
-                <span>🎧 Nghe · Đọc · Vận dụng</span>
-                <span>🎯 Kết quả cá nhân hóa</span>
-              </div>
-            </div>
-            <a class="btn btn--primary btn--lg ripple" href="hsk-placement.html" data-placement-direct>
-              Kiểm tra trình độ
-            </a>
-          </article>
-        </div>
-      </section>
-
-      <!-- ========== DASHBOARD ========== -->
-      <section class="dashboard section" id="dashboard">
-        <div class="container">
-          <div class="section__header">
-            <h2 class="section__title">Hành trình của bạn</h2>
-            <a href="#" class="section__link">Xem chi tiết →</a>
-          </div>
-          <div class="dashboard__grid">
-            <div class="card card--streak">
-              <div class="card__icon-wrap card__icon-wrap--orange">🔥</div>
-              <div class="card__body">
-                <div class="card__value" data-progress="streak">0</div>
-                <div class="card__label">Ngày liên tiếp</div>
-              </div>
-              <div class="card__bar">
-                <div class="card__bar-day active">T2</div>
-                <div class="card__bar-day active">T3</div>
-                <div class="card__bar-day active">T4</div>
-                <div class="card__bar-day active">T5</div>
-                <div class="card__bar-day active">T6</div>
-                <div class="card__bar-day active">T7</div>
-                <div class="card__bar-day active">CN</div>
-              </div>
-            </div>
-            <div class="card card--xp">
-              <div class="card__icon-wrap card__icon-wrap--yellow">⚡</div>
-              <div class="card__body">
-                <div class="card__value" data-progress="xp">0</div>
-                <div class="card__label">Điểm XP tổng</div>
-              </div>
-              <div class="card__level-bar"><div class="card__level-fill" data-progress-style="levelPercent" style="width: 0%"></div></div>
-              <p class="card__hint" data-progress="xpToNext">Cần 1000 XP để lên cấp</p>
-            </div>
-            <div class="card card--level">
-              <div class="card__icon-wrap card__icon-wrap--teal">🏆</div>
-              <div class="card__body">
-                <div class="card__value" data-progress="level">HSK 1</div>
-                <div class="card__label">Cấp độ hiện tại</div>
-              </div>
-              <div class="card__stars">
-                <span class="star active">★</span><span class="star active">★</span>
-                <span class="star">★</span><span class="star">★</span><span class="star">★</span>
-              </div>
-            </div>
-            <div class="card card--lessons">
-              <div class="card__icon-wrap card__icon-wrap--green">📚</div>
-              <div class="card__body">
-                <div class="card__value" data-progress="completedLessons">0</div>
-                <div class="card__label">Bài đã hoàn thành</div>
-              </div>
-              <p class="card__hint" data-progress="weeklyLessons">+0 bài tuần này</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ========== CONTINUE LEARNING + DAILY GOAL ========== -->
-      <section class="progress-section section" id="progress-section">
-        <div class="container">
-          <div class="progress-section__grid">
-            <div class="continue-card">
-              <div class="continue-card__header">
-                <h3>Tiếp tục học</h3>
-                <span class="badge badge--orange" data-progress="currentLessonLevel">—</span>
-              </div>
-              <div class="continue-card__lesson">
-                <div class="lesson-icon">📖</div>
-                <div class="lesson-info">
-                  <h4 data-progress="currentLessonTitle">Chưa có bài học gần đây</h4>
-                  <p class="lesson-meta" data-progress="currentLessonMeta">Mở Khóa học hoặc Luyện viết để bắt đầu lưu tiến trình.</p>
-                </div>
-              </div>
-              <div class="progress-bar-wrap">
-                <div class="progress-bar">
-                  <div class="progress-bar__fill" data-progress-style="currentLessonProgress" style="width: 0%"></div>
-                </div>
-                <span class="progress-bar__label" data-progress="currentLessonProgressLabel">0%</span>
-              </div>
-              <div class="continue-card__upcoming">
-                <p class="upcoming-label">Tiếp theo:</p>
-                <div class="upcoming-item" data-progress="nextLesson">📖 Tiến trình thật sẽ xuất hiện tại đây</div>
-              </div>
-              <button class="btn btn--primary btn--full ripple" id="continueLearningBtn">Chọn bài học →</button>
-            </div>
-            <div class="daily-goal">
-              <h3>Mục tiêu hôm nay</h3>
-              <div class="daily-goal__ring-wrap">
-                <div class="daily-goal__ring">
-                  <svg viewBox="0 0 120 120" class="ring-svg" aria-hidden="true">
-                    <circle cx="60" cy="60" r="50" class="ring-track" />
-                    <circle cx="60" cy="60" r="50" class="ring-progress" data-progress-ring="dailyGoal" stroke-dasharray="0 314" stroke-dashoffset="0" />
-                  </svg>
-                  <div class="ring-center">
-                    <span class="ring-value" data-progress="todayXp">0</span>
-                    <span class="ring-unit" data-progress="dailyGoal">/ 250 XP</span>
-                  </div>
-                </div>
-              </div>
-              <div class="daily-goal__tasks">
-                <div class="goal-task completed">
-                  <span class="goal-task__check">✓</span>
-                  <span>Flashcard <span class="goal-task__count" data-progress="flashcardTask">0/10</span></span>
-                </div>
-                <div class="goal-task completed">
-                  <span class="goal-task__check">✓</span>
-                  <span>Bài nghe <span class="goal-task__count" data-progress="listeningTask">0/1</span></span>
-                </div>
-                <div class="goal-task">
-                  <span class="goal-task__circle">○</span>
-                  <span>Luyện viết <span class="goal-task__count" data-progress="writingTask">0/5</span></span>
-                </div>
-                <div class="goal-task">
-                  <span class="goal-task__circle">○</span>
-                  <span>Luyện nói <span class="goal-task__count" data-progress="speakingTask">0/3</span></span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ========== LEARNING PATH ========== -->
-      <section class="path-section section" id="path-section">
-        <div class="container">
-          <div class="section__header section__header--center">
-            <h2 class="section__title">Lộ trình học tập</h2>
-            <p class="section__subtitle">Chinh phục từng cấp độ để mở khóa nội dung mới</p>
-          </div>
-          <div class="path-container">
-            <div class="path-row path-row--left">
-              <div class="path-node completed" data-node="1">
-                <div class="path-node__circle"><span>✓</span></div>
-                <div class="path-node__content">
-                  <span class="path-node__tag">Hoàn thành</span>
-                  <h4 class="path-node__label">Sơ cấp 1</h4>
-                  <p class="path-node__desc">Chào hỏi &amp; Giới thiệu</p>
-                  <div class="path-node__stars">★★★</div>
-                </div>
-              </div>
-              <div class="path-connector completed"></div>
-            </div>
-            <div class="path-row path-row--right">
-              <div class="path-connector completed"></div>
-              <div class="path-node completed" data-node="2">
-                <div class="path-node__circle"><span>✓</span></div>
-                <div class="path-node__content">
-                  <span class="path-node__tag">Hoàn thành</span>
-                  <h4 class="path-node__label">Sơ cấp 2</h4>
-                  <p class="path-node__desc">Gia đình &amp; Màu sắc</p>
-                  <div class="path-node__stars">★★★</div>
-                </div>
-              </div>
-            </div>
-            <div class="path-row path-row--left">
-              <div class="path-node active" data-node="3">
-                <div class="path-node__circle"><span>★</span></div>
-                <div class="path-node__content">
-                  <span class="path-node__tag path-node__tag--active">Đang học</span>
-                  <h4 class="path-node__label">Sơ cấp 3</h4>
-                  <p class="path-node__desc">Mua sắm &amp; Thức ăn</p>
-                  <button class="btn btn--primary btn--sm ripple">Học ngay</button>
-                </div>
-              </div>
-              <div class="path-connector"></div>
-            </div>
-            <div class="path-row path-row--right">
-              <div class="path-connector"></div>
-              <div class="path-node locked" data-node="4">
-                <div class="path-node__circle"><span>🔒</span></div>
-                <div class="path-node__content">
-                  <h4 class="path-node__label">Trung cấp 1</h4>
-                  <p class="path-node__desc">Công việc &amp; Thời gian</p>
-                </div>
-              </div>
-            </div>
-            <div class="path-row path-row--left">
-              <div class="path-node locked" data-node="5">
-                <div class="path-node__circle"><span>🔒</span></div>
-                <div class="path-node__content">
-                  <h4 class="path-node__label">Trung cấp 2</h4>
-                  <p class="path-node__desc">Du lịch &amp; Văn hóa</p>
-                </div>
-              </div>
-              <div class="path-connector"></div>
-            </div>
-            <div class="path-row path-row--right">
-              <div class="path-connector"></div>
-              <div class="path-node locked" data-node="6">
-                <div class="path-node__circle"><span>🔒</span></div>
-                <div class="path-node__content">
-                  <h4 class="path-node__label">Nâng cao</h4>
-                  <p class="path-node__desc">Thành ngữ &amp; Chữ Hán</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ========== HSK COURSES ========== -->
-      <section class="courses-section section" id="courses-section">
-        <div class="container">
-          <div class="section__header section__header--center">
-            <h2 class="section__title">Khóa học HSK</h2>
-            <p class="section__subtitle">Lựa chọn cấp độ phù hợp với trình độ của bạn</p>
-          </div>
-          <div class="courses-grid">
-            <div class="course-card course-card--locked" data-course="hsk1">
-              <div class="course-card__ribbon" data-course-ribbon="hsk1">Chưa học</div>
-              <div class="course-card__header">
-                <span class="hsk-badge hsk-badge--1">HSK 1</span>
-                <span class="course-card__chinese">初级</span>
-              </div>
-              <h3 class="course-card__title">Sơ Cấp</h3>
-              <p class="course-card__desc">150 từ vựng cơ bản, giao tiếp đơn giản</p>
-              <div class="course-card__meta"><span>🎯 20 bài học</span><span>⏱ 15 giờ</span></div>
-              <div class="course-card__progress-wrap">
-                <div class="mini-progress-track"><div class="mini-progress" data-course-progress="hsk1" style="width: 0%"></div></div>
-                <span data-course-percent="hsk1">0%</span>
-              </div>
-              <button class="btn btn--sm btn--primary ripple" data-course-button="hsk1">Bắt đầu</button>
-            </div>
-            <div class="course-card course-card--locked" data-course="hsk2">
-              <div class="course-card__ribbon course-card__ribbon--active" data-course-ribbon="hsk2">Chưa học</div>
-              <div class="course-card__header">
-                <span class="hsk-badge hsk-badge--2">HSK 2</span>
-                <span class="course-card__chinese">初级+</span>
-              </div>
-              <h3 class="course-card__title">Sơ Cấp +</h3>
-              <p class="course-card__desc">300 từ vựng, hội thoại hàng ngày</p>
-              <div class="course-card__meta"><span>🎯 30 bài học</span><span>⏱ 25 giờ</span></div>
-              <div class="course-card__progress-wrap">
-                <div class="mini-progress-track"><div class="mini-progress mini-progress--active" data-course-progress="hsk2" style="width: 0%"></div></div>
-                <span data-course-percent="hsk2">0%</span>
-              </div>
-              <button class="btn btn--sm btn--primary ripple" data-course-button="hsk2">Bắt đầu</button>
-            </div>
-            <div class="course-card course-card--locked">
-              <div class="course-card__header">
-                <span class="hsk-badge hsk-badge--3">HSK 3</span>
-                <span class="course-card__chinese">中级</span>
-              </div>
-              <h3 class="course-card__title">Trung Cấp</h3>
-              <p class="course-card__desc">600 từ vựng, viết &amp; đọc cơ bản</p>
-              <div class="course-card__meta"><span>🎯 40 bài học</span><span>⏱ 40 giờ</span></div>
-              <div class="course-card__progress-wrap">
-                <div class="mini-progress-track"><div class="mini-progress" style="width: 0%"></div></div>
-                <span>0%</span>
-              </div>
-              <button class="btn btn--sm btn--locked" disabled>🔒 Chưa mở khóa</button>
-            </div>
-            <div class="course-card course-card--locked">
-              <div class="course-card__header">
-                <span class="hsk-badge hsk-badge--4">HSK 4</span>
-                <span class="course-card__chinese">中级+</span>
-              </div>
-              <h3 class="course-card__title">Trung Cấp +</h3>
-              <p class="course-card__desc">1,200 từ vựng, văn bản phức tạp</p>
-              <div class="course-card__meta"><span>🎯 50 bài học</span><span>⏱ 60 giờ</span></div>
-              <div class="course-card__progress-wrap">
-                <div class="mini-progress-track"><div class="mini-progress" style="width: 0%"></div></div>
-                <span>0%</span>
-              </div>
-              <button class="btn btn--sm btn--locked" disabled>🔒 Chưa mở khóa</button>
-            </div>
-            <div class="course-card course-card--locked">
-              <div class="course-card__header">
-                <span class="hsk-badge hsk-badge--5">HSK 5</span>
-                <span class="course-card__chinese">高级</span>
-              </div>
-              <h3 class="course-card__title">Nâng Cao</h3>
-              <p class="course-card__desc">2,500 từ vựng, đọc báo &amp; sách</p>
-              <div class="course-card__meta"><span>🎯 60 bài học</span><span>⏱ 80 giờ</span></div>
-              <div class="course-card__progress-wrap">
-                <div class="mini-progress-track"><div class="mini-progress" style="width: 0%"></div></div>
-                <span>0%</span>
-              </div>
-              <button class="btn btn--sm btn--locked" disabled>🔒 Chưa mở khóa</button>
-            </div>
-            <div class="course-card course-card--locked">
-              <div class="course-card__header">
-                <span class="hsk-badge hsk-badge--6">HSK 6</span>
-                <span class="course-card__chinese">精通</span>
-              </div>
-              <h3 class="course-card__title">Thành Thạo</h3>
-              <p class="course-card__desc">5,000+ từ vựng, thành thạo hoàn toàn</p>
-              <div class="course-card__meta"><span>🎯 80 bài học</span><span>⏱ 120 giờ</span></div>
-              <div class="course-card__progress-wrap">
-                <div class="mini-progress-track"><div class="mini-progress" style="width: 0%"></div></div>
-                <span>0%</span>
-              </div>
-              <button class="btn btn--sm btn--locked" disabled>🔒 Chưa mở khóa</button>
-            </div>
-          </div>
-        </div>
-      </section>
-
     </main>
-
-    <!-- ========== FOOTER ========== -->
-    <footer class="footer">
-      <div class="container footer__inner">
-        <div class="footer__brand">
-          <a href="#" class="logo logo--white">
-            <span class="logo__icon">🍊</span>
-            <span class="logo__text">Cam &amp; Coca</span>
-          </a>
-          <p class="footer__brand-desc">Học tiếng Trung hiệu quả với phương pháp gamified độc đáo. Cùng nhau chinh phục ngôn ngữ!</p>
-          <button class="footer__trailer-button" id="replayTrailer" type="button">Xem trailer</button>
-          <div class="footer__social">
-            <a href="#" class="social-btn" aria-label="Facebook">f</a>
-            <a href="#" class="social-btn" aria-label="YouTube">▶</a>
-            <a href="#" class="social-btn" aria-label="TikTok">♪</a>
-          </div>
-        </div>
-        <div class="footer__links">
-          <h4>Học tập</h4>
-          <a href="#">Lộ trình HSK</a>
-          <a href="#">Flashcard</a>
-          <a href="#">Luyện nghe</a>
-          <a href="#">Luyện viết</a>
-          <a href="#">Bảng chữ cái</a>
-        </div>
-        <div class="footer__links">
-          <h4>Cộng đồng</h4>
-          <a href="#">Diễn đàn</a>
-          <a href="#">Bảng xếp hạng</a>
-          <a href="#">Blog</a>
-          <a href="#">Sự kiện</a>
-        </div>
-        <div class="footer__links">
-          <h4>Hỗ trợ</h4>
-          <a href="#">FAQ</a>
-          <a href="#">Liên hệ 0339562406 </a>
-          <a href="#">Điều khoản</a>
-          <a href="#">Chính sách BM</a>
-        </div>
-      </div>
-      <div class="footer__bottom">
-        <p>© 2026 Tiếng Trung Cam &amp; Coca</p>
-        <p class="footer__tagline">Hoàng Sa, Trường Sa là của Việt Nam ❤️</p>
-      </div>
-    </footer>
+    <footer class="village-footer"><span>© 2026 Tiếng Trung Cam &amp; Coca</span><span>Hoàng Sa, Trường Sa là của Việt Nam ❤️</span><button type="button" id="replayTrailer">Xem trailer</button></footer>
 
     <!-- Login Modal -->
     <div class="modal-overlay" id="loginModal">
@@ -638,7 +149,6 @@
     </div>
 
     <script src="assets/js/site-shell.js?v=5.2"></script>
-    <script src="assets/js/quick-menu.js?v=1"></script>
     <script src="assets/js/app.js?v=auth-modal-20260726"></script>
     <script src="assets/js/home-trailer.js?v=3"></script>
     <script type="module" src="assets/js/firebase-auth.js?v=auth-ui-20260729-progress"></script>
