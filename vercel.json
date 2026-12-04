@@ -83,6 +83,10 @@
   ],
   "rewrites": [
     {
+      "source": "/api/self-study-grade",
+      "destination": "/api/admin?cc_route=self-study-grade"
+    },
+    {
       "source": "/__/auth/:path*",
       "destination": "https://tiengtrungcoca.firebaseapp.com/__/auth/:path*"
     }

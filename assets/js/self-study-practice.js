@@ -1,0 +1,281 @@
+import { audioButton, escapeHtml as e, getGrammar, rateWord, simplify } from './self-study.js';
+
+const modes = { quiz: 'Kiểm tra từ', write: 'Đặt câu', exercises: 'Bài tập theo bài' };
+let mode = 'quiz';
+let group;
+let selected = '';
+let quiz;
+let exerciseAnswers = {};
+const drafts = new Map();
+const grades = new Map();
+let generation = 0;
+let pending = new Set();
+const han = /\p{Script=Han}/u;
+
+export function resetPractice(tab = 'quiz', options = {}) {
+  mode = tab;
+  group = options.group;
+  selected = options.selected || '';
+  quiz = null;
+  if (!options.selected && !options.group && arguments.length === 0) {
+    exerciseAnswers = {};
+    pending = new Set();
+    generation++;
+  }
+}
+
+function button(label, action, extra = '') {
+  return `<button type="button" class="study-btn" data-action="${action}" ${extra}>${label}</button>`;
+}
+
+export function renderPractice(ctx) {
+  return `<header class="study-heading"><h2>Bài tập</h2></header>
+    <nav class="study-row" aria-label="Dạng bài tập">${Object.entries(modes).map(([key,label]) =>
+    button(label, 'practice-tab', `data-tab="${key}" aria-pressed="${key === mode}"`)).join('')}</nav>
+    ${mode === 'quiz' ? renderQuiz(ctx) : mode === 'write' ? renderWriting(ctx) : renderExercises(ctx.lesson)}`;
+}
+
+function shuffle(items) {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
+function renderQuiz(ctx) {
+  const source = group || ctx.lessonWords;
+  if (!quiz) {
+    return `<form class="study-card study-form" id="study-quiz-settings">
+      <h3>Kiểm tra ${source.length} từ</h3>
+      <label>Thứ tự <select name="order"><option value="ordered">Lần lượt</option><option value="random">Ngẫu nhiên</option></select></label>
+      <label>Cách luyện <select name="type"><option value="meaning">Nhìn chữ Hán, chọn nghĩa</option>
+        <option value="recall">Nhìn nghĩa, gõ chữ Hán</option><option value="listen">Nghe và gõ chữ Hán</option></select></label>
+      <label>Số từ <select name="count">
+        ${[10,20].filter((count) => count < source.length).map((count) => `<option value="${count}">${count} từ</option>`).join('')}
+        <option value="${source.length}">Tất cả (${source.length})</option></select></label>
+      <button class="study-btn study-btn--primary" type="submit" ${source.length ? '' : 'disabled'}>Bắt đầu</button>
+    </form>`;
+  }
+  const question = quiz.items[quiz.position];
+  if (!question) {
+    return `<section class="study-card study-stack" aria-live="polite"><h3>Kết quả lượt ôn</h3>
+      <p class="study-prompt">${quiz.correct}/${quiz.items.length} từ đúng</p>
+      ${quiz.missed.length ? `<p>${quiz.missed.length} từ đã được đưa vào lượt ôn lại.</p>
+        <div class="study-row">${button('Luyện lại từ sai', 'retry-quiz')} ${button('Thiết lập lượt mới', 'new-quiz')}</div>` :
+      button('Thiết lập lượt mới', 'new-quiz')}</section>`;
+  }
+  const { word, choices } = question;
+  const answer = quiz.feedback;
+  return `<section class="study-card study-stack">
+    <p class="study-muted">Từ ${quiz.position + 1}/${quiz.items.length}</p>
+    <progress aria-label="Số từ đã trả lời" max="${quiz.items.length}" value="${quiz.position + Number(Boolean(answer))}"></progress>
+    ${quiz.type === 'listen' ? `<div class="study-row">${audioButton(word.hanzi, 'vocabulary', 'Nghe câu hỏi')}<p>Nghe rồi nhập từ bạn vừa nghe.</p></div>` :
+      `<p class="study-prompt" ${quiz.type === 'meaning' ? 'lang="zh-CN"' : ''}>${e(quiz.type === 'meaning' ? word.hanzi : word.meaning)}</p>`}
+    ${quiz.type === 'meaning' && choices.length > 1 ?
+      `<div class="study-stack">${choices.map((choice) => button(e(choice), 'quiz-option',
+        `data-answer="${e(choice)}" ${answer ? 'disabled' : ''}`)).join('')}</div>` :
+      `<form class="study-form" id="study-quiz-answer"><label>${quiz.type === 'meaning' ? 'Nhập nghĩa' : 'Nhập chữ Hán'}
+        <input name="answer" required maxlength="160" value="${e(answer?.input)}" ${answer ? 'disabled' : ''}></label>
+        <button class="study-btn" type="submit" ${answer ? 'disabled' : ''}>Kiểm tra</button></form>`}
+    ${answer ? `<div class="study-feedback ${answer.correct ? '' : 'study-feedback--retry'}" role="status">
+      <strong>${answer.correct ? 'Chính xác!' : 'Cần ôn lại'}</strong>
+      <p><span lang="zh-CN">${e(word.hanzi)}</span> · ${e(word.pinyin)} · ${e(word.meaning)}</p></div>
+      <div class="study-row">${button(quiz.position + 1 === quiz.items.length ? 'Xem kết quả →' : 'Từ tiếp theo →', 'next-quiz')}</div>` : ''}
+    ${button('Kết thúc lượt này', 'new-quiz')}
+    </section>`;
+}
+
+function startQuiz(words, type, pool) {
+  quiz = { type, position: 0, correct: 0, missed: [], feedback: null, pool,
+    items: words.map((word) => {
+      const key = simplify(word.meaning);
+      const options = new Map();
+      for (const candidate of shuffle(pool)) {
+        const other = simplify(candidate.meaning);
+        if (other && other !== key) options.set(other, candidate.meaning);
+      }
+      return { word, choices: shuffle([word.meaning, ...[...options.values()].slice(0, 3)]) };
+    }) };
+}
+
+function answerQuiz(input, ctx) {
+  const word = quiz?.items[quiz.position]?.word;
+  if (!word || quiz.feedback || !input.trim()) return;
+  const meanings = [word.meaning, ...word.meaning.split(/[,;；]/u)];
+  const values = quiz.type === 'meaning' ? meanings : [word.hanzi];
+  const correct = values.some((value) => simplify(value) === simplify(input));
+  quiz.feedback = { correct, input };
+  if (correct) quiz.correct++;
+  else quiz.missed.push(word);
+  rateWord(word, correct);
+  ctx.render();
+  focus('[data-action="next-quiz"]');
+}
+
+const focus = (selector) => document.querySelector('#study-panel ' + selector)?.focus();
+
+function renderWriting({ words }) {
+  const word = words.find((item) => item.id === selected) || words[0];
+  if (!word) return '<p class="study-card">Thêm từ vào sổ để bắt đầu đặt câu.</p>';
+  selected = word.id;
+  const draft = drafts.get(selected) || '';
+  const grade = grades.get(selected);
+  return `<form class="study-card study-form" id="study-writing">
+    <label>Từ cần đặt câu <select id="study-write-word" name="word">${words.map((item) =>
+      `<option value="${e(item.id)}" ${selected === item.id ? 'selected' : ''}>${e(item.hanzi)} · ${e(item.meaning)}</option>`).join('')}</select></label>
+    <div class="study-row">${audioButton(word.hanzi, 'vocabulary')}${e([word.pinyin,word.type].filter(Boolean).join(' · '))}</div>
+    ${word.collocations?.length ? `<details><summary>Gợi ý kết hợp từ</summary><ul class="study-row study-list">${word.collocations.map((phrase) => `<li class="study-chip" lang="zh-CN">${e(phrase)}</li>`).join('')}</ul></details>` : ''}
+    <label>Câu tiếng Trung của bạn <textarea name="sentence" maxlength="450" rows="4" ${pending.has(selected) ? 'readonly' : ''} required placeholder="Viết một câu hoàn chỉnh bằng tiếng Trung…">${e(draft)}</textarea></label>
+    <button type="submit" class="study-btn study-btn--primary" ${pending.has(selected) ? 'disabled' : ''}>${pending.has(selected) ? 'Đang nhận xét…' : 'Chấm câu'}</button>
+    <p class="study-muted">Khi dịch vụ khả dụng, câu bạn nhập được gửi tới AI để nhận xét.</p>
+    ${grade?.draft === draft.trim() ? renderGrade(grade.result) : ''}</form>`;
+}
+
+function renderGrade(grade) {
+  return `<div class="study-feedback" role="status" id="study-grade" tabindex="-1">
+    <strong>${grade.score === null ? 'Kiểm tra cơ bản' : `Điểm AI tham khảo · ${grade.score}/10`}</strong>
+    ${grade.rubric ? `<ul class="study-row study-list study-rubric" aria-label="Điểm theo tiêu chí">
+      <li class="study-chip">Dùng từ ${e(grade.rubric.word)}/4</li>
+      <li class="study-chip">Ngữ pháp ${e(grade.rubric.grammar)}/4</li>
+      <li class="study-chip">Độ tự nhiên ${e(grade.rubric.natural)}/2</li>
+    </ul>` : ''}
+    <p>${e(grade.summary)}</p>
+    ${grade.issues?.length ? `<ul>${grade.issues.map((item) => `<li>${item.fragment ? `<span lang="zh-CN">${e(item.fragment)}</span> · ` : ''}${e(item.explanation)}</li>`).join('')}</ul>` : ''}
+    ${grade.revision ? `<p><strong>${grade.score === null ? 'Ví dụ tham khảo' : 'Câu gợi ý'}</strong></p><p lang="zh-CN">${e(grade.revision)}</p>` : ''}
+  </div>`;
+}
+
+async function gradeSentence(form, ctx) {
+  const draft = new FormData(form).get('sentence').trim();
+  const word = ctx.words.find((item) => item.id === selected);
+  if (!word || pending.has(word.id) || !draft) return;
+  const request = generation;
+  const id = word.id;
+  drafts.set(id, draft);
+  const fallback = { score: null, revision: word.example?.zh || '', issues: [] };
+  if (!han.test(draft) || simplify(draft) === simplify(word.hanzi)) {
+    grades.set(id, { draft, result: { ...fallback, summary: 'Hãy viết một câu hoàn chỉnh bằng tiếng Trung có dùng từ đã chọn.' } });
+    ctx.render();
+    return focus('#study-grade');
+  }
+  pending.add(id);
+  grades.delete(id);
+  ctx.render();
+  try {
+    const grammar = (await getGrammar(draft)).map((item) => ({
+      title: item.title, pattern: item.pattern, explanation: item.explanation
+    }));
+    const response = await fetch('/api/self-study-grade', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sentence: draft, word: word.hanzi, meaning: word.meaning, type: word.type, grammar })
+    });
+    if (!response.ok) throw new Error(response.status === 429 ? 'Đã hết lượt chấm hôm nay.' : 'Chấm AI hiện chưa khả dụng.');
+    gradesForRequest(await response.json());
+  } catch (err) {
+    const hasTarget = simplify(draft).includes(simplify(word.hanzi));
+    const base = hasTarget ? 'Đã thấy từ đích trong câu.' : 'Chưa thấy từ đích viết liền. Nếu đã tách từ theo cấu trúc, hãy đối chiếu ví dụ.';
+    gradesForRequest({ ...fallback, summary: `${err.message} ${base}` });
+  } finally {
+    if (request === generation) {
+      pending.delete(id);
+      if (mode === 'write' && selected === id && document.querySelector('#study-writing')) {
+        ctx.render();
+        focus('#study-grade');
+      }
+    }
+  }
+  function gradesForRequest(result) {
+    if (request === generation && drafts.get(id)?.trim() === draft) grades.set(id, { draft, result });
+  }
+}
+
+function derivedExercises(lesson) {
+  const list = [...lesson.tasks];
+  const used = new Set();
+  for (const word of lesson.words) {
+    if (list.length >= lesson.tasks.length + 5) break;
+    const context = word.context;
+    if (!context || !context.includes(word.hanzi) || used.has(context) || context.length > 95) continue;
+    used.add(context);
+    list.push({ type: 'fill', question: context.replace(word.hanzi, '____'), answer: word.hanzi,
+      explanation: `${word.hanzi} (${word.pinyin}) nghĩa là ${word.meaning}.` });
+  }
+  return list;
+}
+
+function renderExercises(lesson) {
+  return `<p class="study-muted">Điền từ và vận dụng dựa trên nội dung bài hiện tại.</p>` +
+    derivedExercises(lesson).map((task, id) => {
+      const result = exerciseAnswers[id];
+      return `<form class="study-card study-form" id="study-exercise-${id}" data-exercise="${id}">
+        <h3>${id+1}. ${e(task.question)}</h3>
+        ${task.sourcePage ? `<p class="study-muted">Luyện theo sách · tr. ${e(task.sourcePage)}</p>` : ''}
+        ${task.options ? `<label>Chọn đáp án <select required name="answer"><option value="">Chọn…</option>
+          ${task.options.map((option) => `<option value="${e(option)}" ${result?.input===option?'selected':''}>${e(option)}</option>`).join('')}</select></label>` :
+          `<label>${task.type === 'open' ? 'Bài làm' : 'Đáp án'} <textarea maxlength="2500" name="answer" rows="${task.type === 'open' ? 5 : 2}" required>${e(result?.input)}</textarea></label>`}
+        <button class="study-btn" type="submit">${task.type === 'open' ? 'Xem gợi ý đối chiếu' : 'Kiểm tra'}</button>
+        ${result ? `<div class="study-feedback ${result.correct === false ? 'study-feedback--retry' : ''}" tabindex="-1" role="status">
+          <strong>${result.correct === null ? 'Gợi ý tự đối chiếu' : result.correct ? 'Chính xác!' : 'Cần xem lại'}</strong>
+          <p>${e(task.explanation || task.answer)}</p></div>` : ''}</form>`;
+    }).join('');
+}
+
+export function handlePracticeAction(element, ctx) {
+  const action = element.dataset.action;
+  if (action === 'practice-tab') {
+    mode = element.dataset.tab;
+    ctx.render();
+    focus(`[data-tab="${mode}"]`);
+  } else if (action === 'quiz-option') {
+    answerQuiz(element.dataset.answer, ctx);
+  } else if (action === 'next-quiz' && quiz?.feedback) {
+    quiz.position++;
+    quiz.feedback = null;
+    ctx.render();
+    focus('[name="answer"], [data-action="quiz-option"], [data-action="audio"], [data-action="retry-quiz"], [data-action="new-quiz"]');
+  } else if (action === 'new-quiz' || action === 'retry-quiz') {
+    if (action === 'retry-quiz' && quiz?.missed.length) startQuiz(quiz.missed, quiz.type, quiz.pool);
+    else quiz = null;
+    ctx.render();
+    focus('select, [data-action="quiz-option"], [data-action="audio"]');
+  }
+}
+
+export async function submitPractice(form, ctx) {
+  const values = new FormData(form);
+  if (form.id === 'study-quiz-settings') {
+    const source = group || ctx.lessonWords;
+    const items = values.get('order') === 'random' ? shuffle(source) : source;
+    startQuiz(items.slice(0, Number(values.get('count'))), values.get('type'), ctx.lessonWords);
+    ctx.render();
+    focus('[name="answer"], [data-action="quiz-option"], [data-action="audio"]');
+  } else if (form.id === 'study-quiz-answer') {
+    answerQuiz(values.get('answer'), ctx);
+  } else if (form.id === 'study-writing') {
+    await gradeSentence(form, ctx);
+  } else if (form.dataset.exercise !== undefined) {
+    const id = Number(form.dataset.exercise);
+    const task = derivedExercises(ctx.lesson)[id];
+    const input = values.get('answer').trim();
+    exerciseAnswers[id] = { input, correct: task.type === 'open' ? null : simplify(input) === simplify(task.answer) };
+    ctx.render();
+    focus(`#study-exercise-${id} .study-feedback`);
+  }
+}
+
+export function handlePracticeChange(event, ctx) {
+  if (event.target.form?.id === 'study-writing' && event.target.name === 'sentence') {
+    drafts.set(selected, event.target.value);
+    const feedback = document.querySelector('#study-grade');
+    if (feedback) feedback.hidden = grades.get(selected)?.draft !== event.target.value.trim();
+    return;
+  }
+  if (event.type !== 'change' || event.target.id !== 'study-write-word') return;
+  const form = event.target.form;
+  drafts.set(selected, form.elements.sentence.value);
+  selected = event.target.value;
+  ctx.render();
+  focus('#study-write-word');
+}

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tự Học 自学 · Tiếng Trung Cam &amp; Coca</title>
+  <meta name="description" content="Học từ mới, nghe bài khóa và luyện đặt câu tiếng Trung theo từng bài.">
+  <link rel="icon" href="assets/images/brand/favicon-orange.png">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/app-shell.css?v=10">
+  <link rel="stylesheet" href="assets/css/self-study.css">
+  <script src="assets/js/dark-mode.js"></script>
+</head>
+<body>
+  <main class="study" id="self-study">
+    <header class="study-bar">
+      <a href="index.html" class="study-home"><img src="assets/images/brand/favicon-orange.png" alt=""> Cam &amp; Coca</a>
+      <div class="study-bar__title">Tự Học <span lang="zh-CN">自学</span></div>
+      <a href="vocabulary.html" class="study-library">Tàng Thư Các ↗</a>
+    </header>
+    <section class="study-hero" aria-labelledby="study-title">
+      <div class="study-hero__body">
+        <p class="study-hero__meta" id="study-meta">TỰ HỌC TIẾNG TRUNG</p>
+        <h1 id="study-title">Không gian Tự Học</h1>
+        <p id="study-goal">Đang tải bài học…</p>
+        <div class="study-hero__actions">
+          <button class="study-btn study-btn--primary" type="button" data-go="quiz" disabled>Bắt đầu ôn từ <span aria-hidden="true">→</span></button>
+          <label class="study-lesson"><span>Chọn bài</span> <select id="study-lesson" aria-label="Chọn bài học" disabled></select></label>
+        </div>
+      </div>
+      <div class="study-hero__art" aria-hidden="true">
+        <span class="study-hero__rings"></span>
+        <span lang="zh-CN" id="study-hanzi">自学</span>
+      </div>
+    </section>
+    <div class="study-grid">
+      <aside class="study-sidebar">
+        <nav class="study-card study-nav" aria-label="Nội dung bài học">
+          <p class="study-label">Nội dung bài</p>
+          <button type="button" data-go="words"><span aria-hidden="true">字</span>Từ mới</button>
+          <button type="button" data-go="extra"><span aria-hidden="true">＋</span>Từ mở rộng</button>
+          <button type="button" data-go="passage"><span aria-hidden="true">文</span>Bài khóa</button>
+          <button type="button" data-go="grammar"><span aria-hidden="true">式</span>Ngữ pháp</button>
+          <button type="button" data-go="practice"><span aria-hidden="true">✓</span>Bài tập</button>
+          <button type="button" data-go="saved"><span aria-hidden="true">☆</span>Sổ từ của tôi</button>
+        </nav>
+        <section class="study-card study-progress" aria-labelledby="study-progress-title">
+          <h2 id="study-progress-title">Tiến độ từ mới</h2>
+          <p id="study-progress-text">0 từ đã thuộc</p>
+          <progress id="study-progress" aria-label="Tiến độ từ mới" max="1" value="0"></progress>
+          <button type="button" class="study-btn study-btn--quiet" data-go="due" id="study-due">Từ đến hạn ôn</button>
+        </section>
+      </aside>
+      <section class="study-main" id="study-panel" aria-label="Khu vực học" tabindex="-1">
+        <p>Đang tải nội dung bài học…</p>
+      </section>
+    </div>
+    <footer class="study-footer"><span id="study-source"></span><span>Sổ từ và tiến độ được lưu trên trình duyệt này.</span></footer>
+    <p class="study-notice" id="study-notice" role="status" hidden></p>
+  </main>
+  <script src="assets/js/speech-service.js?v=self-study-1"></script>
+  <script src="assets/js/site-shell.js?v=5.2"></script>
+  <script type="module" src="assets/js/firebase-auth.js?v=auth-ui-20260726"></script>
+  <script type="module" src="assets/js/facebook-login.js"></script>
+  <script type="module" src="assets/js/self-study.js"></script>
+</body>
+</html>

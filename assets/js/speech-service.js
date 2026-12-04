@@ -338,6 +338,10 @@
 
     selectVoice(voices, lang) {
       const normalized = String(lang || 'zh-CN').toLowerCase();
+      if (normalized === 'zh-cn') {
+        const xiaoxiao = voices.find((voice) => /xiaoxiao|晓晓/i.test(voice.name) && /^zh(?:-|_)/i.test(voice.lang));
+        if (xiaoxiao) return xiaoxiao;
+      }
       return voices.find((voice) => String(voice.lang).toLowerCase() === normalized)
         || voices.find((voice) => String(voice.lang).toLowerCase().startsWith('zh'))
         || null;

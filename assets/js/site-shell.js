@@ -33,6 +33,7 @@
   const navItems = [
     { key: 'home', label: 'Trang chủ', href: 'index.html', icon: 'home' },
     { key: 'course', label: 'Khóa học', href: 'hsk.html', icon: 'course' },
+    { key: 'study', label: 'Tự học', href: 'tu-hoc.html', icon: 'course' },
     { key: 'writing', label: 'Luyện viết', href: 'hsk-writing.html', icon: 'writing' },
     { key: 'cards', label: 'Flashcard', href: 'flashcard.html', icon: 'cards' },
     { key: 'library', label: 'Tàng Thư Các', href: 'vocabulary.html', icon: 'library' },
@@ -128,6 +129,7 @@
     if (file === 'hsk.html' || file === 'hsk1-pinyin-intro.html' || file === 'hsk1-radicals-intro.html') return 'course';
     if (file === 'hsk-writing.html' || file === 'hsk1-writing-lessons.html' || file === 'lesson.html') return 'writing';
     if (file === 'flashcard.html') return 'cards';
+    if (file === 'tu-hoc.html') return 'study';
     if (file === 'vocabulary.html' || file === 'grammar.html') return 'library';
     if (file === 'challenge.html') return 'challenge';
     if (file === 'thithu.html') return 'exam';

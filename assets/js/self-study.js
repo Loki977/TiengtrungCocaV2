@@ -1,0 +1,502 @@
+import { renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice } from './self-study-practice.js';
+
+const $ = (selector) => document.querySelector(selector);
+const panel = $('#study-panel');
+const picker = $('#study-lesson');
+const storageKey = 'cc-self-study-hsk6-v2';
+const root = 'assets/courses/hsk-standard/hsk6/';
+const pageSize = 12;
+const cache = new Map();
+const memory = readProgress();
+let index;
+let annotations = {};
+let supplements = {};
+let audioIndex = {};
+let current;
+let view = 'words';
+let query = '';
+let visible = pageSize;
+let showTranslation = true;
+let activeAudio = 0;
+let playingButton;
+let loadRequest = 0;
+let noticeTimer;
+
+export const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+})[c]);
+export const simplify = (value) => String(value ?? '').normalize('NFD').replace(/\p{M}/gu, '')
+  .toLowerCase().replace(/đ/g, 'd').replace(/[\p{P}\s]/gu, '');
+const e = escapeHtml;
+
+function readProgress() {
+  try {
+    const existing = JSON.parse(localStorage.getItem(storageKey)) || {};
+    return { last: existing.last, personal: Array.isArray(existing.personal) ? existing.personal : [], marks: existing.marks || {} };
+  } catch {
+    return { personal: [], marks: {} };
+  }
+}
+
+function saveProgress() {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(memory));
+  } catch {
+    announce('Trình duyệt hiện không lưu được thay đổi sau khi tải lại.');
+  }
+}
+
+function announce(message) {
+  const item = $('#study-notice');
+  item.textContent = message;
+  item.hidden = false;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => { item.hidden = true; }, 4300);
+}
+
+async function getJson(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error('Không tải được dữ liệu bài học.');
+  return response.json();
+}
+
+function annotateWord(word, note = {}, revision = {}) {
+  return { ...word, ...note, ...revision, type: revision.type || note.type || word.type || word.partOfSpeech };
+}
+
+function refreshReviewWords() {
+  for (const mark of Object.values(memory.marks)) {
+    const word = mark?.word;
+    const lessonId = word?.id?.match(/^hsk-standard-hsk6-l(\d+)-v\d+$/)?.[1];
+    const revisions = supplements[lessonId]?.words;
+    if (!revisions) continue;
+    const revision = revisions[word.hanzi] || Object.values(revisions).find((entry) => entry.hanzi === word.hanzi);
+    mark.word = annotateWord(word, annotations[lessonId]?.[word.id], revision);
+    if (mark.word.context && !mark.word.context.includes(mark.word.hanzi)) delete mark.word.context;
+  }
+}
+
+function makeLesson(raw) {
+  const notes = annotations[raw.lessonId] || {};
+  const details = supplements[raw.lessonId] || {};
+  const passage = makePassage(raw.lessonText, details.passage);
+  for (const row of passage) {
+    const audioSrc = studyAudio('passage', row.chinese);
+    if (audioSrc) row.clips = [{ text: row.chinese, mode: 'passage', audioSrc, allowDirectSource: true }];
+  }
+  const sentences = passage.flatMap((row) => row.chinese.match(/[^。！？；]+[。！？；]?/gu) || []);
+  const withNotes = (word) => {
+    const result = annotateWord(word, notes[word.id], details.words?.[word.hanzi]);
+    result.context = sentences.find((sentence) => sentence.includes(result.hanzi) && sentence.length <= 120) || '';
+    return result;
+  };
+  return {
+    ...raw,
+    chineseTitle: details.hanzi || raw.chineseTitle,
+    words: raw.vocabulary.map(withNotes),
+    extra: [...raw.extendedVocabulary.map(withNotes), ...(details.extra || [])],
+    grammarNotes: details.grammar || [],
+    tasks: details.exercises || [],
+    passage,
+    viTitle: details.viTitle,
+    goal: details.goal || 'Học từ trong ngữ cảnh, nghe bài khóa và vận dụng qua bài tập.'
+  };
+}
+
+async function start() {
+  [index, annotations, supplements, audioIndex] = await Promise.all([
+    getJson(root + 'index.json'), getJson('assets/data/self-study/word-notes.json'),
+    getJson('assets/data/self-study/supplements.json'),
+    getJson('assets/data/self-study/audio.json').catch(() => ({}))
+  ]);
+  index = index.filter((item) => item.lessonId >= 21 && item.lessonId <= 40);
+  refreshReviewWords();
+  picker.innerHTML = index.map((item) => `<option value="${item.lessonId}">${item.lessonId} · ${e(supplements[item.lessonId]?.hanzi || item.chineseTitle)}</option>`).join('');
+  picker.disabled = false;
+  const params = new URLSearchParams(location.search);
+  const linked = Number(params.get('bai'));
+  await loadLesson(index.find((x) => x.lessonId === (linked || memory.last))?.lessonId || 21);
+  const section = params.get('muc');
+  if (current?.lessonId === linked && ['words', 'extra', 'passage', 'grammar', 'practice'].includes(section)) {
+    if (section === 'practice') resetPractice('exercises');
+    openView(section, false);
+    const term = params.get('q')?.slice(0, 100);
+    if (term && ['words', 'extra'].includes(section)) {
+      query = term;
+      renderWords();
+    }
+  }
+}
+
+async function loadLesson(id) {
+  const entry = index.find((item) => item.lessonId === id);
+  if (!entry) return;
+  const request = ++loadRequest;
+  stopAudio();
+  current = null;
+  picker.value = id;
+  $('[data-go="quiz"]').disabled = true;
+  panel.innerHTML = '<p class="study-card" role="status">Đang tải bài học…</p>';
+  try {
+    if (!cache.has(id)) {
+      const raw = await getJson(root + entry.file);
+      if (raw.volume !== 2 || raw.lessonId !== id) throw new Error('Bài học không thuộc HSK 6 tập 2.');
+      cache.set(id, makeLesson(raw));
+    }
+    if (request !== loadRequest) return;
+    current = cache.get(id);
+    memory.last = id;
+    saveProgress();
+    const address = new URL(location.href);
+    if (Number(address.searchParams.get('bai')) !== id) {
+      address.searchParams.delete('muc');
+      address.searchParams.delete('q');
+    }
+    address.searchParams.set('bai', id);
+    history.replaceState(null, '', address);
+    resetPractice();
+    $('#study-title').textContent = current.viTitle || current.title.split(' - ').slice(1).join(' - ') || current.title;
+    $('#study-hanzi').textContent = current.chineseTitle;
+    $('#study-meta').textContent = `HSK 6 · TẬP 2 · BÀI ${id}`;
+    $('#study-goal').textContent = current.goal;
+    $('#study-source').textContent = `HSK 6 Sách giáo khoa 2 · trang ${current.sourcePage.at(0)}–${current.sourcePage.at(-1)}`;
+    $('[data-go="quiz"]').disabled = false;
+    openView('words', false);
+  } catch {
+    if (request === loadRequest) panel.innerHTML = '<div class="study-card"><p>Không tải được bài học.</p><button type="button" class="study-btn" data-action="retry-lesson">Thử lại</button></div>';
+  }
+}
+
+function lessonWords() { return [...current.words, ...current.extra]; }
+function allWords() { return [...new Map([...current.words, ...current.extra, ...memory.personal, ...savedWords()].map((word) => [word.id, word])).values()]; }
+function savedWords() {
+  const words = [...cache.values()].flatMap((lesson) => [...lesson.words, ...lesson.extra]);
+  const saved = Object.values(memory.marks).filter((mark) => mark.saved && mark.word).map((mark) => mark.word);
+  return [...new Map([...saved, ...words.filter((word) => memory.marks[word.id]?.saved), ...memory.personal].map((word) => [word.id, word])).values()];
+}
+function dueWords() {
+  const due = [];
+  const now = Date.now();
+  for (const mark of Object.values(memory.marks)) if (mark.word && mark.due && mark.due <= now) due.push(mark.word);
+  return due.sort((a,b) => memory.marks[a.id].due - memory.marks[b.id].due);
+}
+
+export function rateWord(word, remembered) {
+  const former = memory.marks[word.id] || {};
+  const streak = remembered ? Math.min((former.streak || 0) + 1, 5) : 0;
+  const delay = remembered ? [1, 3, 7, 14, 30][streak - 1] * 86400000 : 0;
+  memory.marks[word.id] = { ...former, word, streak, due: Date.now() + delay };
+  saveProgress();
+  renderProgress();
+}
+
+function renderProgress() {
+  const learned = current.words.filter((word) => memory.marks[word.id]?.streak > 0).length;
+  $('#study-progress-text').textContent = `${learned}/${current.words.length} từ đã nhớ`;
+  const meter = $('#study-progress');
+  meter.max = current.words.length;
+  meter.value = learned;
+  $('#study-due').textContent = `Đến hạn ôn · ${dueWords().length} từ`;
+}
+
+const soundGlyph = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4zM15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></svg>';
+
+function studyAudio(mode, text) {
+  const file = audioIndex[mode]?.[text];
+  return /^[a-f0-9]{64}\.mp3$/.test(file || '') ? 'assets/audio/self-study/' + file : '';
+}
+
+export function audioButton(text, mode, title = 'Nghe phát âm', lookup = '') {
+  return `<button type="button" class="study-btn study-sound study-btn--icon" data-action="audio" data-text="${e(text)}" data-mode="${mode}" data-lookup="${e(lookup)}" aria-label="${e(title)}" title="${e(title)}" aria-pressed="false">${soundGlyph}</button>`;
+}
+
+function stopAudio() {
+  activeAudio++;
+  window.CCAudio?.stop();
+  playingButton?.setAttribute('aria-pressed', 'false');
+  playingButton = null;
+}
+
+function makePassage(rows, annotations = []) {
+  const passage = [];
+  for (const [index, row] of rows.entries()) {
+    const note = annotations[index];
+    if (note?.skip || /^(?:[①-⑩]|[（(]?(?:分别改编|改编|选自|摘自|节选)|作者[：:])/u.test(row.chinese.trim()) || row.speaker === '编著') continue;
+    const original = cleanLine(row.chinese);
+    const body = note?.zh ?? (note?.replacements || []).reduce((content, [before, after]) => content.replaceAll(before, after), original);
+    const prefix = note?.prefix ?? (row.speaker && row.speaker !== 'Bài đọc' ? row.speaker + '：' : '');
+    const text = prefix + body;
+    if (!text) continue;
+    const clips = [];
+    if (prefix && row.speaker !== '记者' && row.speaker !== '王老师') clips.push({ text: prefix, mode: 'passage' });
+    if (body) clips.push({ text: body, lookupText: body === original || note?.keepAudio ? row.chinese : body, mode: 'passage' });
+    const vi = note?.vi ?? row.vietnamese;
+    const previous = note?.continueFromPrevious && passage.at(-1);
+    if (previous) {
+      previous.chinese += text;
+      previous.vietnamese += ' ' + vi;
+      previous.endPage = row.sourcePage;
+      previous.clips.push(...clips);
+    } else {
+      passage.push({ chinese: text, vietnamese: vi, sourcePage: row.sourcePage, endPage: row.sourcePage, clips });
+    }
+  }
+  return passage;
+}
+
+function cleanLine(text) {
+  return text.replace(/^.{0,40}?[（(]\d+\s*字[）)]\s*(?:\d{2}-1\s*)?/u, '').trim();
+}
+
+async function play(button, items) {
+  const stop = button === playingButton;
+  stopAudio();
+  if (stop) return;
+  const request = activeAudio;
+  playingButton = button;
+  button.setAttribute('aria-pressed', 'true');
+  try {
+    if (!window.CCAudio) throw new Error('Speech service unavailable.');
+    for (const item of items) {
+      if (request !== activeAudio) return;
+      await window.CCAudio.speak(item);
+    }
+  } catch {
+    if (request === activeAudio) announce('Chưa thể phát audio. Hãy nhấn lại để thử.');
+  } finally {
+    if (request === activeAudio) {
+      playingButton = null;
+      button.setAttribute('aria-pressed', 'false');
+    }
+  }
+}
+
+function heading(title, description = '', right = '') {
+  return `<header class="study-heading"><div><h2>${e(title)}</h2>${description ? `<p class="study-muted">${e(description)}</p>` : ''}</div>${right}</header>`;
+}
+
+function wordCard(word) {
+  const saved = Boolean(memory.marks[word.id]?.saved);
+  const details = word.example || word.context || word.usage || word.collocations?.length;
+  return `<article class="study-card study-word">
+    <div class="study-word__head"><div><h3 lang="zh-CN">${e(word.hanzi)}</h3>
+      <p class="study-word__pinyin">${e(word.pinyin)}</p><p class="study-word__type">${e(word.type || 'Từ loại cần đối chiếu')}</p></div>
+      <div class="study-row">${audioButton(word.hanzi, 'vocabulary', 'Nghe từ ' + word.hanzi)}
+        ${word.personal ? '' : `<button type="button" class="study-btn study-btn--icon" data-action="save" data-id="${e(word.id)}" aria-label="${e('Lưu từ ' + word.hanzi)}" aria-pressed="${saved}">${saved ? '★' : '☆'}</button>`}</div></div>
+    <p class="study-word__meaning">${e(word.meaning)}</p>
+    ${!details && word.sourcePage ? `<p class="study-muted">HSK 6 tập 2 · tr. ${e(word.sourcePage)}</p>` : ''}
+    ${details ? `<details><summary>Ví dụ và cách dùng</summary>
+      ${word.sourcePage ? `<p class="study-muted">HSK 6 tập 2 · tr. ${e(word.sourcePage)}</p>` : ''}
+      ${word.usage ? `<p>${e(word.usage)}</p>` : ''}
+      ${word.collocations?.length ? `<ul class="study-row study-list">${word.collocations.map((item) => `<li class="study-chip" lang="zh-CN">${e(item)}</li>`).join('')}</ul>` : ''}
+      ${word.example ? `<div class="study-example study-line"><div><p lang="zh-CN">${e(word.example.zh)}</p><p class="study-muted">${e(word.example.pinyin)}</p><p>${e(word.example.vi)}</p></div>${audioButton(word.example.zh, 'example', 'Nghe ví dụ')}</div>` : ''}
+      ${word.context ? `<p class="study-muted">Trong bài khóa</p><p lang="zh-CN">${e(word.context)}</p>` : ''}</details>` : ''}
+    <div class="study-row"><button type="button" class="study-btn study-btn--quiet" data-action="write" data-id="${e(word.id)}">Đặt câu →</button>
+      ${word.personal ? `<button type="button" class="study-btn study-btn--quiet" data-action="edit" data-id="${e(word.id)}">Sửa</button>` : ''}</div></article>`;
+}
+
+function getGroup() {
+  return ({ words: current.words, extra: current.extra, saved: savedWords(), due: dueWords() })[view] || [];
+}
+
+function updateWordResults() {
+  const group = getGroup();
+  const filter = simplify(query);
+  const results = group.filter((word) => [word.hanzi, word.pinyin, word.meaning, word.type].some((field) => simplify(field).includes(filter)));
+  const message = results.length ? '' : query ? 'Không tìm thấy từ phù hợp.' : view === 'due' ? 'Chưa có từ đến hạn ôn.' : view === 'extra' ? 'Bạn có thể bổ sung từ theo chủ đề vào Sổ từ của tôi.' : 'Sổ từ chưa có mục nào.';
+  $('#study-word-count').textContent = `${results.length} từ`;
+  $('#study-word-results').innerHTML = results.length ? results.slice(0, visible).map(wordCard).join('') : `<p class="study-card">${message}</p>`;
+  $('#study-more').hidden = results.length <= visible;
+}
+
+function renderWords() {
+  const title = { words:'Từ mới', extra:'Từ mở rộng', saved:'Sổ từ của tôi', due:'Từ đến hạn ôn' }[view];
+  const group = getGroup();
+  panel.innerHTML = heading(title, '', '<input type="search" id="study-search" placeholder="Chữ Hán, pinyin, nghĩa…" aria-label="Tìm từ">') +
+    `<div class="study-row"><span class="study-muted" id="study-word-count" role="status"></span>
+      ${group.length ? '<button type="button" class="study-btn" data-action="quiz-group">Kiểm tra nhóm này</button>' : ''}
+      ${['saved','extra'].includes(view) ? '<button type="button" class="study-btn" data-action="edit">Thêm từ cá nhân</button>' : ''}
+    </div><div class="study-words" id="study-word-results"></div>
+    <button type="button" class="study-btn" id="study-more" data-action="more" hidden>Xem thêm từ</button>`;
+  $('#study-search').value = query;
+  updateWordResults();
+}
+
+function renderPassage() {
+  panel.innerHTML = heading('Bài khóa', '', `<div class="study-row">
+    <button type="button" class="study-btn" data-action="all-audio" aria-pressed="false">${soundGlyph} Nghe cả bài</button>
+    <button type="button" class="study-btn" data-action="translation" aria-pressed="${showTranslation}">Bản dịch</button></div>`) +
+    current.passage.map((row, i) => `<article class="study-card study-line"><div>
+      <p class="study-muted">Đoạn ${i + 1} · tr. ${row.sourcePage}${row.endPage === row.sourcePage ? '' : `–${row.endPage}`}</p>
+      <p lang="zh-CN">${e(row.chinese)}</p>
+      ${showTranslation ? `<p>${e(row.vietnamese)}</p>` : ''}</div>
+      <button type="button" class="study-btn study-sound study-btn--icon" data-action="passage-audio" data-index="${i}" aria-label="Nghe đoạn ${i + 1}" title="Nghe đoạn ${i + 1}" aria-pressed="false">${soundGlyph}</button></article>`).join('');
+}
+
+let grammarBank;
+export async function getGrammar(sentence = '') {
+  if (!grammarBank) grammarBank = getJson('assets/data/tang-thu-cac/grammar.json').then((d) => d.items)
+    .catch(() => { grammarBank = null; return []; });
+  const terms = (value) => String(value).match(/\p{Script=Han}+/gu) || [];
+  const raw = current.passage.map((row) => row.chinese).join('');
+  const contextual = (items, passage) => items.filter((item) => {
+    const keys = terms(item.title).filter((key) => key.length > 1);
+    return keys.length && keys.every((key) => passage.includes(key));
+  });
+  const lessonGrammar = current.grammarNotes;
+  const bank = contextual(await grammarBank, sentence || raw);
+  return [...lessonGrammar, ...bank.filter((item) => !lessonGrammar.some((note) => note.title === item.title))]
+    .slice(0, sentence ? 5 : 8);
+}
+
+async function renderGrammar() {
+  panel.innerHTML = heading('Ngữ pháp', 'Cấu trúc trong bài và đối chiếu Tàng Thư Các.') + '<p class="study-muted">Đang tải cấu trúc…</p>';
+  const lesson = current;
+  const items = await getGrammar();
+  if (current !== lesson || view !== 'grammar') return;
+  panel.innerHTML = heading('Ngữ pháp', 'Cấu trúc trong bài và đối chiếu Tàng Thư Các.', '<a class="study-btn" href="vocabulary.html#grammar">Mở Tàng Thư Các ↗</a>') +
+    items.map((item) => `<article class="study-card study-stack"><h3>${e(item.title)}</h3>${item.sourcePage ? `<p class="study-muted">Theo sách · tr. ${e(item.sourcePage)}</p>` : ''}<p class="study-prompt">${e(item.pattern)}</p>
+      <p>${e(item.explanation)}</p>${(item.examples || []).slice(0, 2).map((ex) => `<div class="study-example"><p lang="zh-CN">${e(ex.zh)}</p><p>${e(ex.vi)}</p></div>`).join('')}</article>`).join('') +
+    (!items.length ? '<p class="study-card">Tra các mẫu câu trong Tàng Thư Các.</p>' : '');
+}
+
+function personalForm(id) {
+  const word = memory.personal.find((x) => x.id === id);
+  panel.innerHTML = heading(word ? 'Sửa từ cá nhân' : 'Thêm từ cá nhân') +
+    `<form id="study-personal" class="study-card study-form" data-id="${e(id)}">
+      <label>Chữ Hán <input name="hanzi" required maxlength="40" value="${e(word?.hanzi)}"></label>
+      <label>Pinyin <input name="pinyin" required maxlength="100" value="${e(word?.pinyin)}"></label>
+      <label>Từ loại <input name="type" required maxlength="60" value="${e(word?.type)}"></label>
+      <label>Nghĩa tiếng Việt <input name="meaning" required maxlength="160" value="${e(word?.meaning)}"></label>
+      <label>Ví dụ tiếng Trung <input name="example" maxlength="240" value="${e(word?.example?.zh)}"></label>
+      <button type="submit" class="study-btn study-btn--primary">Lưu vào sổ từ</button>
+      <div class="study-row"><button type="button" class="study-btn" data-go="saved">Về sổ từ</button>
+      ${word ? `<button type="button" class="study-btn" data-action="remove" data-id="${e(id)}">Xóa từ này</button>` : ''}</div>
+    </form>`;
+  panel.querySelector('input').focus();
+}
+
+const practiceContext = () => ({ lesson: current, words: allWords(), lessonWords: lessonWords(), open: openView, render });
+
+function render() {
+  if (!current) return;
+  renderProgress();
+  if (['words','extra','saved','due'].includes(view)) renderWords();
+  if (view === 'passage') renderPassage();
+  if (view === 'grammar') void renderGrammar();
+  if (view === 'practice') panel.innerHTML = renderPractice(practiceContext());
+}
+
+function openView(next, focus = true) {
+  if (!current || !['words','extra','passage','grammar','practice','saved','due','quiz'].includes(next)) return;
+  stopAudio();
+  view = next === 'quiz' ? 'practice' : next;
+  query = '';
+  visible = pageSize;
+  if (next === 'quiz') resetPractice('quiz');
+  document.querySelectorAll('.study-nav [data-go]').forEach((link) => {
+    if (link.dataset.go === view) link.setAttribute('aria-current', 'true');
+    else link.removeAttribute('aria-current');
+  });
+  render();
+  if (focus) panel.focus();
+}
+
+$('#self-study').addEventListener('click', (event) => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  const { action, go, id } = button.dataset;
+  if (go) return openView(go);
+  if (action === 'retry-lesson') return void loadLesson(Number(picker.value));
+  if (!current || !action) return;
+  const word = id ? allWords().find((x) => x.id === id) : null;
+  if (action === 'audio') {
+    const { text, mode, lookup } = button.dataset;
+    const audioSrc = studyAudio(mode, text)
+      || (mode === 'vocabulary' && allWords().find((item) => item.hanzi === text && item.audioSrc)?.audioSrc);
+    void play(button, [{ text, mode, lookupText: lookup, audioSrc, allowDirectSource: Boolean(audioSrc) }]);
+  } else if (action === 'all-audio') {
+    void play(button, current.passage.flatMap((row) => row.clips));
+  } else if (action === 'passage-audio') {
+    const row = current.passage[Number(button.dataset.index)];
+    if (row) void play(button, row.clips);
+  } else if (action === 'translation') {
+    stopAudio();
+    showTranslation = !showTranslation;
+    renderPassage();
+    panel.querySelector('[data-action="translation"]').focus();
+  } else if (action === 'save' && word) {
+    const old = memory.marks[id] || {};
+    memory.marks[id] = { ...old, saved: !old.saved, word };
+    saveProgress();
+    if (view === 'saved') render();
+    else {
+      button.setAttribute('aria-pressed', String(!old.saved));
+      button.textContent = old.saved ? '☆' : '★';
+    }
+    announce(old.saved ? 'Đã bỏ lưu từ.' : 'Đã lưu vào sổ từ.');
+  } else if (action === 'edit') {
+    personalForm(id || '');
+  } else if (action === 'remove' && word?.personal) {
+    memory.personal = memory.personal.filter((item) => item.id !== id);
+    delete memory.marks[id];
+    saveProgress();
+    openView('saved');
+    announce('Đã xóa từ khỏi sổ.');
+  } else if (action === 'more') {
+    const previous = visible;
+    visible += pageSize;
+    updateWordResults();
+    $('#study-word-results').children[previous]?.querySelector('button')?.focus();
+  } else if (action === 'quiz-group') {
+    resetPractice('quiz', { group: getGroup() });
+    openView('practice');
+  } else if (action === 'write' && word) {
+    resetPractice('write', { selected: word.id });
+    openView('practice');
+  } else {
+    handlePracticeAction(button, practiceContext());
+  }
+});
+
+panel.addEventListener('input', (event) => {
+  if (event.target.id === 'study-search') {
+    query = event.target.value;
+    visible = pageSize;
+    updateWordResults();
+  } else if (current) {
+    handlePracticeChange(event, practiceContext());
+  }
+});
+
+panel.addEventListener('change', (event) => {
+  if (current) handlePracticeChange(event, practiceContext());
+});
+
+panel.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const form = event.target;
+  if (!current) return;
+  if (form.id !== 'study-personal') return void submitPractice(form, practiceContext());
+  const data = Object.fromEntries([...new FormData(form)].map(([key,value]) => [key,value.trim()]));
+  if (!/\p{Script=Han}/u.test(data.hanzi) || !data.pinyin || !data.type || !data.meaning) {
+    announce('Hãy nhập chữ Hán, pinyin, từ loại và nghĩa.');
+    return;
+  }
+  const id = form.dataset.id || 'personal-' + crypto.randomUUID();
+  if (memory.personal.some((item) => item.id !== id && simplify(item.hanzi) === simplify(data.hanzi))) {
+    announce('Từ này đã có trong sổ cá nhân.');
+    return;
+  }
+  const word = { ...data, id, personal: true, example: data.example ? { zh: data.example } : null };
+  const position = memory.personal.findIndex((item) => item.id === id);
+  if (position < 0) memory.personal.push(word);
+  else memory.personal[position] = word;
+  memory.marks[id] = { ...memory.marks[id], word, due: Date.now() };
+  saveProgress();
+  openView('saved');
+  announce('Đã lưu từ cá nhân.');
+});
+
+picker.addEventListener('change', () => void loadLesson(Number(picker.value)));
+start().catch(() => { panel.innerHTML = '<p class="study-card">Không tải được danh mục HSK 6 tập 2. Hãy tải lại trang để thử lại.</p>'; });

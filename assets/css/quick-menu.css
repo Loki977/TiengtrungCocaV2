@@ -3,28 +3,48 @@
   padding-top: clamp(118px, 14vh, 142px);
 }
 
-.quick-menu__game {
+.quick-menu__features {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.quick-menu__features > a {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) auto;
   align-items: center;
   gap: clamp(8px, 2.4vw, 20px);
-  margin-top: 16px;
   padding: 12px clamp(10px, 2.4vw, 24px);
   border: 1px solid #495b98;
   border-radius: 16px;
-  background: linear-gradient(110deg, #141c3c, #2f2663);
   color: #fff;
   text-decoration: none;
 }
 
+.quick-menu__game { background: linear-gradient(110deg, #141c3c, #2f2663); }
 .quick-menu__game img { object-fit: contain; }
-.quick-menu__game strong,
-.quick-menu__game small { display: block; }
-.quick-menu__game strong { font-size: clamp(1rem, 2.2vw, 1.2rem); }
-.quick-menu__game small { color: #dce6ff; font-size: .8rem; line-height: 1.35; }
-.quick-menu__game-cta { color: #cbebff; font-size: .8rem; font-weight: 700; white-space: nowrap; }
-.quick-menu__game:hover { border-color: #97c9ff; color: #fff; }
-.quick-menu__game:focus-visible { outline: 3px solid #5682e8; outline-offset: 3px; }
+.quick-menu__features strong,
+.quick-menu__features small { display: block; }
+.quick-menu__features strong { font-size: clamp(1rem, 2.2vw, 1.2rem); }
+.quick-menu__features small { color: #dce6ff; font-size: .8rem; line-height: 1.35; }
+.quick-menu__feature-cta { color: #cbebff; font-size: .8rem; font-weight: 700; white-space: nowrap; }
+.quick-menu__features > a:hover { border-color: #97c9ff; color: #fff; }
+.quick-menu__features > a:focus-visible { outline: 3px solid #5682e8; outline-offset: 3px; }
+.quick-menu__study { background: linear-gradient(110deg, #442257, #653467); }
+.quick-menu__study-icon {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  border-radius: 12px;
+  background: #ffffff24;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+@media (max-width: 680px) {
+  .quick-menu__features { grid-template-columns: minmax(0, 1fr); }
+}
 
 .quick-menu__inner {
   --quick-expanded: 56fr;
