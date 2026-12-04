@@ -47,6 +47,7 @@ for (const destination of ['hsk.html', 'hsk-writing.html', 'vocabulary.html', 'T
 assert.doesNotMatch(indexHtml, /href="tu-hoc\.html"/, 'Self study belongs in the shared sidebar');
 assert.match(read('assets/js/site-shell.js'), /href: 'tu-hoc\.html'/);
 assert.ok(indexHtml.includes('href="xathu-go-phim.html"'));
+assert.ok(indexHtml.includes('class="village-card card-challenge" href="challenge.html"'));
 assert.doesNotMatch(indexHtml, /assets\/images\/home\/h2\.mp4|quick-menu\.js/);
 assert.ok(indexHtml.includes('riverside-small.webp'), 'Phones should receive the smaller map image');
 assert.ok(indexHtml.includes('data-placement-direct'));

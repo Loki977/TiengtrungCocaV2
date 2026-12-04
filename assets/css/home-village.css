@@ -84,12 +84,11 @@
 .village-cards { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(10px,1.2vw,22px); margin-top: 13px; }
 .village-card { display: flex; align-items: center; position: relative; isolation: isolate; overflow: hidden; border-radius: 18px; min-height: clamp(106px,10vw,164px); color: #103e26 !important; transition: transform .18s, box-shadow .18s; }
 .village-card img { position: absolute; z-index: -1; right: 0; top: 0; height: 100%; width: auto; max-width: 47%; object-fit: cover; object-position: right; mask-image: linear-gradient(to right,transparent,#000 17%); }
-.card-library img { object-fit: cover; }
 .village-card span { margin-left: clamp(12px,1.45vw,27px); max-width: 64%; font: 800 clamp(1.12rem,1.75vw,2rem)/1.13 var(--round); letter-spacing: -.025em; }
 .village-card span::after { margin-left: .21em; }
 .village-card:hover { transform: translateY(-3px); box-shadow: 0 5px 14px #214b3117; }
 .card-flash { background: #fff0c6; }
-.card-library { background: #e7f1da; }
+.card-challenge { background: #e7f1da; }
 .card-game { background: #fce4df; }
 .village-journey { margin-top: clamp(34px,5vw,74px); padding-top: 26px; border-top: 1px solid var(--line); }
 .village-journey header, .village-progress, .village-progress dl, .village-more, .village-footer { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
