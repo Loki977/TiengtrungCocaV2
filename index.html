@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Tiếng Trung Cam &amp; Coca – Học Tiếng Trung Hiệu Quả</title>
     <link rel="icon" href="assets/images/brand/favicon-orange.png" type="image/png" />
+    <link rel="manifest" href="cam-coca.webmanifest" />
+    <link rel="apple-touch-icon" href="assets/images/brand/app-192.png" />
+    <meta name="theme-color" content="#074529" />
     <meta property="og:title" content="Tiếng Trung Cam & Coca" />
     <meta property="og:description" content="Học tiếng Trung hiệu quả với phương pháp gamified độc đáo." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -19,8 +22,9 @@
     <link rel="stylesheet" href="assets/css/app-shell.css?v=9" />
     <link rel="stylesheet" href="assets/css/hsk-placement-invite.css" />
     <script src="assets/js/dark-mode.js"></script>
-    <link rel="stylesheet" href="assets/css/home-village.css?v=4">
+    <link rel="stylesheet" href="assets/css/home-village.css?v=5">
     <script defer src="assets/js/home-village.js?v=2"></script>
+    <script type="module" src="assets/js/install-app.js?v=1"></script>
   </head>
   <body class="village-home">
     <div class="home-trailer" id="homeTrailer" role="dialog" aria-modal="true" aria-label="Trailer giới thiệu" aria-hidden="true">
@@ -63,6 +67,7 @@
       <div class="village-actions">
         <a class="village-start" href="hsk.html?level=hsk1&amp;lesson=1"><span aria-hidden="true">▶</span> Bắt đầu từ HSK 1</a>
         <a class="village-placement" href="hsk-placement.html" data-placement-direct>Kiểm tra trình độ</a>
+        <button id="installApp" class="village-install" type="button" hidden>Cài ứng dụng</button>
       </div>
       <section class="village-practice" aria-labelledby="practice-heading">
         <h2 id="practice-heading">Luyện theo cách của bạn<i aria-hidden="true"></i></h2>
@@ -84,6 +89,12 @@
       </section>
     </main>
     <footer class="village-footer"><span>© 2026 Tiếng Trung Cam &amp; Coca</span><span>Hoàng Sa, Trường Sa là của Việt Nam ❤️</span><button type="button" id="replayTrailer">Xem trailer</button></footer>
+    <dialog class="village-install-guide" id="installAppGuide" aria-labelledby="installAppTitle">
+      <img src="assets/images/brand/app-192.png" width="56" height="56" alt="">
+      <h2 id="installAppTitle">Cài Cam &amp; Coca</h2>
+      <p id="installAppSteps">Chọn biểu tượng cài đặt ở thanh địa chỉ. Nếu không thấy, mở menu ⋯. Trong Edge, chọn Ứng dụng → Cài đặt trang web này dưới dạng ứng dụng. Trong Chrome, chọn Truyền, lưu và chia sẻ → Cài đặt trang dưới dạng ứng dụng.</p>
+      <form method="dialog"><button class="village-install" type="submit">Đóng</button></form>
+    </dialog>
 
     <!-- Login Modal -->
     <div class="modal-overlay" id="loginModal">

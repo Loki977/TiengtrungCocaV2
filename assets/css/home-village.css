@@ -72,13 +72,30 @@
 .village-controls button:disabled { color: #748378; cursor: default; }
 .village-controls button:focus-visible { outline-offset: -4px; }
 .village-actions { display: flex; gap: 12px; flex-wrap: wrap; margin: 15px 0 0; }
-.village-actions a, #continueLearningBtn {
+.village-actions a, .village-install, #continueLearningBtn {
   display: inline-flex; align-items: center; justify-content: center; gap: .55em; min-height: 46px; border-radius: 12px;
   padding: .45em 1.15em; border: 1.5px solid var(--leaf); font: 750 clamp(1rem,1.45vw,1.4rem)/1.25 var(--round);
 }
 .village-actions .village-start, #continueLearningBtn { color: #fff; background: #125830; }
 .village-start span { font-size: .79em; }
 .village-placement { background: var(--surface); }
+.village-install { background: var(--surface); color: var(--forest); cursor: pointer; }
+.village-install[hidden] { display: none; }
+.village-install:disabled { cursor: wait; opacity: .65; }
+.village-install-guide {
+  margin: auto;
+  width: min(416px, calc(100% - 32px));
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--forest);
+}
+.village-install-guide::backdrop { background: #0b241bab; }
+.village-install-guide img { display: block; border-radius: 14px; }
+.village-install-guide h2 { margin: .45em 0 .15em; font: 800 1.6rem/1.2 var(--round); }
+.village-install-guide p { margin: 0 0 1rem; font-size: 1.05rem; line-height: 1.45; }
+.village-install-guide form { display: flex; justify-content: flex-end; }
 .village-actions a:hover, #continueLearningBtn:hover { box-shadow: 0 3px 0 #739a744d; }
 .village-practice { margin-top: clamp(25px,3vw,42px); }
 .village-cards { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(10px,1.2vw,22px); margin-top: 13px; }
@@ -155,6 +172,7 @@
   .village-controls button { width: 44px; height: 44px; }
   .village-actions { gap: 6px; }
   .village-actions a { font-size: clamp(.88rem,3.7vw,1.05rem); padding: 8px; flex: 1; }
+  .village-actions .village-install { margin-top: 3px; }
   .village-main h2 { font-size: clamp(1.6rem,6.6vw,2rem); }
   .village-cards { grid-template-columns: 1fr; gap: 9px; }
   .village-card { min-height: 80px; }
