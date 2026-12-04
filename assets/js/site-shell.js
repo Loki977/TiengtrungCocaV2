@@ -20,6 +20,7 @@
     cards: '<rect x="5" y="4" width="14" height="16" rx="2"></rect><path d="M9 8h6M9 12h4M3 8v10a2 2 0 0 0 2 2"></path>',
     library: '<path d="M4 20h16M6 20V9h12v11M4 9h16M8 9V5h8v4M9 13h2M13 13h2M9 16h2M13 16h2"></path>',
     challenge: '<path d="M8 3h8v4a4 4 0 0 1-8 0zM8 5H5v1a4 4 0 0 0 4 4M16 5h3v1a4 4 0 0 1-4 4M12 11v5M8 20h8M9 16h6v4"></path>',
+    game: '<circle cx="12" cy="12" r="8"></circle><circle cx="12" cy="12" r="3"></circle><path d="M12 2v4m0 12v4M2 12h4m12 0h4"></path>',
     exam: '<path d="M5 3h14v18H5zM8 7h8M8 11h8M8 15h5"></path><path d="m15 16 1.5 1.5L20 14"></path>',
     placement: '<circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2M8 3.8l1 2M16 3.8l-1 2"></path>',
     profile: '<circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path>',
@@ -36,6 +37,7 @@
     { key: 'cards', label: 'Flashcard', href: 'flashcard.html', icon: 'cards' },
     { key: 'library', label: 'Tàng Thư Các', href: 'vocabulary.html', icon: 'library' },
     { key: 'challenge', label: 'Thử thách', href: 'challenge.html', icon: 'challenge' },
+    { key: 'game', label: 'Xạ thủ gõ phím', href: 'xathu-go-phim.html', icon: 'game' },
     { key: 'exam', label: 'Thi thử', href: 'ThiThu.html', icon: 'exam' },
     { key: 'placement', label: 'Test trình độ HSK', href: 'hsk-placement.html', icon: 'placement', auth: true },
     { key: 'profile', label: 'Trang cá nhân', href: 'profile.html', icon: 'profile' }
