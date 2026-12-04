@@ -3,6 +3,29 @@
   padding-top: clamp(118px, 14vh, 142px);
 }
 
+.quick-menu__game {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(8px, 2.4vw, 20px);
+  margin-top: 16px;
+  padding: 12px clamp(10px, 2.4vw, 24px);
+  border: 1px solid #495b98;
+  border-radius: 16px;
+  background: linear-gradient(110deg, #141c3c, #2f2663);
+  color: #fff;
+  text-decoration: none;
+}
+
+.quick-menu__game img { object-fit: contain; }
+.quick-menu__game strong,
+.quick-menu__game small { display: block; }
+.quick-menu__game strong { font-size: clamp(1rem, 2.2vw, 1.2rem); }
+.quick-menu__game small { color: #dce6ff; font-size: .8rem; line-height: 1.35; }
+.quick-menu__game-cta { color: #cbebff; font-size: .8rem; font-weight: 700; white-space: nowrap; }
+.quick-menu__game:hover { border-color: #97c9ff; color: #fff; }
+.quick-menu__game:focus-visible { outline: 3px solid #5682e8; outline-offset: 3px; }
+
 .quick-menu__inner {
   --quick-expanded: 56fr;
   --quick-collapsed: 15fr;
