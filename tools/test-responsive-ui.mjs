@@ -41,7 +41,7 @@ for (const file of fs.readdirSync(root).filter((name) => name.endsWith('.html'))
 
 const indexHtml = read('index.html');
 const villageStops = indexHtml.match(/<nav class="village-stops"[^>]*>([\s\S]*?)<\/nav>/)?.[1] || '';
-for (const destination of ['hsk.html', 'hsk-writing.html', 'vocabulary.html']) {
+for (const destination of ['hsk.html', 'hsk-writing.html', 'vocabulary.html', 'ThiThu.html']) {
   assert.ok(villageStops.includes('href="' + destination + '"'), 'Each map stop must open its learning activity');
 }
 assert.doesNotMatch(indexHtml, /href="tu-hoc\.html"/, 'Self study belongs in the shared sidebar');

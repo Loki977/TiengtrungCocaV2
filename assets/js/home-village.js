@@ -30,6 +30,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const centerY = (viewport.scrollTop + viewport.clientHeight / 2) / viewport.scrollHeight;
     zoom = Math.min(2, Math.max(1, next));
     map.style.setProperty('--scene-size', zoom * 100 + '%');
+    viewport.toggleAttribute('data-zoomed', zoom > 1);
     viewport.scrollLeft = centerX * viewport.scrollWidth - viewport.clientWidth / 2;
     viewport.scrollTop = centerY * viewport.scrollHeight - viewport.clientHeight / 2;
     zoomIn.disabled = zoom === 2;

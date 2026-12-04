@@ -48,7 +48,8 @@
 .village-main h2 { font-size: clamp(1.85rem, 2.7vw, 3rem); letter-spacing: -.035em; }
 .village-main :is(h1,h2) i { display: inline-block; vertical-align: top; width: .44em; height: .5em; margin-left: .06em; background: linear-gradient(125deg,transparent 39%,#f9ba13 40% 53%,transparent 54%) top left / 65% 65% no-repeat, linear-gradient(-12deg,transparent 38%,#f9ba13 40% 58%,transparent 60%) right bottom / 68% 68% no-repeat; }
 .village-map { position: relative; border: 4px solid #cde1a9; border-radius: clamp(15px, 1.7vw, 27px); overflow: hidden; background: #a9d7b2; }
-.village-viewport { overflow: auto; aspect-ratio: 2.62; scrollbar-width: thin; scrollbar-color: #49714e #e8edda; overscroll-behavior: contain; }
+.village-viewport { width: 100%; overflow: clip; aspect-ratio: 2.62; }
+.village-viewport[data-zoomed] { overflow: auto; scrollbar-width: thin; scrollbar-color: #49714e #e8edda; overscroll-behavior-x: contain; }
 .village-scene { position: relative; width: var(--scene-size,100%); height: var(--scene-size,100%); }
 .village-landscape { display: block; width: 100%; height: 100%; object-fit: cover; }
 .village-stop {
@@ -59,7 +60,8 @@
 }
 .stop-course { left: 20%; top: 31%; }
 .stop-writing { left: 51%; top: 40%; }
-.stop-library { left: 84%; top: 36%; }
+.stop-library { left: 69.5%; top: max(26px, 12%); transform: translate(-100%,-50%); }
+.stop-exam { left: clamp(40px, 92.5%, calc(100% - 52px)); top: 52%; }
 .village-stop::after, .village-card span::after {
   content: ""; display: inline-block; width: .37em; height: .37em; border: solid currentColor; border-width: 2.5px 2.5px 0 0; transform: rotate(45deg); vertical-align: .12em;
 }
@@ -140,11 +142,13 @@
   .village-intro p { font-size: clamp(.97rem,3.7vw,1.18rem); }
   .village-intro::after { width: 19%; opacity: .55; }
   .village-map { border-width: 2px; }
-  .village-viewport { aspect-ratio: 2.1; }
+  .village-viewport { aspect-ratio: 2.33; min-height: 148px; }
+  .village-landscape { object-fit: fill; }
   .village-stop { min-height: 44px; font-size: clamp(.78rem,3.35vw,1rem); border-width: 1px; padding-inline: .45em; gap: .15em; }
-  .stop-course { left: 17%; top: 42%; }
-  .stop-writing { left: 50%; top: 62%; }
-  .stop-library { left: 82%; top: 42%; }
+  .stop-course { left: 19%; top: 48%; }
+  .stop-writing { left: 51%; top: 61%; }
+  .stop-library { left: 64%; top: max(26px, 13%); }
+  .stop-exam { left: 87%; top: 51%; }
   .village-controls { display: flex; right: 5px; top: 5px; }
   .village-controls button { width: 44px; height: 44px; }
   .village-actions { gap: 6px; }
