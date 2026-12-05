@@ -1,4 +1,4 @@
-import { audioButton, escapeHtml as e, getGrammar, rateWord, simplify } from './self-study.js';
+import { audioButton, escapeHtml as e, getGrammar, rateWord, simplify } from './self-study.js?v=notebook-1';
 
 const modes = { quiz: 'Kiểm tra từ', write: 'Đặt câu', exercises: 'Bài tập theo bài' };
 let mode = 'quiz';
@@ -71,7 +71,7 @@ function renderQuiz(ctx) {
   return `<section class="study-card study-stack">
     <p class="study-muted">Từ ${quiz.position + 1}/${quiz.items.length}</p>
     <progress aria-label="Số từ đã trả lời" max="${quiz.items.length}" value="${quiz.position + Number(Boolean(answer))}"></progress>
-    ${quiz.type === 'listen' ? `<div class="study-row">${audioButton(word.hanzi, 'vocabulary', 'Nghe câu hỏi')}<p>Nghe rồi nhập từ bạn vừa nghe.</p></div>` :
+    ${quiz.type === 'listen' ? `<div class="study-row">${audioButton(word.hanzi, 'vocabulary', 'Nghe câu hỏi', '', word.id)}<p>Nghe rồi nhập từ bạn vừa nghe.</p></div>` :
       `<p class="study-prompt" ${quiz.type === 'meaning' ? 'lang="zh-CN"' : ''}>${e(quiz.type === 'meaning' ? word.hanzi : word.meaning)}</p>`}
     ${quiz.type === 'meaning' && choices.length > 1 ?
       `<div class="study-stack">${choices.map((choice) => button(e(choice), 'quiz-option',
@@ -125,7 +125,7 @@ function renderWriting({ words }) {
   return `<form class="study-card study-form" id="study-writing">
     <label>Từ cần đặt câu <select id="study-write-word" name="word">${words.map((item) =>
       `<option value="${e(item.id)}" ${selected === item.id ? 'selected' : ''}>${e(item.hanzi)} · ${e(item.meaning)}</option>`).join('')}</select></label>
-    <div class="study-row">${audioButton(word.hanzi, 'vocabulary')}${e([word.pinyin,word.type].filter(Boolean).join(' · '))}</div>
+    <div class="study-row">${audioButton(word.hanzi, 'vocabulary', 'Nghe phát âm', '', word.id)}${e([word.pinyin,word.type].filter(Boolean).join(' · '))}</div>
     ${word.collocations?.length ? `<details><summary>Gợi ý kết hợp từ</summary><ul class="study-row study-list">${word.collocations.map((phrase) => `<li class="study-chip" lang="zh-CN">${e(phrase)}</li>`).join('')}</ul></details>` : ''}
     <label>Câu tiếng Trung của bạn <textarea name="sentence" maxlength="450" rows="4" ${pending.has(selected) ? 'readonly' : ''} required placeholder="Viết một câu hoàn chỉnh bằng tiếng Trung…">${e(draft)}</textarea></label>
     <button type="submit" class="study-btn study-btn--primary" ${pending.has(selected) ? 'disabled' : ''}>${pending.has(selected) ? 'Đang nhận xét…' : 'Chấm câu'}</button>

@@ -415,6 +415,12 @@
       else delete document.documentElement.dataset.ccAudioDetail;
     }
 
+    async findStaticAudio(text, mode = 'vocabulary') {
+      const profile = MODE_AUDIO_PROFILES[mode] || '';
+      const result = await this.staticAudio.resolve({ text, profile });
+      return result.url;
+    }
+
     async speak({
       text = '',
       lookupText = '',

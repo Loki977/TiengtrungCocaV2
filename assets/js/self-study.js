@@ -1,4 +1,4 @@
-import { renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice } from './self-study-practice.js';
+import { renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice } from './self-study-practice.js?v=notebook-1';
 
 const $ = (selector) => document.querySelector(selector);
 const panel = $('#study-panel');
@@ -21,6 +21,9 @@ let activeAudio = 0;
 let playingButton;
 let loadRequest = 0;
 let noticeTimer;
+let dictionary;
+let lessonBank;
+let personalLookup;
 
 export const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -106,7 +109,7 @@ function makeLesson(raw) {
 async function start() {
   [index, annotations, supplements, audioIndex] = await Promise.all([
     getJson(root + 'index.json'), getJson('assets/data/self-study/word-notes.json'),
-    getJson('assets/data/self-study/supplements.json'),
+    getJson('assets/data/self-study/supplements.json?v=notebook-1'),
     getJson('assets/data/self-study/audio.json').catch(() => ({}))
   ]);
   index = index.filter((item) => item.lessonId >= 21 && item.lessonId <= 40);
@@ -206,8 +209,19 @@ function studyAudio(mode, text) {
   return /^[a-f0-9]{64}\.mp3$/.test(file || '') ? 'assets/audio/self-study/' + file : '';
 }
 
-export function audioButton(text, mode, title = 'Nghe phát âm', lookup = '') {
-  return `<button type="button" class="study-btn study-sound study-btn--icon" data-action="audio" data-text="${e(text)}" data-mode="${mode}" data-lookup="${e(lookup)}" aria-label="${e(title)}" title="${e(title)}" aria-pressed="false">${soundGlyph}</button>`;
+export function audioButton(text, mode, title = 'Nghe phát âm', lookup = '', id = '') {
+  return `<button type="button" class="study-btn study-sound study-btn--icon" data-action="audio" data-text="${e(text)}" data-mode="${mode}" data-lookup="${e(lookup)}" data-id="${e(id)}" aria-label="${e(title)}" title="${e(title)}" aria-pressed="false">${soundGlyph}</button>`;
+}
+
+function safeWordAudio(value) {
+  if (!value) return '';
+  try {
+    const url = new URL(value, document.baseURI);
+    if (url.origin === location.origin && /^\/assets\/audio\/(?:self-study|learning\/web)\/[a-f0-9]{64}\.mp3$/.test(url.pathname)) {
+      return url.pathname + url.search;
+    }
+  } catch {}
+  return '';
 }
 
 function stopAudio() {
@@ -281,7 +295,7 @@ function wordCard(word) {
   return `<article class="study-card study-word">
     <div class="study-word__head"><div><h3 lang="zh-CN">${e(word.hanzi)}</h3>
       <p class="study-word__pinyin">${e(word.pinyin)}</p><p class="study-word__type">${e(word.type || 'Từ loại cần đối chiếu')}</p></div>
-      <div class="study-row">${audioButton(word.hanzi, 'vocabulary', 'Nghe từ ' + word.hanzi)}
+      <div class="study-row">${audioButton(word.hanzi, 'vocabulary', 'Nghe từ ' + word.hanzi, '', word.id)}
         ${word.personal ? '' : `<button type="button" class="study-btn study-btn--icon" data-action="save" data-id="${e(word.id)}" aria-label="${e('Lưu từ ' + word.hanzi)}" aria-pressed="${saved}">${saved ? '★' : '☆'}</button>`}</div></div>
     <p class="study-word__meaning">${e(word.meaning)}</p>
     ${!details && word.sourcePage ? `<p class="study-muted">HSK 6 tập 2 · tr. ${e(word.sourcePage)}</p>` : ''}
@@ -360,13 +374,113 @@ async function renderGrammar() {
     (!items.length ? '<p class="study-card">Tra các mẫu câu trong Tàng Thư Các.</p>' : '');
 }
 
+const notebookFields = ['pinyin', 'type', 'meaning', 'example'];
+const hanziKey = (text) => String(text ?? '').normalize('NFKC').trim();
+
+async function lookupNotebookWord(text) {
+  const exact = (word) => hanziKey(word.hanzi) === text || hanziKey(word.traditional) === text;
+  const lessonMatch = lessonWords().find(exact)
+    || Object.values(supplements).flatMap((lesson) => lesson.extra || []).find(exact);
+  if (lessonMatch) return lessonMatch;
+
+  dictionary ??= Promise.allSettled([
+    getJson('assets/data/all.json'),
+    getJson('assets/data/tang-thu-cac/standard-hanzi-8105-additions.json')
+  ]).then((results) => {
+    if (results.some((result) => result.status === 'rejected')) dictionary = null;
+    return results.flatMap((result) => result.status === 'fulfilled' ? result.value : []);
+  });
+  const entries = await dictionary;
+  const entry = entries.find(exact);
+  if (entry) {
+    const example = entry.examples?.find((item) => item.hanzi);
+    return {
+      hanzi: entry.hanzi, pinyin: entry.pinyin,
+      type: entry.type === 'Chữ Hán chuẩn' ? '' : entry.type,
+      meaning: entry.meaning_vi || entry.meaning,
+      example: example && { zh: example.hanzi, pinyin: example.pinyin, vi: example.translation }
+    };
+  }
+
+  lessonBank ??= Promise.allSettled(index.map(async ({ lessonId, file }) =>
+    cache.get(lessonId) || makeLesson(await getJson(root + file))
+  )).then((results) => {
+    if (results.some((result) => result.status === 'rejected')) lessonBank = null;
+    return results.flatMap((result) => result.status === 'fulfilled'
+      ? [...result.value.words, ...result.value.extra] : []);
+  });
+  return (await lessonBank).find(exact);
+}
+
+function schedulePersonalLookup(form) {
+  const state = personalLookup;
+  const text = hanziKey(form.elements.hanzi.value);
+  if (state.text === text) return;
+  if (playingButton?.dataset.action === 'notebook-audio') stopAudio();
+  state.text = text;
+  const request = ++state.request;
+  state.audio = '';
+  state.example = null;
+  clearTimeout(state.timer);
+  for (const field of notebookFields) {
+    if (state.filled.has(field) && form.elements[field].value === state.filled.get(field)) form.elements[field].value = '';
+  }
+  state.filled.clear();
+  form.querySelector('[data-notebook-preview]').hidden = true;
+  const status = form.querySelector('[role="status"]');
+  if (!/\p{Script=Han}/u.test(text)) {
+    status.textContent = '';
+    return;
+  }
+  status.textContent = 'Đang tra trong ngân hàng từ…';
+  state.timer = setTimeout(async () => {
+    const stillEditing = () => form.isConnected && personalLookup === state && state.request === request;
+    const word = await lookupNotebookWord(text).catch(() => null);
+    if (!stillEditing()) return;
+    if (word) {
+      const example = word.example || (word.context ? { zh: word.context } : null);
+      const values = { ...word, example: example?.zh };
+      for (const field of notebookFields) {
+        const input = form.elements[field];
+        if (!input.value.trim() && values[field]) {
+          input.value = values[field];
+          state.filled.set(field, input.value);
+        }
+      }
+      state.example = example;
+    }
+    status.textContent = word ? 'Đã tra được từ. Bạn có thể bổ sung hoặc sửa các ô trước khi lưu.'
+      : 'Chưa thấy từ này trong ngân hàng. Bạn có thể tự điền.';
+
+    const pronunciation = word?.hanzi || text;
+    const audio = studyAudio('vocabulary', pronunciation)
+      || await window.CCAudio?.findStaticAudio?.(pronunciation).catch(() => '');
+    if (!stillEditing()) return;
+    state.audio = safeWordAudio(audio);
+    const preview = form.querySelector('[data-notebook-preview]');
+    preview.hidden = !state.audio && !word;
+    preview.querySelector('span').textContent = state.audio ? 'Nghe phát âm' : 'Nghe bằng giọng trình duyệt';
+  }, 250);
+}
+
 function personalForm(id) {
   const word = memory.personal.find((x) => x.id === id);
+  stopAudio();
+  clearTimeout(personalLookup?.timer);
+  personalLookup = {
+    text: word ? hanziKey(word.hanzi) : '',
+    audio: safeWordAudio(word?.audioSrc),
+    example: word?.example,
+    request: 0,
+    filled: new Map()
+  };
   panel.innerHTML = heading(word ? 'Sửa từ cá nhân' : 'Thêm từ cá nhân') +
     `<form id="study-personal" class="study-card study-form" data-id="${e(id)}">
-      <label>Chữ Hán <input name="hanzi" required maxlength="40" value="${e(word?.hanzi)}"></label>
+      <label>Chữ Hán <input name="hanzi" required maxlength="40" autocomplete="off" aria-describedby="study-word-lookup" value="${e(word?.hanzi)}"></label>
+      <p id="study-word-lookup" class="study-muted" role="status">Nhập chữ Hán để tra nghĩa và audio có sẵn.</p>
+      <div data-notebook-preview ${personalLookup.audio ? '' : 'hidden'}><button type="button" class="study-btn study-sound" data-action="notebook-audio" aria-pressed="false">${soundGlyph} <span>Nghe phát âm</span></button></div>
       <label>Pinyin <input name="pinyin" required maxlength="100" value="${e(word?.pinyin)}"></label>
-      <label>Từ loại <input name="type" required maxlength="60" value="${e(word?.type)}"></label>
+      <label>Từ loại <input name="type" maxlength="60" value="${e(word?.type)}"></label>
       <label>Nghĩa tiếng Việt <input name="meaning" required maxlength="160" value="${e(word?.meaning)}"></label>
       <label>Ví dụ tiếng Trung <input name="example" maxlength="240" value="${e(word?.example?.zh)}"></label>
       <button type="submit" class="study-btn study-btn--primary">Lưu vào sổ từ</button>
@@ -410,10 +524,15 @@ $('#self-study').addEventListener('click', (event) => {
   if (action === 'retry-lesson') return void loadLesson(Number(picker.value));
   if (!current || !action) return;
   const word = id ? allWords().find((x) => x.id === id) : null;
-  if (action === 'audio') {
+  if (action === 'notebook-audio') {
+    if (personalLookup?.text) void play(button, [{
+      text: personalLookup.text, mode: 'vocabulary', audioSrc: personalLookup.audio,
+      allowDirectSource: Boolean(personalLookup.audio), browserOnly: !personalLookup.audio
+    }]);
+  } else if (action === 'audio') {
     const { text, mode, lookup } = button.dataset;
-    const audioSrc = studyAudio(mode, text)
-      || (mode === 'vocabulary' && allWords().find((item) => item.hanzi === text && item.audioSrc)?.audioSrc);
+    const audioSrc = (mode === 'vocabulary' && word?.hanzi === text && safeWordAudio(word.audioSrc))
+      || studyAudio(mode, text);
     void play(button, [{ text, mode, lookupText: lookup, audioSrc, allowDirectSource: Boolean(audioSrc) }]);
   } else if (action === 'all-audio') {
     void play(button, current.passage.flatMap((row) => row.clips));
@@ -460,12 +579,21 @@ $('#self-study').addEventListener('click', (event) => {
 });
 
 panel.addEventListener('input', (event) => {
-  if (event.target.id === 'study-search') {
+  const form = event.target.form;
+  if (form?.id === 'study-personal') {
+    if (event.target.name === 'hanzi' && !event.isComposing) schedulePersonalLookup(form);
+  } else if (event.target.id === 'study-search') {
     query = event.target.value;
     visible = pageSize;
     updateWordResults();
   } else if (current) {
     handlePracticeChange(event, practiceContext());
+  }
+});
+
+panel.addEventListener('compositionend', (event) => {
+  if (event.target.name === 'hanzi' && event.target.form?.id === 'study-personal') {
+    schedulePersonalLookup(event.target.form);
   }
 });
 
@@ -479,8 +607,8 @@ panel.addEventListener('submit', (event) => {
   if (!current) return;
   if (form.id !== 'study-personal') return void submitPractice(form, practiceContext());
   const data = Object.fromEntries([...new FormData(form)].map(([key,value]) => [key,value.trim()]));
-  if (!/\p{Script=Han}/u.test(data.hanzi) || !data.pinyin || !data.type || !data.meaning) {
-    announce('Hãy nhập chữ Hán, pinyin, từ loại và nghĩa.');
+  if (!/\p{Script=Han}/u.test(data.hanzi) || !data.pinyin || !data.meaning) {
+    announce('Hãy nhập chữ Hán, pinyin và nghĩa.');
     return;
   }
   const id = form.dataset.id || 'personal-' + crypto.randomUUID();
@@ -488,7 +616,10 @@ panel.addEventListener('submit', (event) => {
     announce('Từ này đã có trong sổ cá nhân.');
     return;
   }
-  const word = { ...data, id, personal: true, example: data.example ? { zh: data.example } : null };
+  const match = personalLookup?.text === hanziKey(data.hanzi) ? personalLookup : null;
+  const example = !data.example ? null : data.example === match?.example?.zh
+    ? match.example : { zh: data.example };
+  const word = { ...data, id, personal: true, example, audioSrc: match?.audio || '' };
   const position = memory.personal.findIndex((item) => item.id === id);
   if (position < 0) memory.personal.push(word);
   else memory.personal[position] = word;
