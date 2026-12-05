@@ -1353,6 +1353,12 @@
       });
     });
 
+    window.addEventListener('DOMContentLoaded', () => {
+      if (location.hash.toLowerCase() !== '#dictionary') return;
+      const term = new URLSearchParams(location.search).get('q')?.slice(0, 100);
+      if (term) void doSearch(term);
+    }, { once: true });
+
   })();
   </script>
   <script src="assets/js/speech-service.js?v=5"></script>
