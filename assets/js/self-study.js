@@ -1,4 +1,4 @@
-import { renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice } from './self-study-practice.js?v=notebook-2';
+import { renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice } from './self-study-practice.js?v=sticky-sidebar-1';
 
 const $ = (selector) => document.querySelector(selector);
 const panel = $('#study-panel');
@@ -522,7 +522,20 @@ $('#self-study').addEventListener('click', (event) => {
   const button = event.target.closest('button');
   if (!button) return;
   const { action, go, id } = button.dataset;
-  if (go) return openView(go);
+  if (go) {
+    const sidebar = button.closest('.study-sidebar');
+    if (!sidebar || !current) return openView(go);
+    openView(go, false);
+    const target = panel.getBoundingClientRect();
+    const menu = sidebar.getBoundingClientRect();
+    const stacked = menu.right > target.left;
+    const inset = (stacked ? parseFloat(getComputedStyle(sidebar).top) + menu.height : 0) + 12;
+    panel.focus({ preventScroll: true });
+    if (target.top < inset || target.top > window.innerHeight - 60) {
+      window.scrollBy({ top: target.top - inset, behavior: 'instant' });
+    }
+    return;
+  }
   if (action === 'retry-lesson') return void loadLesson(Number(picker.value));
   if (!current || !action) return;
   const word = id ? allWords().find((x) => x.id === id) : null;
