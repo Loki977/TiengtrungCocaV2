@@ -69,7 +69,35 @@ for (let visitor = 0; visitor < 250; visitor += 1) {
 }
 assert.equal(reloadIds.size, 250, '250 visitors must exceed the old 200 cap while reload spam stays deduplicated');
 
-const { handleAdminRequest } = await import('../server/admin/api.mjs');
+const { handleAdminRequest, grantUserXp } = await import('../server/admin/api.mjs');
+const learner = 'student123';
+const actor = { uid:'admin123', email:'admin@example.invalid', role:'admin' };
+const grant = { uid:learner, amount:50, requestId:'befb8dc8-6dd4-4891-b67a-3ba3d6c1e3b4' };
+const statsPath = `users/${learner}/private/stats`;
+const docs = new Map([[`users/${learner}`, { progress:{ xp:75 } }], [statsPath, { coins:13 }]]);
+function collectionRef(path) {
+  return { doc:id => ({ path:path + '/' + id, collection:name => collectionRef(path + '/' + id + '/' + name) }) };
+}
+const grantServices = () => ({
+  auth:{ getUser:async () => ({}) },
+  FieldValue:{ serverTimestamp:() => 1 },
+  db:{ collection:collectionRef, runTransaction:fn => fn({
+    get:async ref => ({ exists:docs.has(ref.path), data:() => docs.get(ref.path) }),
+    set:(ref, patch) => docs.set(ref.path, { ...docs.get(ref.path), ...patch }),
+    create:(ref, item) => { assert.ok(!docs.has(ref.path)); docs.set(ref.path, item); }
+  }) }
+});
+const award = (who = actor, input = grant) => grantUserXp(who, input, grantServices);
+for (const role of ['user','editor']) await assert.rejects(award({ ...actor, role }), { status:403 });
+await assert.rejects(award(actor, { ...grant, uid:actor.uid }), { status:409 });
+for (const amount of [-1, 0, 1.5, '50']) await assert.rejects(award(actor, { ...grant, amount }), { status:400 });
+assert.equal((await award()).xp, 125);
+assert.equal((await award()).xp, 125);
+assert.equal(docs.get(statsPath).history.length, 1);
+assert.equal(docs.get(statsPath).coins, 13);
+assert.equal(docs.get('adminAuditLogs/xp-' + grant.requestId).details.previous, 75);
+await assert.rejects(award(actor, { ...grant, amount:51 }), { status:409 });
+assert.equal((await award({ ...actor, role:'super_admin' }, { ...grant, requestId:crypto.randomUUID() })).xp, 175);
 function mockResponse() {
   return {
     headers:{}, statusCode:0, payload:null, ended:false,

@@ -1,3 +1,4 @@
+import { treeProgress } from "./tree-progress.js";
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js';
 import { getFirestore, collection, query, orderBy, limit, onSnapshot, getDocs, getDoc, doc, updateDoc, deleteDoc, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js';
 import { getLessonContent, normalizeWritingLessonContent } from '../../lesson-engine.js';
@@ -599,13 +600,12 @@ function loadUsersPage(direction){
   } else return;
   loadUsers();
 }
-function getUserXp(u){ return Number(u.stats?.xp ?? u.xp ?? 0); }
+function getUserXp(u){ return Number(u.stats?.xp ?? u.public?.progress?.xp ?? u.xp ?? 0); }
 function getUserCoins(u){ return Number(u.stats?.coins ?? u.coins ?? 0); }
 function getUserVipState(u){ return sharedFirebase.vip?.getState?.(u) || { active:false, enabled:false, permanent:false, expired:false, daysRemaining:0 }; }
 function getUserVip(u){ return Boolean(getUserVipState(u).active); }
 function getUserVipLabel(u){ return sharedFirebase.vip?.getStatusLabel?.(u) || 'Không VIP'; }
 function getUserLevel(u){ return u.stats?.currentLevel || u.currentLevel || u.level || 'HSK 1'; }
-function getPetLevel(u){ return Number(u.stats?.petLevel ?? u.petLevel ?? Math.min(10, Math.max(1, Math.floor(getUserXp(u) / 1000) + 1))); }
 function getCompletedCount(u){ const ids = u.stats?.completedLessonIds || u.completedLessonIds || {}; if(Array.isArray(ids)) return ids.length; if(ids && typeof ids === 'object') return Object.keys(ids).length; return Number(u.stats?.completedLessons || u.completedLessons || 0); }
 function updateDashboardStats(){
   $('#statXp').textContent = n(state.users.reduce((s,u)=>s+getUserXp(u),0));
@@ -623,17 +623,75 @@ function renderUsers(){
   $('#usersTable').innerHTML = `<table><thead><tr><th>Người dùng</th><th>Quyền / Auth</th><th>XP / Cấp</th><th>Xu / VIP</th><th>Tiến độ</th><th class="right">Thao tác</th></tr></thead><tbody>${arr.map(u => {
     const vipState = getUserVipState(u);
     const vipClass = vipState.active ? 'done' : (vipState.expired || vipState.invalidExpiry ? 'new' : '');
+    const grantButton = state.session?.backendAvailable && hasCapability('viewUsers') && u.id !== auth.currentUser?.uid
+      ? `<button class="btn small primary" data-grant-xp="${safeText(u.id)}">Cộng XP</button>` : '';
     const actions = sensitiveActions && u.id !== auth.currentUser?.uid
       ? `<button class="btn small primary" data-max="${u.id}">Max tất cả</button> <button class="btn small ok" data-unlock="${u.id}">Mở khóa</button> <button class="btn small ok" data-vip-manage="${u.id}">Quản lý VIP</button> <button class="btn small" data-coins="${u.id}">± Xu</button> <button class="btn small danger" data-reset="${u.id}">Reset</button>`
-      : '<span class="muted">Chỉ Super Admin</span>';
-    return `<tr><td><b>${safeText(u.displayName || u.name || 'Học viên')}</b><div class="email">${safeText(u.email || '')}</div><div class="muted">${safeText(u.id)}</div></td><td><span class="pill">${safeText(u.role || 'user')}</span><br>${u.disabled ? '<span class="pill new">Đã khóa</span>' : '<span class="pill done">Hoạt động</span>'}</td><td>XP: <b>${n(getUserXp(u))}</b><br>Cấp: ${safeText(getUserLevel(u))}<br>Pet: ${getPetLevel(u)}/10</td><td>Xu: <b>${n(getUserCoins(u))}</b><br><span class="pill ${vipClass}">${safeText(getUserVipLabel(u))}</span><br><span class="muted">Bài đã mở: ${safeText(JSON.stringify(u.stats?.unlockedLessons || {})).slice(0,90)}</span></td><td>Hoàn thành: ${getCompletedCount(u)}<br>Mở tất cả: ${(u.stats?.unlockedAll || u.unlockedAll) ? 'có' : 'không'}<br>${fmt(u.updatedAt || u.stats?.updatedAt)}</td><td class="right">${actions}</td></tr>`;
+      : grantButton ? '' : '<span class="muted">—</span>';
+    return `<tr><td><b>${safeText(u.displayName || u.name || 'Học viên')}</b><div class="email">${safeText(u.email || '')}</div><div class="muted">${safeText(u.id)}</div></td><td><span class="pill">${safeText(u.role || 'user')}</span><br>${u.disabled ? '<span class="pill new">Đã khóa</span>' : '<span class="pill done">Hoạt động</span>'}</td><td>XP: <b>${n(getUserXp(u))}</b><br>Cấp: ${safeText(getUserLevel(u))}<br>Cấp cây: ${treeProgress(getUserXp(u)).level}/100</td><td>Xu: <b>${n(getUserCoins(u))}</b><br><span class="pill ${vipClass}">${safeText(getUserVipLabel(u))}</span><br><span class="muted">Bài đã mở: ${safeText(JSON.stringify(u.stats?.unlockedLessons || {})).slice(0,90)}</span></td><td>Hoàn thành: ${getCompletedCount(u)}<br>Mở tất cả: ${(u.stats?.unlockedAll || u.unlockedAll) ? 'có' : 'không'}<br>${fmt(u.updatedAt || u.stats?.updatedAt)}</td><td class="right">${grantButton} ${actions}</td></tr>`;
   }).join('')}</tbody></table>`;
+  $$('[data-grant-xp]').forEach(button => button.onclick = () => openXpGrant(button.dataset.grantXp));
   $$('[data-max]').forEach(b => b.onclick = () => maxUser(b.dataset.max));
   $$('[data-unlock]').forEach(b => b.onclick = () => unlockUser(b.dataset.unlock));
   $$('[data-vip-manage]').forEach(b => b.onclick = () => openVipManager(b.dataset.vipManage));
   $$('[data-coins]').forEach(b => b.onclick = () => adjustUserCoins(b.dataset.coins));
   $$('[data-reset]').forEach(b => b.onclick = () => resetUser(b.dataset.reset));
 }
+function openXpGrant(uid) {
+  const user = state.users.find(candidate => candidate.id === uid);
+  if (!user || !state.session?.backendAvailable || !hasCapability('viewUsers') || uid === auth.currentUser?.uid) return;
+  const dialog = $('#xpGrantDialog');
+  const form = $('#xpGrantForm');
+  const input = $('#xpGrantAmount');
+  const submit = $('#xpGrantSubmit');
+  const cancel = $('#xpGrantCancel');
+  const error = $('#xpGrantError');
+  const current = getUserXp(user);
+  let requestId = crypto.randomUUID();
+  let pending = false;
+  form.reset();
+  error.textContent = '';
+  $('#xpGrantTarget').textContent = `${user.displayName || 'Học viên'} · ${user.email || uid}`;
+  function preview() {
+    const amount = input.valueAsNumber;
+    const next = current + amount;
+    const valid = Number.isSafeInteger(amount) && amount > 0 && Number.isSafeInteger(next);
+    submit.disabled = !valid || pending;
+    const summary = xp => `${n(xp)} XP · Cây cấp ${treeProgress(xp).level}`;
+    $('#xpGrantPreview').textContent = valid ? `${summary(current)} → ${summary(next)}` : summary(current);
+  }
+  input.oninput = () => { requestId = crypto.randomUUID(); error.textContent = ''; preview(); };
+  cancel.onclick = () => dialog.close();
+  dialog.oncancel = event => { if (pending) event.preventDefault(); };
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (pending || submit.disabled || !form.reportValidity()) return;
+    const amount = input.valueAsNumber;
+    pending = true;
+    input.disabled = cancel.disabled = submit.disabled = true;
+    error.textContent = '';
+    try {
+      const { data } = await callAdminApi('adminGrantXp', { uid, amount, requestId });
+      const row = state.users.find(candidate => candidate.id === uid);
+      if (row) {
+        row.stats = { ...row.stats, xp:data.xp };
+        updateDashboardStats();
+        renderUsers();
+      }
+      dialog.close();
+      toast(`Đã cộng ${n(amount)} XP · Tổng ${n(data.xp)} XP · Cây cấp ${treeProgress(data.xp).level}`);
+    } catch (cause) {
+      error.textContent = cause.message || 'Chưa cộng được XP. Hãy thử lại.';
+    } finally {
+      pending = false;
+      input.disabled = cancel.disabled = false;
+      preview();
+    }
+  };
+  preview();
+  dialog.showModal();
+}
+
 async function updateSensitiveUser(uid, action, data = {}){
   requireSuperAdmin();
   return runSingle(`sensitive:${uid}:${action}`, () => callUpdateUserData({ uid, action, ...data }));

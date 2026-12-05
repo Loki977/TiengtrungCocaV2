@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Admin Super · Tiếng Trung Coca</title>
   <link rel="icon" href="assets/images/brand/favicon-orange.png" type="image/png" />
-  <link rel="stylesheet" href="assets/css/admin-super.css?v=4" />
+  <link rel="stylesheet" href="assets/css/admin-super.css?v=xp1" />
   <link rel="stylesheet" href="assets/css/dark-mode.css?v=2" />
   <script src="assets/js/dark-mode.js"></script>
 </head>
@@ -280,8 +280,22 @@
       </section>
     </section>
   </main>
+  <dialog id="xpGrantDialog" class="xp-grant-dialog" aria-labelledby="xpGrantTitle">
+    <form id="xpGrantForm">
+      <h2 id="xpGrantTitle">Cộng XP cho học viên</h2>
+      <p id="xpGrantTarget" class="muted"></p>
+      <label for="xpGrantAmount">Số XP muốn cộng</label>
+      <input class="input full" id="xpGrantAmount" type="number" min="1" step="1" required autofocus>
+      <p class="admin-vip-current" id="xpGrantPreview" aria-live="polite"></p>
+      <p id="xpGrantError" role="alert"></p>
+      <div class="admin-vip-actions">
+        <button type="button" class="btn" id="xpGrantCancel">Đóng</button>
+        <button type="submit" class="btn primary" id="xpGrantSubmit">Cộng XP</button>
+      </div>
+    </form>
+  </dialog>
   <div id="toast" class="toast"></div>
   <script type="module" src="assets/js/firebase-auth.js?v=auth-ui-20260726"></script>
-  <script type="module" src="assets/js/admin-super.js?v=4"></script>
+  <script type="module" src="assets/js/admin-super.js?v=xp1"></script>
 </body>
 </html>

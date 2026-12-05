@@ -392,6 +392,54 @@ async function deleteUser(actor, data) {
   }
 }
 
+export async function grantUserXp(actor, data, getServices = services) {
+  requireRole(actor, ADMIN_ROLES);
+  const uid = requireUid(data.uid);
+  if (uid === actor.uid) throw new AdminApiError(409, 'self_change', 'Hãy chọn một học viên khác để cộng XP.');
+  const { amount, requestId } = data;
+  if (!Number.isSafeInteger(amount) || amount <= 0) {
+    throw new AdminApiError(400, 'invalid_xp', 'Số XP phải là số nguyên dương.');
+  }
+  if (typeof requestId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) {
+    throw new AdminApiError(400, 'invalid_request_id', 'Mã lần cộng XP không hợp lệ.');
+  }
+  const { auth, db, FieldValue } = getServices();
+  const target = await auth.getUser(uid);
+  const userRef = db.collection('users').doc(uid);
+  const statsRef = userRef.collection('private').doc('stats');
+  const receiptRef = db.collection('adminAuditLogs').doc(`xp-${requestId}`);
+  return db.runTransaction(async transaction => {
+    const receipt = await transaction.get(receiptRef);
+    if (receipt.exists) {
+      const prior = receipt.data();
+      if (prior.actorUid !== actor.uid || prior.targetUid !== uid || prior.details?.amount !== amount) {
+        throw new AdminApiError(409, 'request_conflict', 'Mã lần cộng XP đã được sử dụng.');
+      }
+      return { ok:true, xp:prior.details.xp };
+    }
+    const snapshot = await transaction.get(statsRef);
+    const stats = snapshot.data() || {};
+    const legacy = stats.xp == null ? (await transaction.get(userRef)).data() || {} : {};
+    const previous = Number(stats.xp ?? legacy.progress?.xp ?? legacy.xp ?? 0);
+    const xp = previous + amount;
+    if (!Number.isSafeInteger(previous) || !Number.isSafeInteger(xp)) {
+      throw new AdminApiError(400, 'invalid_total', 'Tổng XP nằm ngoài phạm vi có thể lưu.');
+    }
+    const oldHistory = stats.history ?? legacy.progress?.history;
+    const entry = { title:'Quản trị viên cộng XP', icon:'🌱', xp:amount,
+      date:new Date().toLocaleDateString('vi-VN', { timeZone:'Asia/Ho_Chi_Minh' }) };
+    const history = [entry, ...(Array.isArray(oldHistory) ? oldHistory : [])].slice(0, 50);
+    const timestamp = FieldValue.serverTimestamp();
+    transaction.set(statsRef, { xp, history, updatedAt:timestamp }, { merge:true });
+    transaction.create(receiptRef, {
+      action:'user.xp.granted', actorUid:actor.uid, actorEmail:actor.email, actorRole:actor.role,
+      targetUid:uid, targetEmail:target.email || '', outcome:'success', createdAt:timestamp,
+      details:{ amount, previous, xp }
+    });
+    return { ok:true, xp };
+  });
+}
+
 async function updateSensitive(actor, data) {
   requireSuper(actor);
   const { auth, db, FieldValue, Timestamp } = services();
@@ -658,6 +706,7 @@ async function dispatch(action, actor, token, data) {
   if (action === 'adminSetUserRole') return setRole(actor, data);
   if (action === 'adminSetUserDisabled') return setDisabled(actor, data);
   if (action === 'adminDeleteUser') return deleteUser(actor, data);
+  if (action === 'adminGrantXp') return grantUserXp(actor, data);
   if (action === 'adminUpdateUserData') return updateSensitive(actor, data);
   if (action === 'adminListAccessLogs') return listLogs(actor, data);
   if (action === 'adminGetVisitSummary') {
