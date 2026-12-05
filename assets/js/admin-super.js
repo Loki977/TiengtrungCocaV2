@@ -392,7 +392,7 @@ async function saveMockExamSettings(){
 async function checkBackend(){
   try {
     const session = await callGetSession({});
-    state.session = session.data || state.session;
+    state.session = { ...(session.data || state.session), backendAvailable:true };
     backendMessage(`✅ Vercel Admin API đang hoạt động. Quyền hiện tại: <b>${safeText(state.session.role)}</b>.`, true);
   } catch(e) {
     backendMessage(`⚠️ Không gọi được Vercel Admin API: ${safeText(e?.message || 'unknown error')}`);
