@@ -127,6 +127,12 @@ html[data-theme="dark"] .study {
 .study-footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; color: var(--muted); font-size: .79rem; margin-top: 17px; }
 .study-notice { position: fixed; bottom: 18px; left: 50%; translate: -50% 0; z-index: 1500; width: max-content; max-width: calc(100% - 32px); background: #193c30; color: #fffdf5; border-radius: 12px; padding: 10px 14px; }
 
+@media (max-width: 899px) {
+  body.cc-shell-ready .study-sidebar {
+    --study-sidebar-top: calc(max(10px, env(safe-area-inset-top)) + 54px);
+  }
+}
+
 @media (max-width: 840px) {
   .study-grid { grid-template-columns: 1fr; gap: 14px; }
   .study-sidebar {
@@ -135,9 +141,6 @@ html[data-theme="dark"] .study {
     z-index: 5;
     background: var(--paper);
     border-radius: 19px;
-  }
-  body.cc-shell-ready .study-sidebar {
-    --study-sidebar-top: calc(max(10px, env(safe-area-inset-top)) + 54px);
   }
   .study-nav { grid-template-columns: repeat(3,minmax(0,1fr)); }
   .study-label { grid-column: 1 / -1; }
