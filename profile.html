@@ -680,7 +680,7 @@
   <link rel="stylesheet" href="assets/css/dark-mode.css?v=2" />
   <link rel="stylesheet" href="assets/css/app-shell.css?v=9" />
   <script src="assets/js/dark-mode.js"></script>
-  <link rel="stylesheet" href="assets/css/learning-tree.css">
+  <link rel="stylesheet" href="assets/css/learning-tree.css?v=orchard2">
 </head>
 <body>
   <!-- Dark mode apply before paint -->
@@ -887,7 +887,10 @@
         </div>
 
         <figure class="learning-tree" id="learningTree" aria-label="Cây cam học tập">
-          <div class="tree-landscape" aria-hidden="true"><canvas width="360" height="200"></canvas><i></i><i></i><i></i></div>
+          <div class="tree-landscape" aria-hidden="true">
+            <img class="tree-plant" alt="" decoding="async">
+            <span class="tree-butterfly"></span><i></i><i></i><i></i>
+          </div>
           <figcaption class="tree-caption">
             <small>Cây cam của bạn</small>
             <h2 data-tree-name>Mầm non</h2><b data-tree-level>Cấp 1</b>
@@ -1764,7 +1767,7 @@
   </script>
 
   <script src="assets/js/site-shell.js?v=5"></script>
-  <script type="module" src="assets/js/learning-tree.js"></script>
+  <script type="module" src="assets/js/learning-tree.js?v=orchard2"></script>
   <script src="assets/js/hsk-learning-access.js"></script>
   <script src="assets/js/profile-hsk-level.js"></script>
   <script type="module" src="assets/js/firebase-auth.js?v=auth-ui-20260726"></script>
