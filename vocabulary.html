@@ -418,7 +418,7 @@
       <div class="container" style="position:relative;z-index:1">
         <span class="badge" style="background:rgba(255,255,255,.1);color:rgba(255,255,255,.85);border:1px solid rgba(255,255,255,.15);margin-bottom:14px">📖 Từ điển Hán - Việt</span>
         <h1>Tra từ điển</h1>
-        <p>Tìm kiếm từ bằng chữ Hán, Pinyin hoặc nghĩa tiếng Việt</p>
+        <p>Tra chữ giản thể, pinyin hoặc nghĩa tiếng Việt</p>
 
         <!-- Search Box -->
         <div class="search-wrap">
@@ -500,6 +500,7 @@
                 <div class="dict-section">
                   <div class="dict-section__title">📋 Định nghĩa</div>
                   <div class="dict-defs" id="entryDefs"></div>
+                  <p id="entrySource" class="dict-def__en" hidden></p>
                 </div>
                 <div class="dict-section">
                   <div class="dict-section__title">💬 Ví dụ câu</div>
@@ -854,17 +855,29 @@
   (function () {
     /* ── Dictionary Data ── */
     let DICT = [];
+    let exactWords = new Map();
+    let dictionaryComplete = false;
+    const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    })[char]);
+    const normalized = (value) => String(value ?? "").normalize("NFKC").trim().toLowerCase();
+    const folded = (value) => normalized(value).normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d");
+    const compact = (value) => value.replace(/[\s'’·-]/g, "");
+    const pinyinKey = (value) => compact(folded(normalized(value).normalize("NFD").replace(/u:|u\u0308/g, "v")));
+
     async function loadDictionary(files = [
       "assets/data/all.json",
-      "assets/data/tang-thu-cac/standard-hanzi-8105-additions.json"
+      "assets/data/tang-thu-cac/standard-hanzi-8105-additions.json",
+      "assets/data/tang-thu-cac/hsk-2026-dictionary-additions.json"
     ]) {
       try {
         const settled = await Promise.allSettled(files.map(async file => {
           const response = await fetch(file, { cache: "force-cache" });
           if (!response.ok) throw new Error(`${file}: HTTP ${response.status}`);
           const data = await response.json();
-          if (!Array.isArray(data)) throw new TypeError(`${file}: dữ liệu không phải mảng`);
-          return data;
+          const items = Array.isArray(data) ? data : data.items;
+          if (!Array.isArray(items)) throw new TypeError(`${file}: dữ liệu không phải mảng`);
+          return items;
         }));
 
         settled.forEach((result, index) => {
@@ -879,40 +892,67 @@
 
         if (!raw.length) throw new Error("Không tải được dữ liệu từ điển");
 
-        // Tệp bổ sung đã được loại trùng chính xác từ lúc sinh dữ liệu; giữ nguyên
-        // toàn bộ thứ tự và các mục hiện có trong từ điển gốc.
-        DICT = raw.map(item => ({
-            id: item.id,
+        const words = raw.map(item => {
+          const readings = item.readings || [];
+          const pinyins = readings.length ? readings.map((reading) => reading.pinyin)
+            : (item.pinyin || "").split(/\s*[/;·]\s*/);
+          const defs = readings.length
+            ? readings.map((reading) => ({ vi: reading.meaning_vi, pinyin: reading.pinyin }))
+            : [{ vi: item.meaning_vi || item.meaning || "", en: item.meaning_en || "", pinyin: item.pinyin }];
+          return {
             hanzi: item.hanzi || "",
-            traditional: item.traditional || "",
-            pinyin: item.pinyin || "",
+            pinyins,
             hsk: item.hsk === null || item.hsk === undefined || item.hsk === ""
               ? null
               : Number(item.hsk),
-            lesson: item.lesson ?? null,
             types: item.type ? [item.type] : [],
-            defs: [{
-              vi: item.meaning_vi || item.meaning || "",
-              en: item.meaning_en || ""
-            }],
+            defs,
             examples: (item.examples || []).map(e => ({
               zh: e.hanzi || "",
               pinyin: e.pinyin || "",
               vi: e.translation || ""
             })),
             related: item.related || [],
-            audio: item.audio || "",
             standardLevel: Number(item.standard_level) || null,
             standardIndex: Number(item.standard_index) || null,
-            unicode: item.unicode || "",
-            source: item.source || ""
-          }));
-
-        console.log("Đã tải", DICT.length, "mục từ điển");
+            hsk2026: item.hsk2026,
+            editorial: item.editorial
+          };
+        });
+        exactWords = new Map();
+        for (const word of words) {
+          const key = normalized(word.hanzi);
+          if (!key) continue;
+          const previous = exactWords.get(key);
+          if (!previous) {
+            exactWords.set(key, word);
+            continue;
+          }
+          previous.pinyins = [...new Set([...previous.pinyins, ...word.pinyins])];
+          previous.types = [...new Set([...previous.types, ...word.types])];
+          previous.related = [...new Set([...previous.related, ...word.related])];
+          previous.defs.push(...word.defs.filter((sense) =>
+            !previous.defs.some((item) => item.vi === sense.vi && item.en === sense.en && item.pinyin === sense.pinyin)));
+          previous.examples.push(...word.examples.filter((example) =>
+            !previous.examples.some((item) => item.zh === example.zh && item.vi === example.vi)));
+        }
+        DICT = [...exactWords.entries()].map(([hanzi, word]) => {
+          word.pinyin = word.pinyins.filter(Boolean).join(" · ");
+          word.search = {
+            hanzi,
+            pinyin: word.pinyins.map((text) => compact(normalized(text))),
+            foldedPinyin: word.pinyins.map(pinyinKey),
+            meanings: word.defs.flatMap(({vi, en}) => [folded(vi), folded(en)]).filter(Boolean)
+          };
+          return word;
+        });
+        dictionaryComplete = settled.every((result) => result.status === "fulfilled");
         renderRecent();
         updateWordOfDay();
+        return dictionaryComplete;
       } catch (err) {
         console.error(err);
+        return false;
       }
     }
 
@@ -929,7 +969,9 @@
         searchInput.placeholder = "Đang tải dữ liệu từ điển…";
       }
 
-      dictionaryLoadPromise = loadDictionary().finally(() => {
+      dictionaryLoadPromise = loadDictionary().then((complete) => {
+        if (!complete) dictionaryLoadPromise = null;
+      }).finally(() => {
         panel?.removeAttribute("aria-busy");
         if (searchInput) {
           searchInput.disabled = false;
@@ -942,7 +984,7 @@
     window.ensureDictionaryLoaded = ensureDictionaryLoaded;
 
     function updateWordOfDay() {
-      const word = DICT.find(item => item.hanzi === "幸福");
+      const word = exactWords.get("幸福");
       if (!word) return;
       document.getElementById("wodHanzi").textContent = word.hanzi;
       document.getElementById("wodPinyin").textContent = word.pinyin;
@@ -955,66 +997,50 @@
     let currentWord = null;
 
     /* ── Search Logic ── */
-   function search(query) {
-
-    query = query.trim().toLowerCase();
-
-    if (!query) return [];
-
-    return DICT.filter(w => {
-
-        const matchFilter =
-            currentFilter === "all" ||
-            (w.types && w.types.some(t =>
-                t.toLowerCase().includes(currentFilter.toLowerCase())
-            ));
-
-        const matchQuery =
-
-            (w.hanzi || "").includes(query)
-
-            ||
-
-            (w.pinyin || "")
-                .toLowerCase()
-                .includes(query)
-
-            ||
-
-            (w.defs || []).some(d =>
-
-                (d.vi || "")
-                    .toLowerCase()
-                    .includes(query)
-
-                ||
-
-                (d.en || "")
-                    .toLowerCase()
-                    .includes(query)
-
-            );
-
-        return matchFilter && matchQuery;
-
-    });
-
-}
+    function search(query) {
+      const text = normalized(query);
+      if (!text) return [];
+      const plain = folded(text);
+      const compactText = compact(text);
+      const reading = pinyinKey(text);
+      const hasHanzi = /\p{Script=Han}/u.test(text);
+      const filter = normalized(currentFilter);
+      const matches = [];
+      for (const word of DICT) {
+        if (filter !== "all" && !word.types.some((type) => normalized(type).includes(filter))) continue;
+        const keys = word.search;
+        let rank;
+        if (keys.hanzi === text) rank = 0;
+        else if (hasHanzi && keys.hanzi.startsWith(text)) rank = 1;
+        else if (hasHanzi && keys.hanzi.includes(text)) rank = 2;
+        else if (!hasHanzi && reading && keys.pinyin.includes(compactText)) rank = 1;
+        else if (!hasHanzi && reading && keys.foldedPinyin.includes(reading)) rank = 2;
+        else if (keys.meanings.includes(plain)) rank = 3;
+        else if (!hasHanzi && reading && keys.foldedPinyin.some((key) => key.startsWith(reading))) rank = 4;
+        else if (keys.meanings.some((key) => key.startsWith(plain))) rank = 5;
+        else if (!hasHanzi && reading && keys.foldedPinyin.some((key) => key.includes(reading))) rank = 6;
+        else if (keys.meanings.some((key) => key.includes(plain))) rank = 7;
+        else continue;
+        matches.push({ word, rank });
+      }
+      return matches.sort((a, b) => a.rank - b.rank || a.word.hanzi.length - b.word.hanzi.length)
+        .slice(0, 6).map(({word}) => word);
+    }
 
     function levelLabel(word) {
       if (word.standardLevel) {
         return `Chuẩn cấp ${word.standardLevel}${word.standardIndex ? ` · #${word.standardIndex}` : ""}`;
       }
+      if (word.hsk2026) return `HSK ${word.hsk2026} · 2026`;
       return word.hsk ? `HSK ${word.hsk}` : "";
     }
 
-    window.doSearch = function (query) {
+    window.doSearch = async function (query) {
       const term = String(query || "").trim();
       if (!term) return;
 
-      const results = search(term);
-      const exact = results.find(word => word.hanzi === term);
-      const selected = exact || results[0];
+      if (!dictionaryComplete) await ensureDictionaryLoaded();
+      const selected = currentFilter === 'all' && exactWords.get(normalized(term)) || search(term)[0];
       inp.value = term;
       clrBtn.classList.add("visible");
       drop.classList.remove("show");
@@ -1022,12 +1048,16 @@
       if (!selected) {
         document.getElementById("vocabPlaceholder").style.display = "none";
         document.getElementById("dictEntry").classList.remove("show");
-        document.getElementById("dictNoResult").classList.add("show");
+        const empty = document.getElementById("dictNoResult");
+        empty.classList.add("show");
+        empty.querySelector("p").textContent = dictionaryComplete
+          ? "Thử tra bằng chữ giản thể, pinyin hoặc nghĩa tiếng Việt."
+          : "Một phần kho từ chưa tải được. Hãy thử tra lại.";
         return;
       }
 
       showEntry(selected);
-      addToRecent(selected.hanzi);
+      addToRecent(selected);
     };
 
     /* ── Show Entry ── */
@@ -1058,7 +1088,7 @@
 
         typesEl.innerHTML += word.types.map(type =>
 
-            `<span class="dict-type-badge">${type}</span>`
+            `<span class="dict-type-badge">${escapeHtml(type)}</span>`
 
         ).join("");
 
@@ -1096,13 +1126,14 @@
 
                 <div class="dict-def__vi">
 
-                    ${d.vi || ""}
+                    ${defs.length > 1 && d.pinyin ? `<span class="dict-def__en">${escapeHtml(d.pinyin)} · </span>` : ""}
+                    ${escapeHtml(d.vi)}
 
                 </div>
 
                 <div class="dict-def__en">
 
-                    ${d.en || ""}
+                    ${escapeHtml(d.en)}
 
                 </div>
 
@@ -1114,9 +1145,15 @@
 
 
 
+    const entrySource = document.getElementById("entrySource");
+    entrySource.hidden = !word.hsk2026;
+    entrySource.innerHTML = word.editorial ? "Biên soạn bởi Cam &amp; Coca"
+      : word.hsk2026 ? 'Nguồn nghĩa <a href="https://github.com/ph0ngp/CVDICT" target="_blank" rel="noopener">CVDICT · Phong Phan</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>' : "";
+
     /* ===== Examples ===== */
 
     const examples = word.examples || [];
+    document.getElementById('entryExamples').closest('.dict-section').hidden = !examples.length;
 
     document.getElementById("entryExamples").innerHTML =
 
@@ -1126,19 +1163,19 @@
 
             <div class="dict-example__zh">
 
-                ${e.zh || ""}
+                ${escapeHtml(e.zh)}
 
             </div>
 
             <div class="dict-example__pinyin">
 
-                ${e.pinyin || ""}
+                ${escapeHtml(e.pinyin)}
 
             </div>
 
             <div class="dict-example__vi">
 
-                ${e.vi || ""}
+                ${escapeHtml(e.vi)}
 
             </div>
 
@@ -1151,6 +1188,7 @@
     /* ===== Related ===== */
 
     const related = word.related || [];
+    document.getElementById('entryRelated').closest('.dict-section').hidden = !related.length;
 
     document.getElementById("entryRelated").innerHTML =
 
@@ -1158,9 +1196,9 @@
 
         <span
             class="dict-related-word"
-            onclick="doSearch('${r}')">
+            data-dict-word="${escapeHtml(r)}">
 
-            ${r}
+            ${escapeHtml(r)}
 
         </span>
 
@@ -1193,7 +1231,7 @@
       if (!currentWord) return;
       const btn = document.getElementById(slow ? 'dictAudioSlowBtn' : 'dictAudioBtn');
       btn?.classList.add('playing');
-      window.CCAudio?.speak({ text: currentWord.hanzi, mode: 'vocabulary', rate: slow ? 0.75 : 1, lang: 'zh-CN', browserOnly: true })
+      window.CCAudio?.speak({ text: currentWord.hanzi, mode: 'vocabulary', rate: slow ? 0.65 : undefined })
         .catch(() => {})
         .finally(() => btn?.classList.remove('playing'));
     };
@@ -1215,9 +1253,7 @@
     };
 
     /* ── Recent ── */
-    function addToRecent(term) {
-      const word = DICT.find(w => w.hanzi === term || w.pinyin.toLowerCase().includes(term.toLowerCase()));
-      if (!word) return;
+    function addToRecent(word) {
       recentSearches = [word.hanzi, ...recentSearches.filter(r => r !== word.hanzi)].slice(0, 6);
       window.CCFirebase?.getCurrentUser() && window.CCFirebase.saveUserData('vocabulary', { saved: [...savedWords], recent: recentSearches });
       renderRecent();
@@ -1230,13 +1266,13 @@
         return;
       }
       el.innerHTML = recentSearches.map(h => {
-        const w = DICT.find(d => d.hanzi === h);
+        const w = exactWords.get(normalized(h));
         if (!w) return '';
-        return `<div class="recent-item" onclick="doSearch('${w.hanzi}')">
-          <div class="recent-item__char">${w.hanzi}</div>
+        return `<div class="recent-item" data-dict-word="${escapeHtml(w.hanzi)}">
+          <div class="recent-item__char">${escapeHtml(w.hanzi)}</div>
           <div class="recent-item__info">
-            <div class="recent-item__pinyin">${w.pinyin}</div>
-            <div class="recent-item__meaning">${w.defs[0].vi}</div>
+            <div class="recent-item__pinyin">${escapeHtml(w.pinyin)}</div>
+            <div class="recent-item__meaning">${escapeHtml(w.defs[0].vi)}</div>
           </div>
         </div>`;
       }).join('');
@@ -1265,28 +1301,31 @@
     const drop = document.getElementById('searchDropdown');
     const clrBtn = document.getElementById('searchClear');
 
-    inp.addEventListener('input', function () {
-      const q = this.value.trim();
+    function showSuggestions() {
+      const q = inp.value.trim();
       clrBtn.classList.toggle('visible', q.length > 0);
       if (q.length < 1) { drop.classList.remove('show'); return; }
 
       const results = search(q);
       if (!results || !results.length) { drop.classList.remove('show'); return; }
 
-      drop.innerHTML = results.slice(0, 6).map(w =>
-        `<div class="dropdown-item" onclick="doSearch('${w.hanzi}')">
-          <div class="dropdown-item__char">${w.hanzi}</div>
+      drop.innerHTML = results.map(w =>
+        `<div class="dropdown-item" data-dict-word="${escapeHtml(w.hanzi)}">
+          <div class="dropdown-item__char">${escapeHtml(w.hanzi)}</div>
           <div class="dropdown-item__info">
-            <div class="dropdown-item__pinyin">${w.pinyin}</div>
-            <div class="dropdown-item__meaning">${w.defs[0].vi}</div>
+            <div class="dropdown-item__pinyin">${escapeHtml(w.pinyin)}</div>
+            <div class="dropdown-item__meaning">${escapeHtml(w.defs[0].vi)}</div>
           </div>
           ${levelLabel(w) ? `<span class="dropdown-item__hsk">${levelLabel(w)}</span>` : ""}
         </div>`).join('');
       drop.classList.add('show');
-    });
+    }
+
+    inp.addEventListener('input', (event) => { if (!event.isComposing) showSuggestions(); });
+    inp.addEventListener('compositionend', showSuggestions);
 
     inp.addEventListener('keydown', e => {
-      if (e.key === 'Enter') { e.preventDefault(); doSearch(inp.value); }
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); doSearch(inp.value); }
     });
 
     clrBtn.addEventListener('click', () => {
@@ -1299,6 +1338,8 @@
     });
 
     document.addEventListener('click', e => {
+      const entry = e.target.closest('[data-dict-word]');
+      if (entry) void doSearch(entry.dataset.dictWord);
       if (!e.target.closest('.search-wrap')) drop.classList.remove('show');
     });
 
@@ -1308,16 +1349,10 @@
         document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
         this.classList.add('active');
         currentFilter = this.dataset.filter;
+        showSuggestions();
       });
     });
 
-    /* ── Word of Day audio ── */
-    const wods = DICT.filter(w => w.hanzi === '幸福');
-    if (wods.length) {
-      document.getElementById('wodHanzi').textContent  = wods[0].hanzi;
-      document.getElementById('wodPinyin').textContent = wods[0].pinyin;
-      document.getElementById('wodMeaning').textContent = wods[0].defs[0].vi;
-    }
   })();
   </script>
   <script src="assets/js/speech-service.js?v=5"></script>

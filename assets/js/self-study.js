@@ -1,4 +1,4 @@
-import { renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice } from './self-study-practice.js?v=notebook-1';
+import { renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice } from './self-study-practice.js?v=notebook-2';
 
 const $ = (selector) => document.querySelector(selector);
 const panel = $('#study-panel');
@@ -385,7 +385,9 @@ async function lookupNotebookWord(text) {
 
   dictionary ??= Promise.allSettled([
     getJson('assets/data/all.json'),
-    getJson('assets/data/tang-thu-cac/standard-hanzi-8105-additions.json')
+    getJson('assets/data/tang-thu-cac/standard-hanzi-8105-additions.json'),
+    getJson('assets/data/tang-thu-cac/hsk-2026-dictionary-additions.json')
+      .then(({ items }) => items.map(({ hanzi, readings }) => ({ hanzi, ...readings[0] })))
   ]).then((results) => {
     if (results.some((result) => result.status === 'rejected')) dictionary = null;
     return results.flatMap((result) => result.status === 'fulfilled' ? result.value : []);
