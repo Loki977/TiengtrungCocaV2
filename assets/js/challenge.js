@@ -15,7 +15,29 @@ function speak(){const q=state.questions[state.index];if(q)window.CCAudio?.speak
 function submit(){if(state.locked)return;const q=state.questions[state.index];const input=els.answer.value.trim();if(!input){els.answer.focus();return}state.locked=true;els.submit.disabled=true;els.answer.disabled=true;const ok=isCorrect(input,q);if(ok){state.correct++;els.feedback.className='feedback show correct';els.feedback.innerHTML=`✅ Chính xác!<br><strong>${q.answer}</strong>`}else{state.wrong++;state.lives--;els.lives.textContent='❤️'.repeat(state.lives)+'🖤'.repeat(3-state.lives);els.feedback.className='feedback show wrong';els.feedback.innerHTML=`❌ Chưa đúng. Đáp án tham khảo:<br><strong>${q.answer}</strong>`}setTimeout(()=>{if(state.lives<=0)return finish(false,'Bạn đã hết 3 mạng.');state.index++;if(state.index>=10)return finish(true,'Bạn đã dịch đúng đủ 10 câu!');renderQuestion()},ok?1800:2300)}
 function startTimer(){clearInterval(state.timer);updateTimer();state.timer=setInterval(()=>{state.time--;updateTimer();if(state.time<=0)finish(false,'Đã hết thời gian 5 phút.')},1000)}
 function updateTimer(){const m=Math.floor(state.time/60),s=state.time%60;els.timer.textContent=`${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;els.timer.classList.toggle('danger',state.time<=30)}
-async function finish(won,msg){clearInterval(state.timer);state.locked=true;els.game.classList.remove('active');els.result.classList.add('active');$('#resultIcon').textContent=won?'🏆':'💪';$('#resultTitle').textContent=won?'666':'Thử lại nhé!';$('#resultText').textContent=`${msg} Kết quả: ${state.correct}/10 câu đúng.`;$('#rewardText').textContent=won?'+30 XP · +30 xu':'Chưa nhận được phần thưởng.';try{await window.CCFirebase?.completeTranslationChallenge?.({sessionId:state.sessionId,hsk:state.level,score:state.correct,correct:state.correct,wrong:state.wrong,won})}catch(e){console.error(e);$('#rewardText').textContent=won?'Đã hoàn thành nhưng chưa đồng bộ được phần thưởng.':''}if(won){confetti();victorySound()}}
+async function finish(won, msg) {
+  clearInterval(state.timer);
+  state.locked = true;
+  els.game.classList.remove('active');
+  els.result.classList.add('active');
+  $('#resultIcon').textContent = won ? '🏆' : '💪';
+  $('#resultTitle').textContent = won ? '666' : 'Thử lại nhé!';
+  $('#resultText').textContent = `${msg} Kết quả: ${state.correct}/10 câu đúng.`;
+  const reward = $('#rewardText');
+  reward.textContent = won ? 'Đang lưu phần thưởng…' : 'Chưa nhận được phần thưởng.';
+  try {
+    const result = await window.CCFirebase?.completeTranslationChallenge?.({
+      sessionId: state.sessionId, hsk: state.level, score: state.correct,
+      correct: state.correct, wrong: state.wrong, won
+    });
+    if (won && !result) reward.textContent = 'Chưa đồng bộ được phần thưởng.';
+    else if (won) reward.textContent = result.lastXp ? `+${result.lastXp} XP · +30 xu` : 'Đã nhận phần thưởng.';
+  } catch (error) {
+    console.error(error);
+    if (won) reward.textContent = 'Đã hoàn thành nhưng chưa đồng bộ được phần thưởng.';
+  }
+  if (won) { confetti(); victorySound(); }
+}
 function confetti(){const box=$('#confetti');box.innerHTML='';for(let i=0;i<100;i++){const p=document.createElement('i');p.style.left=Math.random()*100+'vw';p.style.setProperty('--h',Math.random()*360);p.style.setProperty('--d',(2+Math.random()*3)+'s');p.style.setProperty('--r',(Math.random()*360)+'deg');box.appendChild(p)}setTimeout(()=>box.innerHTML='',5500)}
 function victorySound(){try{const A=window.AudioContext||window.webkitAudioContext,c=new A();[523,659,784,1047].forEach((f,i)=>{const o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=f;g.gain.setValueAtTime(.09,c.currentTime+i*.12);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+i*.12+.28);o.start(c.currentTime+i*.12);o.stop(c.currentTime+i*.12+.3)})}catch(e){}}
 els.begin.onclick=begin;els.submit.onclick=submit;els.speak.onclick=speak;els.retry.onclick=()=>{els.result.classList.remove('active');els.setup.classList.add('active')};els.answer.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();submit()}});window.addEventListener('firebase-ready',renderLevels);setTimeout(renderLevels,300);renderLevels();

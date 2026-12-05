@@ -1,3 +1,4 @@
+import { treeProgress } from "./tree-progress.js";
 const DEFAULT_PROGRESS = {
   streak: 0,
   xp: 0,
@@ -53,8 +54,9 @@ function setWidth(selector, percent) {
 function normalizeProgress(rawProgress) {
   const progress = deepMerge(DEFAULT_PROGRESS, rawProgress || {});
   progress.currentLevel = progress.currentLevel || progress.level || "HSK 1";
-  progress.levelPercent = Math.min(100, Math.max(0, Number(progress.levelPercent ?? Math.round(((Number(progress.xp) || 0) % 1000) / 10))));
-  progress.xpToNext = Number(progress.xpToNext ?? (1000 - ((Number(progress.xp) || 0) % 1000))) || 1000;
+  const growth = treeProgress(progress.xp);
+  progress.levelPercent = growth.percent;
+  progress.xpToNext = growth.remaining;
   progress.tasks = deepMerge(DEFAULT_PROGRESS.tasks, progress.tasks || {});
   progress.courses = deepMerge(DEFAULT_PROGRESS.courses, progress.courses || {});
   progress.currentLesson = deepMerge(DEFAULT_PROGRESS.currentLesson, progress.currentLesson || {});
@@ -176,7 +178,7 @@ function renderProgress(rawProgress) {
   setText('[data-progress="completedLessons"]', progress.completedLessons);
   setText('[data-progress="weeklyLessons"]', `+${progress.weeklyLessons || 0} bài tuần này`);
   setText('[data-progress="lastXp"]', `+${progress.lastXp || 0}`);
-  setText('[data-progress="xpToNext"]', `Cần ${progress.xpToNext || 1000} XP để lên cấp`);
+  setText('[data-progress="xpToNext"]', progress.xpToNext ? `Cần ${progress.xpToNext} XP để lên cấp` : "Đã đạt cấp tối đa");
   setWidth('[data-progress-style="levelPercent"]', progress.levelPercent);
   setText('[data-progress="currentLessonLevel"]', lesson.empty ? "—" : String(lesson.level || "hsk1").toUpperCase());
   setText('[data-progress="currentLessonTitle"]', lesson.title);

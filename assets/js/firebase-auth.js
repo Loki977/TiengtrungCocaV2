@@ -1,3 +1,4 @@
+import { activityXp, dayKey, treeProgress, levelSymbols } from "./tree-progress.js";
 import { initializeApp, getApp, getApps } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
 import {
   getAuth,
@@ -213,8 +214,9 @@ function normalizeStats(raw = {}) {
   normalized.courses = deepMerge(DEFAULT_STATS.courses, normalized.courses || {});
   normalized.tasks = deepMerge(DEFAULT_STATS.tasks, normalized.tasks || {});
   normalized.currentLesson = deepMerge(DEFAULT_STATS.currentLesson, normalized.currentLesson || {});
-  normalized.levelPercent = Math.min(100, Math.max(0, Math.round((normalized.xp % 1000) / 10)));
-  normalized.xpToNext = Math.max(0, 1000 - (normalized.xp % 1000 || 0));
+  const growth = treeProgress(normalized.xp);
+  normalized.levelPercent = growth.percent;
+  normalized.xpToNext = growth.remaining;
   return normalized;
 }
 
@@ -485,14 +487,6 @@ function formatNumber(value) {
   return Number(value || 0).toLocaleString("vi-VN");
 }
 
-function getRankLabel(xp) {
-  const value = Number(xp || 0);
-  if (value >= 5000) return "Cấp Diamond";
-  if (value >= 2500) return "Cấp Platinum";
-  if (value >= 1000) return "Cấp Gold";
-  if (value >= 300) return "Cấp Silver";
-  return "Cấp Newbie";
-}
 
 function showToast(message, type = "info") {
   const oldToast = document.querySelector(".cc-toast, .toast");
@@ -916,6 +910,11 @@ async function completeGoogleLogin(user, context = {}) {
     // Quyền VIP luôn được xác minh lại trực tiếp từ Firestore server. Nếu mất mạng,
     // tiến độ vẫn có thể hiển thị từ cache nhưng mọi tính năng VIP sẽ fail-closed.
     await refreshVipAccessFromServer({ syncUi: false });
+    if (auth.currentUser?.uid === user.uid && currentStats.lastCheckInDate !== todayKey()) {
+      try { await dailyCheckIn(); }
+      catch (error) { console.warn("[learning-tree] Chưa đồng bộ điểm danh.", error.code); }
+    }
+    if (auth.currentUser?.uid !== user.uid) return { user: null, cancelled: true };
     setAuthStatus("authenticated");
     syncStatsUI(currentStats);
     dispatchUserDataReady(user, currentStats, source);
@@ -1212,7 +1211,7 @@ async function saveUserStats(partial = {}) {
   }
   writeCachedUserStats(auth.currentUser.uid, currentStats);
   await setDoc(userStatsDocRef(auth.currentUser.uid), {
-    ...progressStatsForWrite(currentStats),
+    ...progressStatsForWrite(normalizedPartial),
     updatedAt: serverTimestamp()
   }, { merge: true });
   syncStatsUI(currentStats);
@@ -1232,66 +1231,89 @@ function getCourseTotalLessons(level) {
   return totals[String(level || "hsk1").toLowerCase()] || 1;
 }
 
+async function commitLearningReward(buildPatch) {
+  const uid = auth.currentUser?.uid;
+  if (!uid) {
+    const patch = buildPatch(getCurrentStats());
+    return patch ? saveUserStats(patch) : getCurrentStats();
+  }
+  const ref = userStatsDocRef(uid);
+  const result = await runTransaction(db, async transaction => {
+    const snapshot = await transaction.get(ref);
+    const stats = normalizeStats(snapshot.exists() ? snapshot.data() : currentStats);
+    const patch = buildPatch(stats);
+    if (!patch) return stats;
+    const next = normalizeStats({ ...stats, ...patch });
+    transaction.set(ref, { ...progressStatsForWrite(patch), levelPercent: next.levelPercent,
+      xpToNext: next.xpToNext, updatedAt: serverTimestamp() }, { merge: true });
+    return next;
+  });
+  if (auth.currentUser?.uid === uid) {
+    currentStats = result;
+    writeCachedUserStats(uid, result);
+    syncStatsUI(result);
+  }
+  return result;
+}
+
 async function completeLesson({ level = "hsk1", lessonId = 1, title = "", xp = 10, meta = "" } = {}) {
   const normalizedLevel = String(level || "hsk1").toLowerCase();
   const normalizedLessonId = Math.max(1, Number(lessonId) || 1);
   const reward = Math.max(0, Number(xp) || 10);
-  const current = getCurrentStats();
-  const completedLessonIds = { ...(current.completedLessonIds || {}) };
-  const completedKey = `${normalizedLevel}-${normalizedLessonId}`;
-  const isFirstCompletion = !completedLessonIds[completedKey];
-  completedLessonIds[completedKey] = true;
+  return commitLearningReward(current => {
+    const completedLessonIds = { ...(current.completedLessonIds || {}) };
+    const completedKey = `${normalizedLevel}-${normalizedLessonId}`;
+    const isFirstCompletion = !completedLessonIds[completedKey];
+    completedLessonIds[completedKey] = true;
 
-  const courses = { ...(current.courses || {}) };
-  const coursePercent = Math.min(100, Math.round((normalizedLessonId / getCourseTotalLessons(normalizedLevel)) * 100));
-  courses[normalizedLevel] = Math.max(Number(courses[normalizedLevel]) || 0, coursePercent);
+    const growth = activityXp(current, "lesson", isFirstCompletion ? reward : 0);
+    if (!isFirstCompletion && !growth.lastXp) return { lastXp: 0 };
+    const courses = { ...(current.courses || {}) };
+    const coursePercent = Math.min(100, Math.round((normalizedLessonId / getCourseTotalLessons(normalizedLevel)) * 100));
+    courses[normalizedLevel] = Math.max(Number(courses[normalizedLevel]) || 0, coursePercent);
 
-  const nextLessonId = normalizedLessonId + 1;
-  const levelLabel = normalizedLevel.toUpperCase();
-  const historyTitle = `Hoàn thành ${levelLabel} - Bài ${normalizedLessonId}`;
-  const history = [
-    {
-      icon: "📘",
-      title: historyTitle,
-      meta: title || meta || "Bài học tiếng Trung",
-      xp: isFirstCompletion ? reward : 0,
-      coins: isFirstCompletion ? 10 : 0,
-      date: new Date().toLocaleDateString("vi-VN")
-    },
-    ...((current.history || []).filter((item) => item?.title !== historyTitle))
-  ].slice(0, 50);
+    const nextLessonId = normalizedLessonId + 1;
+    const levelLabel = normalizedLevel.toUpperCase();
+    const historyTitle = `Hoàn thành ${levelLabel} - Bài ${normalizedLessonId}`;
+    const history = [
+      {
+        icon: "📘",
+        title: historyTitle,
+        meta: title || meta || "Bài học tiếng Trung",
+        xp: growth.lastXp,
+        coins: isFirstCompletion ? 10 : 0,
+        date: new Date().toLocaleDateString("vi-VN")
+      },
+      ...((current.history || []).filter((item) => item?.title !== historyTitle))
+    ].slice(0, 50);
 
-  return saveUserStats({
-    xp: Number(current.xp || 0) + (isFirstCompletion ? reward : 0),
-    coins: Number(current.coins || 0) + (isFirstCompletion ? 10 : 0),
-    totalCoinsEarned: Number(current.totalCoinsEarned || 0) + (isFirstCompletion ? 10 : 0),
-    coinHistory: isFirstCompletion ? appendCoinHistory(current, { id: `lesson-${completedKey}`, reason: 'lesson-complete', amount: 10, meta: { level: normalizedLevel, lessonId: normalizedLessonId, title }, date: todayKey() }) : current.coinHistory,
-    todayXp: Number(current.todayXp || 0) + (isFirstCompletion ? reward : 0),
-    lastXp: isFirstCompletion ? reward : 0,
-    weeklyLessons: Number(current.weeklyLessons || 0) + (isFirstCompletion ? 1 : 0),
-    completedLessons: Object.keys(completedLessonIds).length,
-    completedLessonIds,
-    currentLevel: levelLabel.replace(/^HSK/i, "HSK"),
-    currentLesson: Number(current.currentLesson?.updatedAt) > 0
-      ? current.currentLesson
-      : {
-      level: normalizedLevel,
-      lesson: nextLessonId,
-      title: `Bài ${nextLessonId}: Tiếp tục học`,
-      meta: `${levelLabel} · bài tiếp theo`,
-      progress: 0,
-      next: `Bài ${nextLessonId + 1}: Tiếp tục học`
-        },
-    courses,
-    history
+    return {
+      ...growth,
+      coins: Number(current.coins || 0) + (isFirstCompletion ? 10 : 0),
+      totalCoinsEarned: Number(current.totalCoinsEarned || 0) + (isFirstCompletion ? 10 : 0),
+      coinHistory: isFirstCompletion ? appendCoinHistory(current, { id: `lesson-${completedKey}`, reason: 'lesson-complete', amount: 10, meta: { level: normalizedLevel, lessonId: normalizedLessonId, title }, date: todayKey() }) : current.coinHistory,
+      weeklyLessons: Number(current.weeklyLessons || 0) + (isFirstCompletion ? 1 : 0),
+      completedLessons: Object.keys(completedLessonIds).length,
+      completedLessonIds,
+      currentLevel: levelLabel.replace(/^HSK/i, "HSK"),
+      currentLesson: Number(current.currentLesson?.updatedAt) > 0
+        ? current.currentLesson
+        : {
+        level: normalizedLevel,
+        lesson: nextLessonId,
+        title: `Bài ${nextLessonId}: Tiếp tục học`,
+        meta: `${levelLabel} · bài tiếp theo`,
+        progress: 0,
+        next: `Bài ${nextLessonId + 1}: Tiếp tục học`
+          },
+      courses,
+      history
+    };
   });
 }
 
 
-function todayKey() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-}
+function todayKey() { return dayKey(); }
 
 function appendCoinHistory(current, item) {
   return [item, ...((current.coinHistory || []).filter((x) => x?.id !== item.id))].slice(0, 80);
@@ -1310,35 +1332,36 @@ async function addCoins({ amount = 0, reason = 'coin-reward', id = '', meta = {}
 }
 
 async function completeTranslationChallenge({ sessionId = "", hsk = 1, score = 0, correct = 0, wrong = 0, won = false } = {}) {
-  const current = getCurrentStats();
-  const previous = current.challengeStats || {};
-  const rewardedSessions = { ...(previous.rewardedSessions || {}) };
-  const safeId = String(sessionId || `challenge-${Date.now()}`).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 100);
-  const firstReward = Boolean(won && !rewardedSessions[safeId]);
-  if (firstReward) rewardedSessions[safeId] = todayKey();
-  const rewardXp = firstReward ? 30 : 0;
-  const rewardCoins = firstReward ? 30 : 0;
-  const history = firstReward ? [{
-    icon: "⚡", title: `Vượt thử thách dịch HSK ${Math.min(6, Math.max(1, Number(hsk) || 1))}`,
-    meta: `${score}/10 câu · 5 phút`, xp: rewardXp, coins: rewardCoins, date: new Date().toLocaleDateString("vi-VN")
-  }, ...(current.history || [])].slice(0, 50) : current.history;
-  const challengeStats = {
-    attempts: Number(previous.attempts || 0) + 1,
-    wins: Number(previous.wins || 0) + (won ? 1 : 0),
-    bestScore: Math.max(Number(previous.bestScore || 0), Number(score || 0)),
-    correctAnswers: Number(previous.correctAnswers || 0) + Number(correct || 0),
-    wrongAnswers: Number(previous.wrongAnswers || 0) + Number(wrong || 0),
-    lastPlayedAt: new Date().toISOString(),
-    rewardedSessions: Object.fromEntries(Object.entries(rewardedSessions).slice(-100))
-  };
-  return saveUserStats({
-    challengeStats, history,
-    xp: Number(current.xp || 0) + rewardXp,
-    todayXp: Number(current.todayXp || 0) + rewardXp,
-    lastXp: rewardXp,
-    coins: Number(current.coins || 0) + rewardCoins,
-    totalCoinsEarned: Number(current.totalCoinsEarned || 0) + rewardCoins,
-    coinHistory: rewardCoins ? appendCoinHistory(current, { id: `challenge-${safeId}`, reason: "translation-challenge", amount: rewardCoins, meta: { hsk, score }, date: todayKey() }) : current.coinHistory
+  return commitLearningReward(current => {
+    const previous = current.challengeStats || {};
+    const rewardedSessions = { ...(previous.rewardedSessions || {}) };
+    const safeId = String(sessionId || `challenge-${Date.now()}`).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 100);
+    if (won && rewardedSessions[safeId]) return { lastXp: 0 };
+    const firstReward = Boolean(won);
+    if (firstReward) rewardedSessions[safeId] = todayKey();
+    const rewardXp = firstReward ? 30 : 0;
+    const rewardCoins = firstReward ? 30 : 0;
+    const growth = firstReward ? activityXp(current, "challenge", rewardXp) : {};
+    const history = firstReward ? [{
+      icon: "⚡", title: `Vượt thử thách dịch HSK ${Math.min(6, Math.max(1, Number(hsk) || 1))}`,
+      meta: `${score}/10 câu · 5 phút`, xp: growth.lastXp, coins: rewardCoins, date: new Date().toLocaleDateString("vi-VN")
+    }, ...(current.history || [])].slice(0, 50) : current.history;
+    const challengeStats = {
+      attempts: Number(previous.attempts || 0) + 1,
+      wins: Number(previous.wins || 0) + (won ? 1 : 0),
+      bestScore: Math.max(Number(previous.bestScore || 0), Number(score || 0)),
+      correctAnswers: Number(previous.correctAnswers || 0) + Number(correct || 0),
+      wrongAnswers: Number(previous.wrongAnswers || 0) + Number(wrong || 0),
+      lastPlayedAt: new Date().toISOString(),
+      rewardedSessions: Object.fromEntries(Object.entries(rewardedSessions).slice(-100))
+    };
+    return {
+      challengeStats, history,
+      ...growth,
+      coins: Number(current.coins || 0) + rewardCoins,
+      totalCoinsEarned: Number(current.totalCoinsEarned || 0) + rewardCoins,
+      coinHistory: rewardCoins ? appendCoinHistory(current, { id: `challenge-${safeId}`, reason: "translation-challenge", amount: rewardCoins, meta: { hsk, score }, date: todayKey() }) : current.coinHistory
+    };
   });
 }
 
@@ -1359,30 +1382,50 @@ async function completeWriting({ level = 'hsk1', writingId = '', title = '' } = 
 }
 
 async function dailyCheckIn() {
-  const current = getCurrentStats();
-  const today = todayKey();
-  if (current.lastCheckInDate === today) {
-    showToast('Hôm nay bạn đã điểm danh rồi.');
-    return current;
-  }
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
-  const yesterdayKey = `${yesterday.getFullYear()}-${String(yesterday.getMonth()+1).padStart(2,'0')}-${String(yesterday.getDate()).padStart(2,'0')}`;
-  const streak = current.lastCheckInDate === yesterdayKey ? Number(current.checkInStreak || 0) + 1 : 1;
-  let reward = 5;
-  if (streak % 30 === 0) reward += 50;
-  else if (streak % 7 === 0) reward += 15;
-  else if (streak % 3 === 0) reward += 5;
-  const item = { id: `checkin-${today}`, reason: 'daily-check-in', amount: reward, meta: { streak }, date: today };
-  return saveUserStats({
-    coins: Number(current.coins || 0) + reward,
-    totalCoinsEarned: Number(current.totalCoinsEarned || 0) + reward,
-    lastCheckInDate: today,
-    checkInStreak: streak,
-    streak: Math.max(Number(current.streak || 0), streak),
-    coinHistory: appendCoinHistory(current, item)
+  return commitLearningReward(current => {
+    const today = todayKey();
+    if (current.lastCheckInDate === today) {
+      return null;
+    }
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yesterdayKey = dayKey(yesterday);
+    const streak = current.lastCheckInDate === yesterdayKey ? Number(current.checkInStreak || 0) + 1 : 1;
+    let reward = 5;
+    if (streak % 30 === 0) reward += 50;
+    else if (streak % 7 === 0) reward += 15;
+    else if (streak % 3 === 0) reward += 5;
+    const item = { id: `checkin-${today}`, reason: 'daily-check-in', amount: reward, meta: { streak }, date: today };
+    return {
+      coins: Number(current.coins || 0) + reward,
+      totalCoinsEarned: Number(current.totalCoinsEarned || 0) + reward,
+      ...activityXp(current, "login", reward, today),
+      lastCheckInDate: today,
+      checkInStreak: streak,
+      streak: Math.max(Number(current.streak || 0), streak),
+      coinHistory: appendCoinHistory(current, item)
+    };
   });
 }
+
+// A restored tab can span two local calendar days.
+let checkInPending = false;
+async function checkInOnReturn() {
+  if (document.hidden || authStatus !== "authenticated" || !auth.currentUser ||
+      currentStats.lastCheckInDate === todayKey() || checkInPending) return;
+  checkInPending = true;
+  try { await dailyCheckIn(); }
+  catch (error) { console.warn("[learning-tree] Chưa đồng bộ điểm danh.", error.code); }
+  finally { checkInPending = false; }
+}
+document.addEventListener("visibilitychange", checkInOnReturn);
+window.addEventListener("online", checkInOnReturn);
+function scheduleNextCheckIn() {
+  const next = new Date();
+  next.setHours(24, 0, 1, 0);
+  setTimeout(() => { checkInOnReturn(); scheduleNextCheckIn(); }, next.getTime() - Date.now());
+}
+scheduleNextCheckIn();
 
 async function unlockLessonWithCoins({ level = 'hsk1', lessonId = 1, coinCost = 0, scope = 'course' } = {}) {
   if (!auth.currentUser) throw new Error('Vui lòng đăng nhập để mở bài bằng xu.');
@@ -1571,17 +1614,16 @@ function syncProfile(user, stats) {
   setText("#achievementStreak", formatNumber(stats.streak));
   setText("#achievementTotalCoins", formatNumber(stats.totalCoinsEarned));
   const levelLabel = stats.currentLevel || stats.level || "HSK 1";
-  const rankLabel = getRankLabel(stats.xp);
+  const { level } = treeProgress(stats.xp);
   setText("#profileLevelBadge", `🏆 ${levelLabel}`);
-  setText("#profileStreakBadge", `🔥 Streak ${formatNumber(stats.streak)}`);
-  setText("#profileRankBadge", `⭐ ${rankLabel}`);
+  setText("#profileStreakBadge", `🔥 ${formatNumber(stats.checkInStreak)} ngày điểm danh`);
+  setText("#profileRankBadge", `${levelSymbols(level)} · Cấp ${level}`);
   setText("#profileLessonsBadge", `📚 ${formatNumber(stats.completedLessons)} bài học`);
   document.querySelectorAll('[data-progress="coins"], .js-user-coins').forEach((el) => { el.textContent = formatNumber(stats.coins || 0); });
   const xpLabel = document.querySelector(".profile-xp-label");
-  if (xpLabel) xpLabel.innerHTML = `<span>${formatNumber(stats.xp)} XP</span><span>Còn ${formatNumber(stats.xpToNext)} XP để lên cấp tiếp theo</span>`;
+  if (xpLabel) xpLabel.innerHTML = `<span>${formatNumber(stats.xp)} XP</span><span>${level === 100 ? "Đã đạt cấp tối đa" : `Còn ${formatNumber(stats.xpToNext)} XP đến cấp ${level + 1}`}</span>`;
   const xpFill = document.querySelector(".profile-xp-fill");
   if (xpFill) xpFill.style.width = `${stats.levelPercent}%`;
-  if (isVipActive(stats) && window.CCSpiritPet?.render) window.CCSpiritPet.render(stats);
   renderProfileHistory(stats.history || []);
   syncAdminProfileButton(user);
 }
@@ -1645,11 +1687,6 @@ function syncVipProfileFeatures(user, vipStats) {
   const active = Boolean(user && isVipActive(vipStats));
   document.body.dataset.vipVerifiedActive = active ? "true" : "false";
 
-  const petCard = document.getElementById("spiritPetCard");
-  if (petCard) {
-    petCard.hidden = !active;
-    petCard.setAttribute("aria-hidden", active ? "false" : "true");
-  }
 
   const backgroundToggle = document.getElementById("profileBgToggle");
   const backgroundOptions = document.getElementById("profileBgOptions");

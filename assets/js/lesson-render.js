@@ -177,12 +177,9 @@
     };
 
     if (firebase?.completeLesson) {
-      const before = firebase.getCurrentStats?.() || {};
-      const completedKey = `${payload.level}-${payload.lessonId}`;
-      const alreadyCompleted = Boolean(before.completedLessonIds?.[completedKey]);
-      await firebase.completeLesson(payload);
+      const result = await firebase.completeLesson(payload);
       dispatchLearningEvent('cc:learning-reward', lesson, {
-        xp: alreadyCompleted ? 0 : payload.xp,
+        xp: result.lastXp,
         reason: 'lesson-complete'
       });
       return;

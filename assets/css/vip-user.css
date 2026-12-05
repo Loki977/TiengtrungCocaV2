@@ -8,8 +8,7 @@
 
 .cc-user-avatar {
   --cc-vip-crown-width: 68%;
-  --cc-vip-crown-top: 1px;
-  --cc-vip-crown-lift: -72%;
+  --cc-vip-crown-lift: -78%;
   --cc-vip-ring-width: 2px;
   box-sizing: border-box;
   position: relative;
@@ -83,13 +82,14 @@
   content: "";
   position: absolute;
   z-index: 8;
-  top: var(--cc-vip-crown-top);
-  left: 50%;
+  top: calc(0px - var(--cc-vip-ring-width));
+  inset-inline: 0;
+  margin-inline: auto;
   width: var(--cc-vip-crown-width);
   aspect-ratio: 128 / 78;
   background: url("../images/vip-crown.svg") center / contain no-repeat;
   filter: drop-shadow(0 2px 3px rgba(74, 41, 0, .42)) drop-shadow(0 0 4px rgba(255, 215, 83, .42));
-  transform: translate(-50%, var(--cc-vip-crown-lift));
+  transform: translateY(var(--cc-vip-crown-lift));
   transform-origin: 50% 100%;
   pointer-events: none;
   animation: ccVipCrownFloat 4.8s ease-in-out infinite;
@@ -98,8 +98,7 @@
 .cc-user-avatar--xl.is-vip::after,
 .profile-avatar.cc-user-avatar.is-vip::after {
   --cc-vip-crown-width: 62%;
-  --cc-vip-crown-top: 3px;
-  --cc-vip-crown-lift: -73%;
+  --cc-vip-crown-lift: -78%;
 }
 
 .cc-user-avatar--xl,
@@ -208,12 +207,12 @@ body.profile-bg-enabled .profile-page .cc-vip-card.is-vip {
 
 @keyframes ccVipCrownFloat {
   0%, 100% {
-    transform: translate(-50%, var(--cc-vip-crown-lift)) translateY(0);
+    transform: translateY(var(--cc-vip-crown-lift)) translateY(0);
     opacity: .96;
     filter: drop-shadow(0 2px 3px rgba(74, 41, 0, .42)) drop-shadow(0 0 4px rgba(255, 215, 83, .42));
   }
   50% {
-    transform: translate(-50%, var(--cc-vip-crown-lift)) translateY(-1px);
+    transform: translateY(var(--cc-vip-crown-lift));
     opacity: 1;
     filter: drop-shadow(0 3px 4px rgba(74, 41, 0, .46)) drop-shadow(0 0 6px rgba(255, 226, 114, .58));
   }

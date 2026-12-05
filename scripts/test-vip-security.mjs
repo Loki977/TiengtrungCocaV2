@@ -70,7 +70,7 @@ for (const attemptedField of ['isVip', 'vipUntil', 'vipPlan', 'role']) {
 const authSource = read('assets/js/firebase-auth.js');
 assert.match(authSource, /getDocFromServer\(userStatsDocRef\(user\.uid\)\)/, 'Quyền VIP phải đọc từ Firestore server');
 assert.match(authSource, /PROGRESS_STATS_FIELDS/, 'Client chỉ gửi whitelist tiến độ');
-assert.match(authSource, /progressStatsForWrite\(currentStats\)/, 'Lưu tiến độ phải loại trường đặc quyền');
+assert.match(authSource, /progressStatsForWrite\(normalizedPartial\)/, 'Lưu tiến độ phải loại trường đặc quyền');
 
 const hskSource = read('assets/js/hsk.js');
 const hskDetailStart = hskSource.indexOf('async function renderLessonDetail');
@@ -105,7 +105,8 @@ assert.match(adminSource, /renderAvatar/, 'Avatar Admin phải dùng renderer ch
 assert.equal(adminSource.includes('applyAvatar('), false, 'Không được gọi applyAvatar sai cách trong Admin');
 
 const profile = read('profile.html');
-assert.match(profile, /id="spiritPetCard"[^>]*hidden/, 'Linh thú phải ẩn mặc định để tránh nháy với user thường');
+assert.ok(profile.includes('id="learningTree"'), 'Hồ sơ hiển thị cây học tập');
+assert.ok(!profile.includes('id="spiritPetCard"'), 'Linh thú đã được thay thế');
 assert.equal(profile.includes("if (localStorage.getItem('cc_profileBackground') === 'true') document.body.classList.add('profile-bg-enabled');"), false, 'Không được bật nền VIP trực tiếp từ localStorage');
 assert.match(profile, /hasVerifiedVip/, 'Đổi nền phải dựa trên VIP đã xác minh');
 

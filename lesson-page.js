@@ -1015,18 +1015,15 @@ async function markLessonComplete() {
 
   try {
     if (firebase?.completeLesson) {
-      const before = firebase.getCurrentStats?.() || {};
-      const completedKey = `${level}-${lessonId}`;
-      const alreadyCompleted = Boolean(before.completedLessonIds?.[completedKey]);
-      await firebase.completeLesson({
+      const result = await firebase.completeLesson({
         level,
         lessonId,
         title: state.lesson?.title || `Bài ${lessonId}`,
         xp: xpReward,
         meta: state.lesson?.desc || state.lesson?.description || ''
       });
-      earnedXp = alreadyCompleted ? 0 : xpReward;
-      setFeedback(alreadyCompleted ? "Bài này đã được ghi nhận trước đó." : `Bạn đã hoàn thành bài học này. +${xpReward} XP đã được lưu.`, "good");
+      earnedXp = result.lastXp;
+      setFeedback(!earnedXp ? "Bài này đã được ghi nhận trước đó." : `Bạn đã hoàn thành bài học này. +${earnedXp} XP đã được lưu.`, "good");
     } else {
       const localStats = JSON.parse(localStorage.getItem("cc_local_progress") || "{}");
       const currentXp = Number(localStats.xp || 0);
