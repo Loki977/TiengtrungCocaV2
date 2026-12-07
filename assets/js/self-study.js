@@ -1,11 +1,10 @@
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js';
-import { readLegacyProgress, studyAccount } from './self-study-account.js';
-import { renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=account-study-1';
+import { readLegacyProgress, studyAccount } from './self-study-account.js?v=cam-books-1';
+import { renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=cam-books-1';
 
 const $ = (selector) => document.querySelector(selector);
 const panel = $('#study-panel');
 const picker = $('#study-lesson');
-const root = 'assets/courses/hsk-standard/hsk6/';
 const pageSize = 12;
 const cache = new Map();
 const emptyProgress = () => ({ personal: [], marks: {} });
@@ -14,6 +13,19 @@ let legacy = readLegacyProgress();
 let account;
 let accountPhase = 'checking';
 const initialParams = new URLSearchParams(location.search);
+const requestedVolume = Number(initialParams.get('tap'));
+const camVolume = initialParams.get('bo') === 'cam' ? ([3,4,5].includes(requestedVolume) ? requestedVolume : 3) : null;
+const book = camVolume ? 'cam' + camVolume : '';
+const root = camVolume ? 'assets/courses/cam/' + camVolume + '/' : 'assets/courses/hsk-standard/hsk6/';
+const lastLesson = () => book ? memory.lastByBook?.[book] : memory.last;
+document.querySelector('[data-study-series="' + (camVolume ? 'cam' : 'hsk') + '"]').setAttribute('aria-current', 'page');
+if (camVolume) {
+  const volumes = $('#study-volumes');
+  volumes.hidden = false;
+  volumes.innerHTML = [3,4,5].map(volume =>
+    `<a href="tu-hoc.html?bo=cam&amp;tap=${volume}" ${volume === camVolume ? 'aria-current="page"' : ''}>Hán ngữ ${volume}</a>`).join('');
+}
+
 let selectedLesson = Number(initialParams.get('bai')) || undefined;
 let index;
 let annotations = {};
@@ -24,6 +36,7 @@ let view = 'words';
 let query = '';
 let visible = pageSize;
 let showTranslation = true;
+let showPinyin = false;
 let activeAudio = 0;
 let playingButton;
 let loadRequest = 0;
@@ -108,8 +121,8 @@ async function loadAccount(user) {
     refreshReviewWords();
     accountPhase = 'ready';
     updateAccountStatus();
-    if (index && !selectedLesson && memory.last && current?.lessonId !== memory.last) {
-      await loadLesson(memory.last);
+    if (index && !selectedLesson && lastLesson() && current?.lessonId !== lastLesson()) {
+      await loadLesson(lastLesson());
     } else {
       if (current) render();
       if (current && selectedLesson) void rememberLesson(current.lessonId);
@@ -123,8 +136,8 @@ async function loadAccount(user) {
 }
 
 function rememberLesson(id) {
-  if (accountPhase !== 'ready' || memory.last === id) return;
-  return changeProgress(session => session.rememberLesson(id));
+  if (accountPhase !== 'ready' || lastLesson() === id) return;
+  return changeProgress(session => session.rememberLesson(id, book));
 }
 
 function announce(message) {
@@ -176,26 +189,26 @@ function makeLesson(raw) {
     chineseTitle: details.hanzi || raw.chineseTitle,
     words: raw.vocabulary.map(withNotes),
     extra: [...raw.extendedVocabulary.map(withNotes), ...(details.extra || [])],
-    grammarNotes: details.grammar || [],
-    tasks: details.exercises || [],
+    grammarNotes: raw.grammar || details.grammar || [],
+    tasks: raw.exercises || details.exercises || [],
     passage,
-    viTitle: details.viTitle,
+    viTitle: raw.viTitle || details.viTitle,
     goal: details.goal || 'Học từ trong ngữ cảnh, nghe bài khóa và vận dụng qua bài tập.'
   };
 }
 
 async function start() {
   [index, annotations, supplements, audioIndex] = await Promise.all([
-    getJson(root + 'index.json'), getJson('assets/data/self-study/word-notes.json'),
-    getJson('assets/data/self-study/supplements.json?v=notebook-1'),
+    getJson(root + 'index.json'), camVolume ? {} : getJson('assets/data/self-study/word-notes.json'),
+    camVolume ? {} : getJson('assets/data/self-study/supplements.json?v=notebook-1'),
     getJson('assets/data/self-study/audio.json').catch(() => ({}))
   ]);
-  index = index.filter((item) => item.lessonId >= 21 && item.lessonId <= 40);
+  if (!camVolume) index = index.filter((item) => item.lessonId >= 21 && item.lessonId <= 40);
   refreshReviewWords();
   picker.innerHTML = index.map((item) => `<option value="${item.lessonId}">${item.lessonId} · ${e(supplements[item.lessonId]?.hanzi || item.chineseTitle)}</option>`).join('');
   picker.disabled = false;
   const linked = Number(initialParams.get('bai'));
-  await loadLesson(index.find((x) => x.lessonId === (linked || memory.last))?.lessonId || 21);
+  await loadLesson(index.find((x) => x.lessonId === (linked || lastLesson()))?.lessonId || index[0].lessonId);
   const section = initialParams.get('muc');
   if (current?.lessonId === linked && ['words', 'extra', 'passage', 'grammar', 'practice'].includes(section)) {
     if (section === 'practice') resetPractice('exercises');
@@ -220,7 +233,7 @@ async function loadLesson(id) {
   try {
     if (!cache.has(id)) {
       const raw = await getJson(root + entry.file);
-      if (raw.volume !== 2 || raw.lessonId !== id) throw new Error('Bài học không thuộc HSK 6 tập 2.');
+      if (raw.volume !== (camVolume || 2) || raw.lessonId !== id) throw new Error('Bài không thuộc giáo trình đã chọn.');
       cache.set(id, makeLesson(raw));
     }
     if (request !== loadRequest) return;
@@ -236,9 +249,9 @@ async function loadLesson(id) {
     resetPractice();
     $('#study-title').textContent = current.viTitle || current.title.split(' - ').slice(1).join(' - ') || current.title;
     $('#study-hanzi').textContent = current.chineseTitle;
-    $('#study-meta').textContent = `HSK 6 · TẬP 2 · BÀI ${id}`;
+    $('#study-meta').textContent = `${camVolume ? 'GIÁO TRÌNH CỦA CAM · HÁN NGỮ ' + camVolume : 'HSK 6 · TẬP 2'} · BÀI ${id}`;
     $('#study-goal').textContent = current.goal;
-    $('#study-source').textContent = `HSK 6 Sách giáo khoa 2 · trang ${current.sourcePage.at(0)}–${current.sourcePage.at(-1)}`;
+    $('#study-source').textContent = `${camVolume ? 'Hán ngữ ' + camVolume : 'HSK 6 Sách giáo khoa 2'} · trang ${current.sourcePage.at(0)}–${current.sourcePage.at(-1)}`;
     $('[data-go="quiz"]').disabled = false;
     openView('words', false);
   } catch {
@@ -331,7 +344,7 @@ function makePassage(rows, annotations = []) {
       previous.endPage = row.sourcePage;
       previous.clips.push(...clips);
     } else {
-      passage.push({ chinese: text, vietnamese: vi, sourcePage: row.sourcePage, endPage: row.sourcePage, clips });
+      passage.push({ chinese: text, pinyin: row.pinyin, vietnamese: vi, sourcePage: row.sourcePage, endPage: row.endPage || row.sourcePage, clips });
     }
   }
   return passage;
@@ -377,9 +390,9 @@ function wordCard(word) {
       <div class="study-row">${audioButton(word.hanzi, 'vocabulary', 'Nghe từ ' + word.hanzi, '', word.id)}
         ${word.personal ? '' : `<button type="button" class="study-btn study-btn--icon" data-action="save" data-id="${e(word.id)}" aria-label="${e('Lưu từ ' + word.hanzi)}" aria-pressed="${saved}">${saved ? '★' : '☆'}</button>`}</div></div>
     <p class="study-word__meaning">${e(word.meaning)}</p>
-    ${!details && word.sourcePage ? `<p class="study-muted">HSK 6 tập 2 · tr. ${e(word.sourcePage)}</p>` : ''}
+    ${!details && word.sourcePage ? `<p class="study-muted">Tr. ${e(word.sourcePage)}</p>` : ''}
     ${details ? `<details><summary>Ví dụ và cách dùng</summary>
-      ${word.sourcePage ? `<p class="study-muted">HSK 6 tập 2 · tr. ${e(word.sourcePage)}</p>` : ''}
+      ${word.sourcePage ? `<p class="study-muted">Tr. ${e(word.sourcePage)}</p>` : ''}
       ${word.usage ? `<p>${e(word.usage)}</p>` : ''}
       ${word.collocations?.length ? `<ul class="study-row study-list">${word.collocations.map((item) => `<li class="study-chip" lang="zh-CN">${e(item)}</li>`).join('')}</ul>` : ''}
       ${word.example ? `<div class="study-example study-line"><div><p lang="zh-CN">${e(word.example.zh)}</p><p class="study-muted">${e(word.example.pinyin)}</p><p>${e(word.example.vi)}</p></div>${audioButton(word.example.zh, 'example', 'Nghe ví dụ')}</div>` : ''}
@@ -422,11 +435,12 @@ function renderWords() {
 function renderPassage() {
   panel.innerHTML = heading('Bài khóa', '', `<div class="study-row">
     <button type="button" class="study-btn" data-action="all-audio" aria-pressed="false">${soundGlyph} Nghe cả bài</button>
-    <button type="button" class="study-btn" data-action="translation" aria-pressed="${showTranslation}">Bản dịch</button></div>`) +
+    ${camVolume ? `<button type="button" class="study-btn" data-action="pinyin" aria-pressed="${showPinyin}">Pinyin</button>` : `<button type="button" class="study-btn" data-action="translation" aria-pressed="${showTranslation}">Bản dịch</button>`}</div>`) +
     current.passage.map((row, i) => `<article class="study-card study-line"><div>
       <p class="study-muted">Đoạn ${i + 1} · tr. ${row.sourcePage}${row.endPage === row.sourcePage ? '' : `–${row.endPage}`}</p>
       <p lang="zh-CN">${e(row.chinese)}</p>
-      ${showTranslation ? `<p>${e(row.vietnamese)}</p>` : ''}</div>
+      ${row.pinyin ? `<p class="study-pinyin-row" lang="zh-Latn" ${showPinyin ? '' : 'hidden'}>${e(row.pinyin)}</p>` : ''}
+      ${!camVolume && showTranslation ? `<p>${e(row.vietnamese)}</p>` : ''}</div>
       <button type="button" class="study-btn study-sound study-btn--icon" data-action="passage-audio" data-index="${i}" aria-label="Nghe đoạn ${i + 1}" title="Nghe đoạn ${i + 1}" aria-pressed="false">${soundGlyph}</button></article>`).join('');
 }
 
@@ -684,15 +698,26 @@ $('#self-study').addEventListener('click', async (event) => {
       || studyAudio(mode, text);
     void play(button, [{ text, mode, lookupText: lookup, audioSrc, allowDirectSource: Boolean(audioSrc) }]);
   } else if (action === 'all-audio') {
-    void play(button, current.passage.flatMap((row) => row.clips));
+    const clips = current.passage.flatMap((row) => row.clips);
+    const audio = current.audioFile;
+    if (camVolume && /^lesson-\d{2}-[a-f0-9]{12}\.mp3$/.test(audio || '')) {
+      const text = current.passage.map(row => row.chinese).join(' ');
+      void play(button, [{ text, mode: 'passage', audioSrc: `assets/audio/cam/${camVolume}/${audio}`, allowDirectSource: true }]);
+    } else {
+      void play(button, clips);
+    }
   } else if (action === 'passage-audio') {
     const row = current.passage[Number(button.dataset.index)];
     if (row) void play(button, row.clips);
+  } else if (action === 'pinyin') {
+    showPinyin = !showPinyin;
+    button.setAttribute('aria-pressed', String(showPinyin));
+    panel.querySelectorAll('.study-pinyin-row').forEach(line => { line.hidden = !showPinyin; });
   } else if (action === 'translation') {
     stopAudio();
     showTranslation = !showTranslation;
     renderPassage();
-    panel.querySelector('[data-action="translation"]').focus();
+    panel.querySelector('[data-action="translation"]').focus({ preventScroll: true });
   } else if (action === 'save' && word) {
     if (!requireAccount()) return;
     const saved = button.getAttribute('aria-pressed') !== 'true';
@@ -810,4 +835,4 @@ function watchStudyAuth() {
 }
 if (window.CCFirebase) watchStudyAuth();
 else window.addEventListener('firebase-ready', watchStudyAuth, { once: true });
-start().catch(() => { panel.innerHTML = '<p class="study-card">Không tải được danh mục HSK 6 tập 2. Hãy tải lại trang để thử lại.</p>'; });
+start().catch(() => { panel.innerHTML = '<p class="study-card">Không tải được danh mục giáo trình. Hãy tải lại trang để thử lại.</p>'; });

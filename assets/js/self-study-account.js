@@ -41,6 +41,7 @@ export function studyAccount(firebase, uid) {
   function combine() {
     const progress = emptyProgress();
     progress.last = documents.get(metaName)?.last;
+    progress.lastByBook = documents.get(metaName)?.lastByBook || {};
     for (const name of wordDocuments) {
       const stored = documents.get(name);
       Object.assign(progress.marks, stored?.marks);
@@ -72,8 +73,11 @@ export function studyAccount(firebase, uid) {
       snapshots.forEach((snapshot, i) => documents.set(names[i], snapshot.data() || {}));
       return combine();
     },
-    rememberLesson(last) {
-      return update([metaName], ([meta]) => { meta.last = last; });
+    rememberLesson(last, book) {
+      return update([metaName], ([meta]) => {
+        if (!book) meta.last = last;
+        else meta.lastByBook = { ...meta.lastByBook, [book]: last };
+      });
     },
     updateWord(id, change) {
       return update([wordDocument(id)], ([words]) => {

@@ -8,7 +8,7 @@
   <link rel="icon" href="assets/images/brand/favicon-orange.png">
   <link rel="stylesheet" href="assets/css/style.css">
   <link rel="stylesheet" href="assets/css/app-shell.css?v=10">
-  <link rel="stylesheet" href="assets/css/self-study.css?v=mobile-nav-1">
+  <link rel="stylesheet" href="assets/css/self-study.css?v=cam-books-1">
   <script src="assets/js/dark-mode.js"></script>
 </head>
 <body>
@@ -18,6 +18,11 @@
       <div class="study-bar__title">Tự Học <span lang="zh-CN">自学</span></div>
       <a href="vocabulary.html" class="study-library">Tàng Thư Các ↗</a>
     </header>
+    <nav class="study-series" aria-label="Chọn giáo trình">
+      <a href="tu-hoc.html" data-study-series="hsk">HSK 6 · Tập 2</a>
+      <a href="tu-hoc.html?bo=cam" data-study-series="cam">Giáo trình của Cam</a>
+    </nav>
+    <div class="study-volumes" id="study-volumes" hidden></div>
     <section class="study-hero" aria-labelledby="study-title">
       <div class="study-hero__body">
         <p class="study-hero__meta" id="study-meta">TỰ HỌC TIẾNG TRUNG</p>
@@ -72,6 +77,6 @@
   <script src="assets/js/site-shell.js?v=5.2"></script>
   <script type="module" src="assets/js/firebase-auth.js?v=account-study-1"></script>
   <script type="module" src="assets/js/facebook-login.js"></script>
-  <script type="module" src="assets/js/self-study.js?v=account-study-1"></script>
+  <script type="module" src="assets/js/self-study.js?v=cam-books-1"></script>
 </body>
 </html>
