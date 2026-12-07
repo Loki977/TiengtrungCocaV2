@@ -17,16 +17,7 @@ const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_DAILY_LIMIT = 20;
 const MAX_INPUT_LENGTH = 1_500;
 const MOBILE_QUERY = '(max-width: 899px)';
-const SUGGESTIONS = [
-  'Website có những nội dung gì?',
-  '攒 nằm ở bài Tự Học nào?',
-  'Dịch câu này sang tiếng Trung',
-  'Sửa câu tiếng Trung cho tôi',
-  'Giải thích ngữ pháp 把',
-  'HSK4 bài 5 học nội dung gì?'
-];
-const HOME_SUGGESTIONS = ['Phân biệt 认识 và 知道', 'Giải thích ngữ pháp 把', '攒 ở bài Tự Học nào?', 'Cho mình 3 câu chào hỏi'];
-const isHome = () => document.body.matches('.cc-home, .village-home');
+const SUGGESTIONS = ['Phân biệt 认识 và 知道', 'Giải thích ngữ pháp 把', '攒 ở bài Tự Học nào?', 'Cho mình 3 câu chào hỏi'];
 const mascotUrl = new URL('../images/brand/favicon-orange.png', import.meta.url).href;
 
 const state = {
@@ -197,7 +188,7 @@ function hashText(value) {
 
 function normalizedCacheKey(message, context) {
   const contextIds = context.map((item) => item.id || `${item.kind}:${item.hanzi || item.title || ''}`).join('|');
-  return `${isHome() ? 'home-v1' : 'v2'}:${hashText(`${normalizeChineseQuery(message)}\n${contextIds}`)}`;
+  return `coca-v1:${hashText(`${normalizeChineseQuery(message)}\n${contextIds}`)}`;
 }
 
 function getCachedAnswer(key) {
@@ -234,7 +225,7 @@ function ensureStyles() {
   if (document.querySelector('link[data-cc-ai-chat-style]')) return;
   const link = document.createElement('link');
   link.rel = 'stylesheet';
-  link.href = new URL('../css/ai-chat.css?v=5', import.meta.url).href;
+  link.href = new URL('../css/ai-chat.css?v=6', import.meta.url).href;
   link.dataset.ccAiChatStyle = 'true';
   document.head.appendChild(link);
 }
@@ -327,21 +318,18 @@ function messageElement(message, options = {}) {
 function renderHistory() {
   messages.textContent = '';
   if (!state.history.length) {
-    const home = isHome();
     messageElement({
       role: 'assistant',
-      source: home ? '' : 'local',
-      content: home
-        ? '你好, Coca đây nè! 🧋 Gửi mình một từ khó, một câu phân vân hay một bài HSK bạn đang học. Tụi mình gỡ từng chút nha!'
-        : 'Xin chào! Coca có thể giải đáp nội dung và cách dùng toàn bộ website, đồng thời hỗ trợ tra từ, dịch, sửa câu và học tiếng Trung. Khi website đã có dữ liệu phù hợp, mình sẽ lấy trực tiếp dữ liệu đó để trả lời ngắn gọn và tự nhiên.'
-    }, { copy: !home });
+      source: '',
+      content: '你好, Coca đây nè! 🧋 Gửi mình một từ khó, một câu phân vân hay một bài HSK bạn đang học. Tụi mình gỡ từng chút nha!'
+    }, { copy: false });
     return;
   }
   state.history.forEach((item) => messageElement(item));
 }
 
 function setStatus(text, source = '') {
-  statusText.textContent = isHome() && text === 'Sẵn sàng hỗ trợ' ? 'Coca đang nghe nè' : text;
+  statusText.textContent = text === 'Sẵn sàng hỗ trợ' ? 'Coca đang nghe nè' : text;
   sourceText.textContent = source || (state.storageAvailable ? 'Sẵn sàng hỗ trợ' : 'Lịch sử cục bộ đang bị trình duyệt chặn');
 }
 
@@ -377,7 +365,7 @@ function openPanel() {
   document.body.classList.add('cc-ai-chat-open');
   input.focus();
   scrollMessages();
-  setStatus(isHome() ? 'Coca chuẩn bị xíu…' : 'Đang chuẩn bị dữ liệu…', 'Dữ liệu học tập chỉ tải khi bạn mở trợ lý');
+  setStatus('Coca chuẩn bị xíu…', 'Dữ liệu học tập chỉ tải khi bạn mở trợ lý');
   loadLocalKnowledge()
     .then(() => setStatus('Sẵn sàng hỗ trợ'))
     .catch(() => setStatus('AI vẫn sẵn sàng', 'Chưa tải được một phần dữ liệu học tập'));
@@ -468,7 +456,7 @@ async function requestAi(message, results, cacheKey) {
       headers,
       body: JSON.stringify({
         message,
-        surface: isHome() ? 'home' : undefined,
+        surface: 'coca',
         history: previousHistory,
         context: toAiContext(results, 8)
       }),
@@ -491,7 +479,7 @@ async function requestAi(message, results, cacheKey) {
         responseSource = event.source || 'ai';
         if (event.unlimited === true) state.vipUnlimited = true;
         if (responseSource === 'ai') reserveAiUse(event);
-        const status = isHome() ? 'Coca đang rep…' : 'Đang nhận trả lời từ AI…';
+        const status = 'Coca đang rep…';
         setStatus(responseSource === 'policy' ? 'Yêu cầu được xử lý an toàn' : status, sourceLabel(responseSource));
       } else if (event.event === 'delta' && typeof event.text === 'string') {
         answer += event.text;
@@ -571,7 +559,7 @@ async function handleMessage(rawMessage) {
 
   if (isDirectLookup(message, results)) {
     const answer = formatLocalKnowledgeResult(results, { limit: 1 });
-    const content = isHome() ? `Coca tìm thấy rồi nè ✨\n\n${answer}` : answer;
+    const content = `Coca tìm thấy rồi nè ✨\n\n${answer}`;
     const result = { role: 'assistant', content, source: 'local', sources: librarySources(results.slice(0, 1)) };
     messageElement(result);
     addHistory(result);
@@ -655,18 +643,17 @@ function bindEvents() {
 }
 
 function buildUi() {
-  const home = isHome();
   document.body.insertAdjacentHTML('beforeend', `
     <button class="cc-ai-chat-launcher" type="button" aria-label="Mở Trợ lý Coca" aria-expanded="false" aria-controls="ccAiChatPanel">
-      ${home ? `<img class="cc-ai-chat-launcher__mascot" src="${mascotUrl}" alt="" width="40" height="40" />` : '<svg class="cc-ai-chat-launcher__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14v10H9l-4 3v-13Z"></path><path d="M9 9h6M9 12h4"></path></svg>'}
+      <img class="cc-ai-chat-launcher__mascot" src="${mascotUrl}" alt="" width="40" height="40" />
       <span class="cc-ai-chat-launcher__badge" aria-hidden="true"></span>
     </button>
     <section class="cc-ai-chat" id="ccAiChatPanel" role="dialog" aria-modal="false" aria-labelledby="ccAiChatTitle" aria-hidden="true" hidden inert>
       <header class="cc-ai-chat__header">
-        <div class="cc-ai-chat__avatar" aria-hidden="true">${home ? `<img src="${mascotUrl}" alt="" width="48" height="48" />` : '中'}</div>
+        <div class="cc-ai-chat__avatar" aria-hidden="true"><img src="${mascotUrl}" alt="" width="48" height="48" /></div>
         <div class="cc-ai-chat__heading">
           <h2 id="ccAiChatTitle">Trợ lý Coca</h2>
-          <p class="cc-ai-chat__status"><span class="cc-ai-chat__status-dot" aria-hidden="true"></span><span data-cc-ai-status>${home ? 'Coca đang nghe nè' : 'Sẵn sàng hỗ trợ'}</span></p>
+          <p class="cc-ai-chat__status"><span class="cc-ai-chat__status-dot" aria-hidden="true"></span><span data-cc-ai-status>Coca đang nghe nè</span></p>
         </div>
         <div class="cc-ai-chat__header-actions">
           <button class="cc-ai-chat__icon-button" type="button" data-cc-ai-clear aria-label="Xóa hội thoại" title="Xóa hội thoại">⌫</button>
@@ -679,12 +666,12 @@ function buildUi() {
       </div>
       <div class="cc-ai-chat__messages" data-cc-ai-messages role="log" aria-live="polite" aria-relevant="additions text"></div>
       <div class="cc-ai-chat__suggestions" aria-label="Câu hỏi gợi ý">
-        ${(home ? HOME_SUGGESTIONS : SUGGESTIONS).map((suggestion) => `<button class="cc-ai-chat__suggestion" type="button" data-cc-ai-suggestion="${suggestion}">${suggestion}</button>`).join('')}
+        ${SUGGESTIONS.map((suggestion) => `<button class="cc-ai-chat__suggestion" type="button" data-cc-ai-suggestion="${suggestion}">${suggestion}</button>`).join('')}
       </div>
       <div class="cc-ai-chat__composer-wrap">
         <div class="cc-ai-chat__composer">
           <label class="cc-ai-chat__sr-only" for="ccAiChatInput">Nhập câu hỏi tiếng Trung</label>
-          <textarea class="cc-ai-chat__input" id="ccAiChatInput" maxlength="${MAX_INPUT_LENGTH}" rows="1" placeholder="${home ? 'Hỏi Coca nha…' : 'Nhập từ, câu hoặc câu hỏi…'}"></textarea>
+          <textarea class="cc-ai-chat__input" id="ccAiChatInput" maxlength="${MAX_INPUT_LENGTH}" rows="1" placeholder="Hỏi Coca nha…"></textarea>
           <button class="cc-ai-chat__send" type="button" data-cc-ai-send disabled aria-label="Gửi câu hỏi">Gửi</button>
           <button class="cc-ai-chat__stop" type="button" data-cc-ai-stop hidden aria-label="Dừng trả lời">Dừng</button>
         </div>

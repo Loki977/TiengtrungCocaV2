@@ -171,7 +171,7 @@ function sanitizeRequest(req) {
   if (message.length > maxInputLength) throw new ChatApiError(413, `Câu hỏi chỉ được dài tối đa ${maxInputLength} ký tự.`, 'message_too_long');
   return {
     message,
-    home: body.surface === 'home',
+    home: body.surface === 'home' || body.surface === 'coca',
     history: sanitizeHistory(body.history),
     context: sanitizeContext(body.context)
   };
