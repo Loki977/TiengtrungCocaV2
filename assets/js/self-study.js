@@ -1,6 +1,4 @@
-import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js';
-import { readLegacyProgress, studyAccount } from './self-study-account.js?v=cam-books-1';
-import { renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=cam-books-1';
+import { renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=cam-books-2';
 
 const $ = (selector) => document.querySelector(selector);
 const panel = $('#study-panel');
@@ -9,7 +7,8 @@ const pageSize = 12;
 const cache = new Map();
 const emptyProgress = () => ({ personal: [], marks: {} });
 let memory = emptyProgress();
-let legacy = readLegacyProgress();
+let legacy;
+let createAccount;
 let account;
 let accountPhase = 'checking';
 const initialParams = new URLSearchParams(location.search);
@@ -102,7 +101,7 @@ async function changeProgress(write) {
 }
 
 async function loadAccount(user) {
-  const session = user ? studyAccount(window.CCFirebase, user.uid) : null;
+  const session = user ? createAccount(window.CCFirebase, user.uid) : null;
   account = session;
   accountPhase = session ? 'loading' : 'guest';
   memory = emptyProgress();
@@ -671,7 +670,12 @@ $('#self-study').addEventListener('click', async (event) => {
     }
     return;
   }
-  if (action === 'retry-account') return void loadAccount(window.CCFirebase?.auth.currentUser);
+  if (action === 'retry-account') {
+    if (createAccount) void loadAccount(window.CCFirebase.auth.currentUser);
+    else if (window.CCFirebase) void watchStudyAuth();
+    else location.reload();
+    return;
+  }
   if (action === 'import-progress' && legacy) {
     if (!confirm('Nhập dữ liệu cũ trên thiết bị này vào tài khoản đang đăng nhập?')) return;
     button.disabled = true;
@@ -822,17 +826,37 @@ picker.addEventListener('change', () => {
   selectedLesson = Number(picker.value);
   void loadLesson(selectedLesson);
 });
-function watchStudyAuth() {
+async function watchStudyAuth() {
   const firebase = window.CCFirebase;
-  let observedUid;
-  onAuthStateChanged(firebase.auth, user => {
-    const uid = user?.uid || null;
-    if (observedUid === uid) return;
-    if (observedUid !== undefined) selectedLesson = undefined;
-    observedUid = uid;
-    void loadAccount(user);
-  });
+  try {
+    const [{ onAuthStateChanged }, { readLegacyProgress, studyAccount }] = await Promise.all([
+      import('https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js'),
+      import('./self-study-account.js?v=cam-books-1')
+    ]);
+    createAccount = studyAccount;
+    legacy = readLegacyProgress();
+    let observedUid;
+    onAuthStateChanged(firebase.auth, user => {
+      const uid = user?.uid || null;
+      if (observedUid === uid) return;
+      if (observedUid !== undefined) selectedLesson = undefined;
+      observedUid = uid;
+      void loadAccount(user);
+    });
+  } catch {
+    showAccountConnectionError();
+  }
+}
+
+function showAccountConnectionError() {
+  accountPhase = 'error';
+  updateAccountStatus();
+  if (current) renderProgress();
+  if (view === 'saved' || view === 'due') render();
 }
 if (window.CCFirebase) watchStudyAuth();
 else window.addEventListener('firebase-ready', watchStudyAuth, { once: true });
+window.addEventListener('load', () => {
+  if (!window.CCFirebase) showAccountConnectionError();
+}, { once: true });
 start().catch(() => { panel.innerHTML = '<p class="study-card">Không tải được danh mục giáo trình. Hãy tải lại trang để thử lại.</p>'; });
