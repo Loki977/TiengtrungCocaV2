@@ -2,13 +2,13 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Tự Học 自学 · Tiếng Trung Cam &amp; Coca</title>
   <meta name="description" content="Học từ mới, nghe bài khóa và luyện đặt câu tiếng Trung theo từng bài.">
   <link rel="icon" href="assets/images/brand/favicon-orange.png">
   <link rel="stylesheet" href="assets/css/style.css">
   <link rel="stylesheet" href="assets/css/app-shell.css?v=10">
-  <link rel="stylesheet" href="assets/css/self-study.css?v=sticky-sidebar-2">
+  <link rel="stylesheet" href="assets/css/self-study.css?v=mobile-nav-1">
   <script src="assets/js/dark-mode.js"></script>
 </head>
 <body>
@@ -55,6 +55,15 @@
         <p>Đang tải nội dung bài học…</p>
       </section>
     </div>
+    <nav class="study-dock" aria-label="Điều hướng nhanh trong bài">
+      <button type="button" data-go="words"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="15" height="15" rx="3"/><path d="M8 2h10a3 3 0 0 1 3 3v10M7 10h7m-7 4h5"/></svg>Từ mới</button>
+      <button type="button" data-go="passage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1Zm0 0v14"/></svg>Bài khóa</button>
+      <button type="button" data-go="practice"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="m8 12 3 3 5-6"/></svg>Bài tập</button>
+      <button type="button" id="study-contents-open" aria-haspopup="dialog" aria-controls="study-contents" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.1M4 12h.1M4 18h.1"/></svg>Mục lục</button>
+    </nav>
+    <dialog id="study-contents" class="study-sheet" aria-labelledby="study-contents-title">
+      <header><h2 id="study-contents-title">Mục lục bài học</h2><button type="button" class="study-sheet-close" aria-label="Đóng mục lục" autofocus>×</button></header>
+    </dialog>
     <footer class="study-footer"><span id="study-source"></span><span>Sổ từ và tiến độ được lưu trên trình duyệt này.</span></footer>
     <p class="study-notice" id="study-notice" role="status" hidden></p>
   </main>
@@ -62,6 +71,6 @@
   <script src="assets/js/site-shell.js?v=5.2"></script>
   <script type="module" src="assets/js/firebase-auth.js?v=auth-ui-20260726"></script>
   <script type="module" src="assets/js/facebook-login.js"></script>
-  <script type="module" src="assets/js/self-study.js?v=sticky-sidebar-1"></script>
+  <script type="module" src="assets/js/self-study.js?v=mobile-nav-1"></script>
 </body>
 </html>

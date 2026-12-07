@@ -1,4 +1,4 @@
-import { renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice } from './self-study-practice.js?v=sticky-sidebar-1';
+import { renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice } from './self-study-practice.js?v=mobile-nav-1';
 
 const $ = (selector) => document.querySelector(selector);
 const panel = $('#study-panel');
@@ -503,6 +503,45 @@ function render() {
   if (view === 'practice') panel.innerHTML = renderPractice(practiceContext());
 }
 
+const mobileLayout = window.matchMedia('(max-width: 899px)');
+const study = $('#self-study');
+const sidebar = $('.study-sidebar');
+const sheet = $('#study-contents');
+const contentsButton = $('#study-contents-open');
+
+function placeNavigation() {
+  if (mobileLayout.matches) {
+    sheet.append(sidebar);
+    study.classList.add('study-mobile-ready');
+  } else {
+    if (sheet.open) sheet.close();
+    panel.before(sidebar);
+    study.classList.remove('study-mobile-ready');
+  }
+}
+placeNavigation();
+mobileLayout.addEventListener('change', placeNavigation);
+
+contentsButton.addEventListener('click', () => {
+  sheet.showModal();
+  contentsButton.setAttribute('aria-expanded', 'true');
+});
+sheet.querySelector('.study-sheet-close').addEventListener('click', () => sheet.close());
+sheet.addEventListener('close', () => contentsButton.setAttribute('aria-expanded', 'false'));
+sheet.addEventListener('click', event => {
+  if (event.target !== sheet) return;
+  const bounds = sheet.getBoundingClientRect();
+  if (event.clientY < bounds.top || event.clientX < bounds.left || event.clientX > bounds.right) sheet.close();
+});
+function syncKeyboard() {
+  const typing = panel.contains(document.activeElement) && document.activeElement.matches('input, textarea');
+  study.toggleAttribute('data-keyboard', Boolean(typing && window.visualViewport &&
+    window.innerHeight - window.visualViewport.height > 100));
+}
+window.visualViewport?.addEventListener('resize', syncKeyboard);
+panel.addEventListener('focusin', syncKeyboard);
+panel.addEventListener('focusout', () => requestAnimationFrame(syncKeyboard));
+
 function openView(next, focus = true) {
   if (!current || !['words','extra','passage','grammar','practice','saved','due','quiz'].includes(next)) return;
   stopAudio();
@@ -510,10 +549,11 @@ function openView(next, focus = true) {
   query = '';
   visible = pageSize;
   if (next === 'quiz') resetPractice('quiz');
-  document.querySelectorAll('.study-nav [data-go]').forEach((link) => {
+  document.querySelectorAll('.study-nav [data-go], .study-dock [data-go], #study-due').forEach((link) => {
     if (link.dataset.go === view) link.setAttribute('aria-current', 'true');
     else link.removeAttribute('aria-current');
   });
+  contentsButton.classList.toggle('is-section-active', !['words','passage','practice'].includes(view));
   render();
   if (focus) panel.focus();
 }
@@ -523,16 +563,14 @@ $('#self-study').addEventListener('click', (event) => {
   if (!button) return;
   const { action, go, id } = button.dataset;
   if (go) {
-    const sidebar = button.closest('.study-sidebar');
-    if (!sidebar || !current) return openView(go);
+    if (!button.closest('.study-sidebar, .study-dock') || !current) return openView(go);
+    if (sheet.open) sheet.close();
     openView(go, false);
-    const target = panel.getBoundingClientRect();
-    const menu = sidebar.getBoundingClientRect();
-    const stacked = menu.right > target.left;
-    const inset = (stacked ? parseFloat(getComputedStyle(sidebar).top) + menu.height : 0) + 12;
     panel.focus({ preventScroll: true });
-    if (target.top < inset || target.top > window.innerHeight - 60) {
-      window.scrollBy({ top: target.top - inset, behavior: 'instant' });
+    const top = panel.getBoundingClientRect().top;
+    const inset = mobileLayout.matches && document.body.classList.contains('cc-shell-ready') ? 68 : 12;
+    if (mobileLayout.matches || top < inset || top > window.innerHeight - 60) {
+      window.scrollBy({ top: top - inset, behavior: 'instant' });
     }
     return;
   }
