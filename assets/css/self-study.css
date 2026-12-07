@@ -191,3 +191,18 @@ html[data-theme="dark"] .study {
 .study-pinyin-row { color: var(--green); line-height: 1.6; }
 
 .study-line .study-translation-row { color: var(--muted); margin-top: 7px; line-height: 1.6; }
+
+.study-reading { padding: clamp(16px, 3.2vw, 44px); }
+.study-reading__head { padding-bottom: 1.2rem; margin-bottom: 1.3rem; border-bottom: 1px solid var(--line); }
+.study-reading__meta { color: var(--green); font-size: .82rem; font-weight: 700; }
+.study-reading h2 { margin-block: .4rem; font-size: clamp(1.65rem, 3.5vw, 2.45rem); line-height: 1.35; text-wrap: balance; }
+.study-reading__head .study-row { margin-top: .9rem; }
+.study-reading .study-line { gap: clamp(3px, 1vw, 12px); }
+.study-reading .study-line + .study-line { margin-top: .65rem; }
+.study-reading .study-original { font-size: clamp(1.12rem, 2vw, 1.32rem); line-height: 1.85; }
+.study-reading .study-line--title:not(:first-of-type) { margin-top: 1.6rem; }
+.study-reading h3.study-original, .study-speaker { color: var(--green); font-weight: 700; }
+.study-reading h3.study-original { font-size: 1.28rem; }
+.study-reading .study-pinyin-row, .study-reading .study-translation-row { font-size: .97rem; margin-block: .3rem; }
+.study-reading .study-line .study-sound { width: 42px; border: 0; border-radius: 50%; background: transparent; color: var(--green); }
+.study-reading .study-line .study-sound:is(:hover, :focus-visible, [aria-pressed="true"]) { background: var(--tint); }

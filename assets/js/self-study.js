@@ -1,4 +1,4 @@
-import { renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=cam-reading-1';
+import { renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=reading-layout-2';
 
 const $ = (selector) => document.querySelector(selector);
 const panel = $('#study-panel');
@@ -173,9 +173,8 @@ function makeLesson(raw) {
   const notes = annotations[raw.lessonId] || {};
   const details = supplements[raw.lessonId] || {};
   const passage = makePassage(raw.lessonText, details.passage);
-  for (const row of passage) {
-    const audioSrc = studyAudio('passage', row.chinese);
-    if (audioSrc) row.clips = [{ text: row.chinese, mode: 'passage', audioSrc, allowDirectSource: true }];
+  if (details.readingAudio) {
+    passage.forEach((row, i) => { row.playbackRange = details.readingAudio.ranges[i]; });
   }
   const sentences = passage.flatMap((row) => row.chinese.match(/[^。！？；]+[。！？；]?/gu) || []);
   const withNotes = (word) => {
@@ -185,6 +184,7 @@ function makeLesson(raw) {
   };
   return {
     ...raw,
+    audioFile: raw.audioFile || details.readingAudio?.file,
     chineseTitle: details.hanzi || raw.chineseTitle,
     words: raw.vocabulary.map(withNotes),
     extra: [...raw.extendedVocabulary.map(withNotes), ...(details.extra || [])],
@@ -199,7 +199,7 @@ function makeLesson(raw) {
 async function start() {
   [index, annotations, supplements, audioIndex] = await Promise.all([
     getJson(root + 'index.json'), camVolume ? {} : getJson('assets/data/self-study/word-notes.json'),
-    camVolume ? {} : getJson('assets/data/self-study/supplements.json?v=notebook-1'),
+    camVolume ? {} : getJson('assets/data/self-study/supplements.json?v=hsk-reading-1'),
     getJson('assets/data/self-study/audio.json').catch(() => ({}))
   ]);
   if (!camVolume) index = index.filter((item) => item.lessonId >= 21 && item.lessonId <= 40);
@@ -332,18 +332,14 @@ function makePassage(rows, annotations = []) {
     const prefix = note?.prefix ?? (row.speaker && row.speaker !== 'Bài đọc' ? row.speaker + '：' : '');
     const text = prefix + body;
     if (!text) continue;
-    const clips = [];
-    if (prefix && row.speaker !== '记者' && row.speaker !== '王老师') clips.push({ text: prefix, mode: 'passage' });
-    if (body) clips.push({ text: body, lookupText: body === original || note?.keepAudio ? row.chinese : body, mode: 'passage' });
     const vi = note?.vi ?? row.vietnamese;
     const previous = note?.continueFromPrevious && passage.at(-1);
     if (previous) {
       previous.chinese += text;
       previous.vietnamese += ' ' + vi;
       previous.endPage = row.sourcePage;
-      previous.clips.push(...clips);
     } else {
-      passage.push({ chinese: text, pinyin: row.pinyin, playbackRange: row.playbackRange, vietnamese: vi, sourcePage: row.sourcePage, endPage: row.endPage || row.sourcePage, clips });
+      passage.push({ chinese: text, pinyin: row.pinyin, playbackRange: row.playbackRange, vietnamese: vi, sourcePage: row.sourcePage, endPage: row.endPage || row.sourcePage });
     }
   }
   return passage;
@@ -353,10 +349,11 @@ function cleanLine(text) {
   return text.replace(/^.{0,40}?[（(]\d+\s*字[）)]\s*(?:\d{2}-1\s*)?/u, '').trim();
 }
 
-function camReadingAudio(text, playbackRange) {
+function readingAudio(text, playbackRange) {
   const filename = current.audioFile;
-  if (!camVolume || !/^lesson-\d{2}-[a-f0-9]{12}\.mp3$/.test(filename || '')) return null;
-  return { text, mode: 'passage', audioSrc: `assets/audio/cam/${camVolume}/${filename}?v=reading1`,
+  if (!/^lesson-\d{2}-[a-f0-9]{12}\.mp3$/.test(filename || '')) return null;
+  const folder = camVolume ? 'assets/audio/cam/' + camVolume : 'assets/audio/self-study/readings';
+  return { text, mode: 'passage', audioSrc: folder + '/' + filename + '?v=reading1',
     allowDirectSource: true, allowBrowserFallback: false, playbackRange };
 }
 
@@ -438,17 +435,31 @@ function renderWords() {
   updateWordResults();
 }
 
+function readingLine(row, index) {
+  const isTitle = /^[（(][一二三四五六七八九十]+[)）]/u.test(row.chinese);
+  const speaker = !isTitle && row.chinese.match(/^([\p{Script=Han}·]{1,7})[：:]/u);
+  const chinese = speaker
+    ? '<strong class="study-speaker">' + e(speaker[0]) + '</strong>' + e(row.chinese.slice(speaker[0].length))
+    : e(row.chinese);
+  const tag = isTitle ? 'h3' : 'p';
+  return `<div class="study-line${isTitle ? ' study-line--title' : ''}"><div>
+    <${tag} class="study-original" lang="zh-CN">${chinese}</${tag}>
+    ${row.pinyin ? `<p class="study-pinyin-row" lang="zh-Latn" ${showPinyin ? '' : 'hidden'}>${e(row.pinyin)}</p>` : ''}
+    ${row.vietnamese ? `<p class="study-translation-row" lang="vi" ${showTranslation ? '' : 'hidden'}>${e(row.vietnamese)}</p>` : ''}</div>
+    <button type="button" class="study-btn study-sound study-btn--icon" data-action="passage-audio" data-index="${index}" aria-label="Nghe đoạn ${index + 1}" title="Nghe đoạn ${index + 1}" aria-pressed="false">${soundGlyph}</button></div>`;
+}
+
 function renderPassage() {
-  panel.innerHTML = heading('Bài khóa', '', `<div class="study-row">
+  const bookName = camVolume ? 'Hán ngữ ' + camVolume : 'HSK 6 · Tập 2';
+  panel.innerHTML = `<article class="study-card study-reading" aria-labelledby="reading-title">
+    <header class="study-reading__head"><p class="study-reading__meta">${bookName} · Bài ${current.lessonId} · Bài khóa</p>
+    <h2 id="reading-title" lang="zh-CN">${e(current.chineseTitle)}</h2>
+    ${current.viTitle ? `<p lang="vi" class="study-muted">${e(current.viTitle)}</p>` : ''}
+    <div class="study-row">
     <button type="button" class="study-btn" data-action="all-audio" aria-pressed="false">${soundGlyph} Nghe cả bài</button>
     ${camVolume ? `<button type="button" class="study-btn" data-action="pinyin" aria-pressed="${showPinyin}">Pinyin</button>` : ''}
-    <button type="button" class="study-btn" data-action="translation" aria-pressed="${showTranslation}">Bản dịch</button></div>`) +
-    current.passage.map((row, i) => `<article class="study-card study-line"><div>
-      <p class="study-muted">Đoạn ${i + 1} · tr. ${row.sourcePage}${row.endPage === row.sourcePage ? '' : `–${row.endPage}`}</p>
-      <p lang="zh-CN">${e(row.chinese)}</p>
-      ${row.pinyin ? `<p class="study-pinyin-row" lang="zh-Latn" ${showPinyin ? '' : 'hidden'}>${e(row.pinyin)}</p>` : ''}
-      ${row.vietnamese ? `<p class="study-translation-row" lang="vi" ${showTranslation ? '' : 'hidden'}>${e(row.vietnamese)}</p>` : ''}</div>
-      <button type="button" class="study-btn study-sound study-btn--icon" data-action="passage-audio" data-index="${i}" aria-label="Nghe đoạn ${i + 1}" title="Nghe đoạn ${i + 1}" aria-pressed="false">${soundGlyph}</button></article>`).join('');
+    <button type="button" class="study-btn" data-action="translation" aria-pressed="${showTranslation}">Bản dịch</button></div></header>
+    ${current.passage.map(readingLine).join('')}</article>`;
 }
 
 let grammarBank;
@@ -711,13 +722,15 @@ $('#self-study').addEventListener('click', async (event) => {
     void play(button, [{ text, mode, lookupText: lookup, audioSrc, allowDirectSource: Boolean(audioSrc) }]);
   } else if (action === 'all-audio') {
     const text = current.passage.map(row => row.chinese).join(' ');
-    const clip = camReadingAudio(text);
-    void play(button, clip ? [clip] : current.passage.flatMap(row => row.clips));
+    const clip = readingAudio(text);
+    if (clip) void play(button, [clip]);
+    else announce('Chưa tải được bản đọc Xiaoxiao của bài này.');
   } else if (action === 'passage-audio') {
     const row = current.passage[Number(button.dataset.index)];
     if (row) {
-      const clip = row.playbackRange && camReadingAudio(row.chinese, row.playbackRange);
-      void play(button, clip ? [clip] : row.clips);
+      const clip = row.playbackRange && readingAudio(row.chinese, row.playbackRange);
+      if (clip) void play(button, [clip]);
+      else announce('Chưa tải được bản đọc Xiaoxiao của đoạn này.');
     }
   } else if (action === 'pinyin') {
     showPinyin = !showPinyin;

@@ -1,5 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/admin.js": {
+      "includeFiles": "assets/{courses/hsk-standard/**/*.json,data/{course-catalog.json,all.json,self-study/supplements.json,tang-thu-cac/*.json,mock-tests/exams/index.json,translation-challenge/manifest.json,writing/hsk*.json}}"
+    }
+  },
   "outputDirectory": ".",
   "headers": [
     {
@@ -85,6 +90,10 @@
     {
       "source": "/api/self-study-grade",
       "destination": "/api/admin?cc_route=self-study-grade"
+    },
+    {
+      "source": "/api/chat",
+      "destination": "/api/admin?cc_route=chat"
     },
     {
       "source": "/__/auth/:path*",

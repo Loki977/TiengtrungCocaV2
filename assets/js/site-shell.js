@@ -5,6 +5,7 @@
 
   const scriptUrl = document.currentScript?.src || new URL('assets/js/site-shell.js', document.baseURI).href;
   const stylesheetUrl = new URL('../css/app-shell.css?v=9', scriptUrl).href;
+  const aiChatScriptUrl = new URL('./ai-chat.js?v=9', scriptUrl).href;
   const brandLogoUrl = new URL('../images/brand/site-logo.webp', scriptUrl).href;
   const faviconUrl = new URL('../images/brand/favicon-orange.png', scriptUrl).href;
   const AUTH_RETURN_KEY = 'cc_auth_return_url';
@@ -68,6 +69,16 @@
     link.href = stylesheetUrl;
     link.dataset.ccAppShell = 'true';
     document.head.appendChild(link);
+  }
+
+  function ensureAiChat() {
+    if (window.CC_AI_CHAT_DISABLED === true || document.documentElement.dataset.aiChat === 'off') return;
+    if (document.querySelector('script[data-cc-ai-chat]') || window.CCAIChat) return;
+    const script = document.createElement('script');
+    script.type = 'module';
+    script.src = aiChatScriptUrl;
+    script.dataset.ccAiChat = 'true';
+    document.body.appendChild(script);
   }
 
   function ensureBrandAssets() {
@@ -876,6 +887,7 @@
 
   function initialize() {
     ensureStylesheet();
+    ensureAiChat();
     ensureBrandAssets();
     enhanceLegacyBranding();
     markLegacyHeader();
