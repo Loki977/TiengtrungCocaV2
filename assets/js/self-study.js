@@ -1,4 +1,4 @@
-import { renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=cam-books-2';
+import { renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=cam-reading-1';
 
 const $ = (selector) => document.querySelector(selector);
 const panel = $('#study-panel');
@@ -34,7 +34,7 @@ let current;
 let view = 'words';
 let query = '';
 let visible = pageSize;
-let showTranslation = true;
+let showTranslation = !camVolume;
 let showPinyin = false;
 let activeAudio = 0;
 let playingButton;
@@ -105,7 +105,7 @@ async function loadAccount(user) {
   account = session;
   accountPhase = session ? 'loading' : 'guest';
   memory = emptyProgress();
-  showTranslation = true;
+  showTranslation = !camVolume;
   resetPracticeAccount();
   clearTimeout(personalLookup?.timer);
   personalLookup = null;
@@ -343,7 +343,7 @@ function makePassage(rows, annotations = []) {
       previous.endPage = row.sourcePage;
       previous.clips.push(...clips);
     } else {
-      passage.push({ chinese: text, pinyin: row.pinyin, vietnamese: vi, sourcePage: row.sourcePage, endPage: row.endPage || row.sourcePage, clips });
+      passage.push({ chinese: text, pinyin: row.pinyin, playbackRange: row.playbackRange, vietnamese: vi, sourcePage: row.sourcePage, endPage: row.endPage || row.sourcePage, clips });
     }
   }
   return passage;
@@ -351,6 +351,13 @@ function makePassage(rows, annotations = []) {
 
 function cleanLine(text) {
   return text.replace(/^.{0,40}?[（(]\d+\s*字[）)]\s*(?:\d{2}-1\s*)?/u, '').trim();
+}
+
+function camReadingAudio(text, playbackRange) {
+  const filename = current.audioFile;
+  if (!camVolume || !/^lesson-\d{2}-[a-f0-9]{12}\.mp3$/.test(filename || '')) return null;
+  return { text, mode: 'passage', audioSrc: `assets/audio/cam/${camVolume}/${filename}?v=reading1`,
+    allowDirectSource: true, allowBrowserFallback: false, playbackRange };
 }
 
 async function play(button, items) {
@@ -434,12 +441,13 @@ function renderWords() {
 function renderPassage() {
   panel.innerHTML = heading('Bài khóa', '', `<div class="study-row">
     <button type="button" class="study-btn" data-action="all-audio" aria-pressed="false">${soundGlyph} Nghe cả bài</button>
-    ${camVolume ? `<button type="button" class="study-btn" data-action="pinyin" aria-pressed="${showPinyin}">Pinyin</button>` : `<button type="button" class="study-btn" data-action="translation" aria-pressed="${showTranslation}">Bản dịch</button>`}</div>`) +
+    ${camVolume ? `<button type="button" class="study-btn" data-action="pinyin" aria-pressed="${showPinyin}">Pinyin</button>` : ''}
+    <button type="button" class="study-btn" data-action="translation" aria-pressed="${showTranslation}">Bản dịch</button></div>`) +
     current.passage.map((row, i) => `<article class="study-card study-line"><div>
       <p class="study-muted">Đoạn ${i + 1} · tr. ${row.sourcePage}${row.endPage === row.sourcePage ? '' : `–${row.endPage}`}</p>
       <p lang="zh-CN">${e(row.chinese)}</p>
       ${row.pinyin ? `<p class="study-pinyin-row" lang="zh-Latn" ${showPinyin ? '' : 'hidden'}>${e(row.pinyin)}</p>` : ''}
-      ${!camVolume && showTranslation ? `<p>${e(row.vietnamese)}</p>` : ''}</div>
+      ${row.vietnamese ? `<p class="study-translation-row" lang="vi" ${showTranslation ? '' : 'hidden'}>${e(row.vietnamese)}</p>` : ''}</div>
       <button type="button" class="study-btn study-sound study-btn--icon" data-action="passage-audio" data-index="${i}" aria-label="Nghe đoạn ${i + 1}" title="Nghe đoạn ${i + 1}" aria-pressed="false">${soundGlyph}</button></article>`).join('');
 }
 
@@ -702,26 +710,23 @@ $('#self-study').addEventListener('click', async (event) => {
       || studyAudio(mode, text);
     void play(button, [{ text, mode, lookupText: lookup, audioSrc, allowDirectSource: Boolean(audioSrc) }]);
   } else if (action === 'all-audio') {
-    const clips = current.passage.flatMap((row) => row.clips);
-    const audio = current.audioFile;
-    if (camVolume && /^lesson-\d{2}-[a-f0-9]{12}\.mp3$/.test(audio || '')) {
-      const text = current.passage.map(row => row.chinese).join(' ');
-      void play(button, [{ text, mode: 'passage', audioSrc: `assets/audio/cam/${camVolume}/${audio}`, allowDirectSource: true }]);
-    } else {
-      void play(button, clips);
-    }
+    const text = current.passage.map(row => row.chinese).join(' ');
+    const clip = camReadingAudio(text);
+    void play(button, clip ? [clip] : current.passage.flatMap(row => row.clips));
   } else if (action === 'passage-audio') {
     const row = current.passage[Number(button.dataset.index)];
-    if (row) void play(button, row.clips);
+    if (row) {
+      const clip = row.playbackRange && camReadingAudio(row.chinese, row.playbackRange);
+      void play(button, clip ? [clip] : row.clips);
+    }
   } else if (action === 'pinyin') {
     showPinyin = !showPinyin;
     button.setAttribute('aria-pressed', String(showPinyin));
     panel.querySelectorAll('.study-pinyin-row').forEach(line => { line.hidden = !showPinyin; });
   } else if (action === 'translation') {
-    stopAudio();
     showTranslation = !showTranslation;
-    renderPassage();
-    panel.querySelector('[data-action="translation"]').focus({ preventScroll: true });
+    button.setAttribute('aria-pressed', String(showTranslation));
+    panel.querySelectorAll('.study-translation-row').forEach(line => { line.hidden = !showTranslation; });
   } else if (action === 'save' && word) {
     if (!requireAccount()) return;
     const saved = button.getAttribute('aria-pressed') !== 'true';

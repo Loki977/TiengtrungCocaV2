@@ -253,8 +253,10 @@
       const src = source instanceof Blob ? (this.objectUrl = URL.createObjectURL(source)) : String(source || '');
       if (!src) throw new Error('Missing audio source');
       const audio = this.audio;
+      const range = settings.range;
       audio.preload = 'none';
-      audio.src = src;
+      audio.src = range ? `${src}#t=${range[0]},${range[1]}` : src;
+      if (range) audio.currentTime = range[0];
       audio.playbackRate = Math.min(1.5, Math.max(0.6, Number(settings.rate ?? 1) || 1));
       audio.volume = Math.min(1, Math.max(0, Number(settings.volume ?? 1)));
       this.current = audio;
@@ -278,6 +280,8 @@
           settled = true;
           clearTimeout(timer);
           audio.removeEventListener('ended', onEnded);
+          audio.removeEventListener('timeupdate', onTimeUpdate);
+          audio.removeEventListener('pause', onPause);
           audio.removeEventListener('error', onError);
           audio.removeEventListener('playing', startWatchdog);
           audio.removeEventListener('waiting', pauseWatchdog);
@@ -292,9 +296,19 @@
           error ? reject(error) : resolve();
         };
         const onEnded = () => finish();
+        const onTimeUpdate = () => {
+          if (audio.currentTime >= range[1]) finish();
+        };
+        const onPause = () => {
+          if (audio.currentTime >= range[1] - .055) finish();
+        };
         const onError = () => finish(new Error('Audio playback failed'));
         this.currentFinish = () => finish();
         audio.addEventListener('ended', onEnded, { once: true });
+        if (range) {
+          audio.addEventListener('timeupdate', onTimeUpdate);
+          audio.addEventListener('pause', onPause);
+        }
         audio.addEventListener('error', onError, { once: true });
         audio.addEventListener('playing', startWatchdog);
         audio.addEventListener('waiting', pauseWatchdog);
@@ -430,6 +444,7 @@
       audioProfile = '',
       audioUrl = '',
       audioSrc = '',
+      playbackRange,
       staticRate = '',
       rate,
       pitch = 0.94,
@@ -472,7 +487,7 @@
         try {
           const absoluteUrl = new URL(localUrl, document.baseURI).href;
           this.markPlayback('local-mp3', new URL(absoluteUrl).pathname);
-          await this.player.play(absoluteUrl, { rate: playbackRate, volume });
+          await this.player.play(absoluteUrl, { rate: playbackRate, volume, range: directSource ? playbackRange : undefined });
           if (requestId !== this.requestId) return;
           return;
         } catch (error) {
