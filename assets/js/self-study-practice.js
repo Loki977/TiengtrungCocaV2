@@ -1,4 +1,4 @@
-import { audioButton, escapeHtml as e, getGrammar, rateWord, simplify } from './self-study.js?v=mobile-nav-1';
+import { audioButton, escapeHtml as e, getGrammar, rateWord, simplify } from './self-study.js?v=account-study-1';
 
 const modes = { quiz: 'Kiểm tra từ', write: 'Đặt câu', exercises: 'Bài tập theo bài' };
 let mode = 'quiz';
@@ -22,6 +22,12 @@ export function resetPractice(tab = 'quiz', options = {}) {
     pending = new Set();
     generation++;
   }
+}
+
+export function resetPracticeAccount() {
+  drafts.clear();
+  grades.clear();
+  resetPractice();
 }
 
 function button(label, action, extra = '') {
@@ -100,16 +106,20 @@ function startQuiz(words, type, pool) {
     }) };
 }
 
-function answerQuiz(input, ctx) {
+async function answerQuiz(input, ctx) {
+  const activeQuiz = quiz;
   const word = quiz?.items[quiz.position]?.word;
-  if (!word || quiz.feedback || !input.trim()) return;
+  if (!word || quiz.feedback || quiz.saving || !input.trim()) return;
   const meanings = [word.meaning, ...word.meaning.split(/[,;；]/u)];
   const values = quiz.type === 'meaning' ? meanings : [word.hanzi];
   const correct = values.some((value) => simplify(value) === simplify(input));
+  activeQuiz.saving = true;
+  const saved = await rateWord(word, correct);
+  activeQuiz.saving = false;
+  if (!saved || quiz !== activeQuiz) return;
   quiz.feedback = { correct, input };
   if (correct) quiz.correct++;
   else quiz.missed.push(word);
-  rateWord(word, correct);
   ctx.render();
   focus('[data-action="next-quiz"]');
 }
@@ -229,7 +239,7 @@ export function handlePracticeAction(element, ctx) {
     ctx.render();
     focus(`[data-tab="${mode}"]`);
   } else if (action === 'quiz-option') {
-    answerQuiz(element.dataset.answer, ctx);
+    void answerQuiz(element.dataset.answer, ctx);
   } else if (action === 'next-quiz' && quiz?.feedback) {
     quiz.position++;
     quiz.feedback = null;
@@ -252,7 +262,7 @@ export async function submitPractice(form, ctx) {
     ctx.render();
     focus('[name="answer"], [data-action="quiz-option"], [data-action="audio"]');
   } else if (form.id === 'study-quiz-answer') {
-    answerQuiz(values.get('answer'), ctx);
+    await answerQuiz(values.get('answer'), ctx);
   } else if (form.id === 'study-writing') {
     await gradeSentence(form, ctx);
   } else if (form.dataset.exercise !== undefined) {

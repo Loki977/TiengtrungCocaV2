@@ -48,7 +48,8 @@
           <h2 id="study-progress-title">Tiến độ từ mới</h2>
           <p id="study-progress-text">0 từ đã thuộc</p>
           <progress id="study-progress" aria-label="Tiến độ từ mới" max="1" value="0"></progress>
-          <button type="button" class="study-btn study-btn--quiet" data-go="due" id="study-due">Từ đến hạn ôn</button>
+          <button type="button" class="study-btn study-btn--quiet" data-go="due" id="study-due" hidden>Từ đến hạn ôn</button>
+          <div id="study-account-controls"></div>
         </section>
       </aside>
       <section class="study-main" id="study-panel" aria-label="Khu vực học" tabindex="-1">
@@ -64,13 +65,13 @@
     <dialog id="study-contents" class="study-sheet" aria-labelledby="study-contents-title">
       <header><h2 id="study-contents-title">Mục lục bài học</h2><button type="button" class="study-sheet-close" aria-label="Đóng mục lục" autofocus>×</button></header>
     </dialog>
-    <footer class="study-footer"><span id="study-source"></span><span>Sổ từ và tiến độ được lưu trên trình duyệt này.</span></footer>
+    <footer class="study-footer"><span id="study-source"></span><p id="study-account-status" role="status">Đang kiểm tra tài khoản…</p></footer>
     <p class="study-notice" id="study-notice" role="status" hidden></p>
   </main>
   <script src="assets/js/speech-service.js?v=notebook-1"></script>
   <script src="assets/js/site-shell.js?v=5.2"></script>
-  <script type="module" src="assets/js/firebase-auth.js?v=auth-ui-20260726"></script>
+  <script type="module" src="assets/js/firebase-auth.js?v=account-study-1"></script>
   <script type="module" src="assets/js/facebook-login.js"></script>
-  <script type="module" src="assets/js/self-study.js?v=mobile-nav-1"></script>
+  <script type="module" src="assets/js/self-study.js?v=account-study-1"></script>
 </body>
 </html>

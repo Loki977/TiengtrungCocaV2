@@ -1182,7 +1182,9 @@ async function deleteCurrentAccount() {
   try {
     showToast("Đang xác nhận và xóa tài khoản...");
     await reauthenticateForAccountDeletion(user);
+    const { removeStudyAccountData } = await import("./self-study-account.js");
     await Promise.all([
+      removeStudyAccountData(db, user.uid),
       deleteDoc(userStatsDocRef(user.uid)),
       deleteDoc(userDocRef(user.uid))
     ]);

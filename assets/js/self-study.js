@@ -1,13 +1,20 @@
-import { renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice } from './self-study-practice.js?v=mobile-nav-1';
+import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js';
+import { readLegacyProgress, studyAccount } from './self-study-account.js';
+import { renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=account-study-1';
 
 const $ = (selector) => document.querySelector(selector);
 const panel = $('#study-panel');
 const picker = $('#study-lesson');
-const storageKey = 'cc-self-study-hsk6-v2';
 const root = 'assets/courses/hsk-standard/hsk6/';
 const pageSize = 12;
 const cache = new Map();
-const memory = readProgress();
+const emptyProgress = () => ({ personal: [], marks: {} });
+let memory = emptyProgress();
+let legacy = readLegacyProgress();
+let account;
+let accountPhase = 'checking';
+const initialParams = new URLSearchParams(location.search);
+let selectedLesson = Number(initialParams.get('bai')) || undefined;
 let index;
 let annotations = {};
 let supplements = {};
@@ -32,21 +39,92 @@ export const simplify = (value) => String(value ?? '').normalize('NFD').replace(
   .toLowerCase().replace(/đ/g, 'd').replace(/[\p{P}\s]/gu, '');
 const e = escapeHtml;
 
-function readProgress() {
+function accountStatus() {
+  if (accountPhase === 'ready') return 'Sổ từ và tiến độ được lưu trong tài khoản của bạn.';
+  if (accountPhase === 'checking') return 'Đang kiểm tra tài khoản…';
+  if (accountPhase === 'loading') return 'Đang tải sổ từ và tiến độ…';
+  if (accountPhase === 'error') return 'Chưa kết nối được với tiến độ tài khoản.';
+  return 'Đăng nhập để lưu sổ từ và tiến độ trên các thiết bị.';
+}
+
+function accountControls() {
+  const link = 'profile.html?return=' + encodeURIComponent(location.pathname + location.search);
+  if (accountPhase === 'guest') return `<a class="study-btn study-btn--primary" href="${e(link)}">Đăng nhập</a>`;
+  if (accountPhase === 'error') return '<button class="study-btn" data-action="retry-account" type="button">Thử lại</button>';
+  if (accountPhase === 'ready' && legacy) {
+    return '<button class="study-btn" data-action="import-progress" type="button">Nhập sổ từ và tiến độ cũ</button>';
+  }
+  return '';
+}
+
+function updateAccountStatus() {
+  $('#study-account-status').textContent = accountStatus();
+  $('#study-account-controls').innerHTML = accountControls();
+}
+
+function requireAccount() {
+  if (accountPhase === 'ready') return true;
+  if (accountPhase === 'guest') {
+    openView('saved');
+  } else {
+    announce(accountStatus());
+  }
+  return false;
+}
+
+async function changeProgress(write) {
+  const session = account;
+  if (!requireAccount()) return false;
   try {
-    const existing = JSON.parse(localStorage.getItem(storageKey)) || {};
-    return { last: existing.last, personal: Array.isArray(existing.personal) ? existing.personal : [], marks: existing.marks || {} };
+    const next = await write(session);
+    if (session !== account) return false;
+    memory = next;
+    refreshReviewWords();
+    if (current) renderProgress();
+    return true;
   } catch {
-    return { personal: [], marks: {} };
+    if (session === account) announce('Chưa lưu được thay đổi. Hãy kiểm tra kết nối rồi thử lại.');
+    return false;
   }
 }
 
-function saveProgress() {
+async function loadAccount(user) {
+  const session = user ? studyAccount(window.CCFirebase, user.uid) : null;
+  account = session;
+  accountPhase = session ? 'loading' : 'guest';
+  memory = emptyProgress();
+  showTranslation = true;
+  resetPracticeAccount();
+  clearTimeout(personalLookup?.timer);
+  personalLookup = null;
+  stopAudio();
+  updateAccountStatus();
+  render();
+  if (!session) return;
   try {
-    localStorage.setItem(storageKey, JSON.stringify(memory));
+    const data = await session.load();
+    if (account !== session) return;
+    memory = data;
+    refreshReviewWords();
+    accountPhase = 'ready';
+    updateAccountStatus();
+    if (index && !selectedLesson && memory.last && current?.lessonId !== memory.last) {
+      await loadLesson(memory.last);
+    } else {
+      if (current) render();
+      if (current && selectedLesson) void rememberLesson(current.lessonId);
+    }
   } catch {
-    announce('Trình duyệt hiện không lưu được thay đổi sau khi tải lại.');
+    if (account !== session) return;
+    accountPhase = 'error';
+    updateAccountStatus();
+    render();
   }
+}
+
+function rememberLesson(id) {
+  if (accountPhase !== 'ready' || memory.last === id) return;
+  return changeProgress(session => session.rememberLesson(id));
 }
 
 function announce(message) {
@@ -116,14 +194,13 @@ async function start() {
   refreshReviewWords();
   picker.innerHTML = index.map((item) => `<option value="${item.lessonId}">${item.lessonId} · ${e(supplements[item.lessonId]?.hanzi || item.chineseTitle)}</option>`).join('');
   picker.disabled = false;
-  const params = new URLSearchParams(location.search);
-  const linked = Number(params.get('bai'));
+  const linked = Number(initialParams.get('bai'));
   await loadLesson(index.find((x) => x.lessonId === (linked || memory.last))?.lessonId || 21);
-  const section = params.get('muc');
+  const section = initialParams.get('muc');
   if (current?.lessonId === linked && ['words', 'extra', 'passage', 'grammar', 'practice'].includes(section)) {
     if (section === 'practice') resetPractice('exercises');
     openView(section, false);
-    const term = params.get('q')?.slice(0, 100);
+    const term = initialParams.get('q')?.slice(0, 100);
     if (term && ['words', 'extra'].includes(section)) {
       query = term;
       renderWords();
@@ -148,8 +225,7 @@ async function loadLesson(id) {
     }
     if (request !== loadRequest) return;
     current = cache.get(id);
-    memory.last = id;
-    saveProgress();
+    if (selectedLesson) void rememberLesson(id);
     const address = new URL(location.href);
     if (Number(address.searchParams.get('bai')) !== id) {
       address.searchParams.delete('muc');
@@ -184,18 +260,21 @@ function dueWords() {
   return due.sort((a,b) => memory.marks[a.id].due - memory.marks[b.id].due);
 }
 
-export function rateWord(word, remembered) {
-  const former = memory.marks[word.id] || {};
-  const streak = remembered ? Math.min((former.streak || 0) + 1, 5) : 0;
-  const delay = remembered ? [1, 3, 7, 14, 30][streak - 1] * 86400000 : 0;
-  memory.marks[word.id] = { ...former, word, streak, due: Date.now() + delay };
-  saveProgress();
-  renderProgress();
+export async function rateWord(word, remembered) {
+  if (accountPhase === 'guest') return true;
+  return changeProgress(session => session.updateWord(word.id, (marks) => {
+    const former = marks[word.id] || {};
+    const streak = remembered ? Math.min((former.streak || 0) + 1, 5) : 0;
+    const delay = remembered ? [1, 3, 7, 14, 30][streak - 1] * 86400000 : 0;
+    marks[word.id] = { ...former, word, streak, due: Date.now() + delay };
+  }));
 }
 
 function renderProgress() {
   const learned = current.words.filter((word) => memory.marks[word.id]?.streak > 0).length;
-  $('#study-progress-text').textContent = `${learned}/${current.words.length} từ đã nhớ`;
+  $('#study-progress-text').textContent = accountPhase === 'ready' ? `${learned}/${current.words.length} từ đã nhớ` : accountStatus();
+  $('#study-progress').hidden = accountPhase !== 'ready';
+  $('#study-due').hidden = accountPhase !== 'ready';
   const meter = $('#study-progress');
   meter.max = current.words.length;
   meter.value = learned;
@@ -325,6 +404,10 @@ function updateWordResults() {
 
 function renderWords() {
   const title = { words:'Từ mới', extra:'Từ mở rộng', saved:'Sổ từ của tôi', due:'Từ đến hạn ôn' }[view];
+  if (['saved','due'].includes(view) && accountPhase !== 'ready') {
+    panel.innerHTML = heading(title) + `<section class="study-card study-stack"><p>${e(accountStatus())}</p><div>${accountControls()}</div></section>`;
+    return;
+  }
   const group = getGroup();
   panel.innerHTML = heading(title, '', '<input type="search" id="study-search" placeholder="Chữ Hán, pinyin, nghĩa…" aria-label="Tìm từ">') +
     `<div class="study-row"><span class="study-muted" id="study-word-count" role="status"></span>
@@ -558,7 +641,7 @@ function openView(next, focus = true) {
   if (focus) panel.focus();
 }
 
-$('#self-study').addEventListener('click', (event) => {
+$('#self-study').addEventListener('click', async (event) => {
   const button = event.target.closest('button');
   if (!button) return;
   const { action, go, id } = button.dataset;
@@ -572,6 +655,19 @@ $('#self-study').addEventListener('click', (event) => {
     if (mobileLayout.matches || top < inset || top > window.innerHeight - 60) {
       window.scrollBy({ top: top - inset, behavior: 'instant' });
     }
+    return;
+  }
+  if (action === 'retry-account') return void loadAccount(window.CCFirebase?.auth.currentUser);
+  if (action === 'import-progress' && legacy) {
+    if (!confirm('Nhập dữ liệu cũ trên thiết bị này vào tài khoản đang đăng nhập?')) return;
+    button.disabled = true;
+    if (await changeProgress(session => session.importLegacy(legacy))) {
+      legacy = null;
+      updateAccountStatus();
+      render();
+      announce('Đã nhập sổ từ và tiến độ cũ vào tài khoản.');
+    }
+    button.disabled = false;
     return;
   }
   if (action === 'retry-lesson') return void loadLesson(Number(picker.value));
@@ -598,21 +694,31 @@ $('#self-study').addEventListener('click', (event) => {
     renderPassage();
     panel.querySelector('[data-action="translation"]').focus();
   } else if (action === 'save' && word) {
-    const old = memory.marks[id] || {};
-    memory.marks[id] = { ...old, saved: !old.saved, word };
-    saveProgress();
+    if (!requireAccount()) return;
+    const saved = button.getAttribute('aria-pressed') !== 'true';
+    button.disabled = true;
+    const committed = await changeProgress(session => session.updateWord(id, marks => {
+      marks[id] = { ...marks[id], saved, word };
+    }));
+    button.disabled = false;
+    if (!committed || !button.isConnected) return;
     if (view === 'saved') render();
     else {
-      button.setAttribute('aria-pressed', String(!old.saved));
-      button.textContent = old.saved ? '☆' : '★';
+      button.setAttribute('aria-pressed', String(saved));
+      button.textContent = saved ? '★' : '☆';
     }
-    announce(old.saved ? 'Đã bỏ lưu từ.' : 'Đã lưu vào sổ từ.');
+    announce(saved ? 'Đã lưu vào sổ từ.' : 'Đã bỏ lưu từ.');
   } else if (action === 'edit') {
-    personalForm(id || '');
+    if (requireAccount()) personalForm(id || '');
   } else if (action === 'remove' && word?.personal) {
-    memory.personal = memory.personal.filter((item) => item.id !== id);
-    delete memory.marks[id];
-    saveProgress();
+    if (!requireAccount()) return;
+    button.disabled = true;
+    const committed = await changeProgress(session => session.updateWord(id, (marks, personal) => {
+      delete personal[id];
+      delete marks[id];
+    }));
+    button.disabled = false;
+    if (!committed || !button.isConnected) return;
     openView('saved');
     announce('Đã xóa từ khỏi sổ.');
   } else if (action === 'more') {
@@ -654,11 +760,12 @@ panel.addEventListener('change', (event) => {
   if (current) handlePracticeChange(event, practiceContext());
 });
 
-panel.addEventListener('submit', (event) => {
+panel.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.target;
   if (!current) return;
   if (form.id !== 'study-personal') return void submitPractice(form, practiceContext());
+  if (!requireAccount()) return;
   const data = Object.fromEntries([...new FormData(form)].map(([key,value]) => [key,value.trim()]));
   if (!/\p{Script=Han}/u.test(data.hanzi) || !data.pinyin || !data.meaning) {
     announce('Hãy nhập chữ Hán, pinyin và nghĩa.');
@@ -673,14 +780,34 @@ panel.addEventListener('submit', (event) => {
   const example = !data.example ? null : data.example === match?.example?.zh
     ? match.example : { zh: data.example };
   const word = { ...data, id, personal: true, example, audioSrc: match?.audio || '' };
-  const position = memory.personal.findIndex((item) => item.id === id);
-  if (position < 0) memory.personal.push(word);
-  else memory.personal[position] = word;
-  memory.marks[id] = { ...memory.marks[id], word, due: Date.now() };
-  saveProgress();
+  const submit = form.querySelector('[type="submit"]');
+  if (submit.disabled) return;
+  submit.disabled = true;
+  const committed = await changeProgress(session => session.updateWord(id, (marks, personal) => {
+    personal[id] = word;
+    marks[id] = { ...marks[id], word, due: Date.now() };
+  }));
+  submit.disabled = false;
+  if (!committed || !form.isConnected) return;
   openView('saved');
   announce('Đã lưu từ cá nhân.');
 });
 
-picker.addEventListener('change', () => void loadLesson(Number(picker.value)));
+picker.addEventListener('change', () => {
+  selectedLesson = Number(picker.value);
+  void loadLesson(selectedLesson);
+});
+function watchStudyAuth() {
+  const firebase = window.CCFirebase;
+  let observedUid;
+  onAuthStateChanged(firebase.auth, user => {
+    const uid = user?.uid || null;
+    if (observedUid === uid) return;
+    if (observedUid !== undefined) selectedLesson = undefined;
+    observedUid = uid;
+    void loadAccount(user);
+  });
+}
+if (window.CCFirebase) watchStudyAuth();
+else window.addEventListener('firebase-ready', watchStudyAuth, { once: true });
 start().catch(() => { panel.innerHTML = '<p class="study-card">Không tải được danh mục HSK 6 tập 2. Hãy tải lại trang để thử lại.</p>'; });
