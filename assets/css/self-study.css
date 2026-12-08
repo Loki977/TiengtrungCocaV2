@@ -88,7 +88,7 @@ html[data-theme="dark"] .study {
 .study-heading { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px; }
 .study-heading h2 { font-size: clamp(1.25rem,2.5vw,1.9rem); line-height: 1.2; font-weight: 800; letter-spacing: -.025em; }
 .study input, .study select, .study textarea { background: var(--surface); border: 1px solid var(--line); border-radius: 9px; min-height: 42px; padding: 8px 10px; }
-.study input, .study textarea { max-width: 100%; }
+.study input, .study select, .study textarea { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .study textarea { resize: vertical; }
 .study-btn { display: inline-flex; min-height: 42px; align-items: center; justify-content: center; gap: 7px; padding: 7px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; color: var(--ink); font-weight: 700 !important; font-size: .87rem !important; text-decoration: none; text-align: center; }
 .study-btn:hover, .study-btn[aria-pressed="true"] { background: var(--tint); }
@@ -98,9 +98,9 @@ html[data-theme="dark"] .study {
 .study-btn--icon { width: 44px; flex: 0 0 44px; padding: 0; font-size: 1.2rem !important; }
 .study :is(button,a)>svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .study-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.study-stack { display: grid; gap: 10px; }
-.study-stack label, .study-form label { display: grid; gap: 4px; font-size: .89rem; font-weight: 650; }
-.study-form { display: grid; gap: 10px; }
+.study-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.study-stack label, .study-form label { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 4px; font-size: .89rem; font-weight: 650; }
+.study-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .study-form :is(button, a) { justify-self: start; }
 
 .study-words { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; align-items: start; }
