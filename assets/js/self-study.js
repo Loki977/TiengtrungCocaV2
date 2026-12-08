@@ -1,4 +1,4 @@
-import { renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=practice-3';
+import { renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=practice-4';
 
 const $ = (selector) => document.querySelector(selector);
 const panel = $('#study-panel');
@@ -102,11 +102,11 @@ async function changeProgress(write) {
 
 async function loadAccount(user) {
   const session = user ? createAccount(window.CCFirebase, user.uid) : null;
+  if (account !== undefined) resetPracticeAccount();
   account = session;
   accountPhase = session ? 'loading' : 'guest';
   memory = emptyProgress();
   showTranslation = !camVolume;
-  resetPracticeAccount();
   clearTimeout(personalLookup?.timer);
   personalLookup = null;
   stopAudio();
@@ -273,7 +273,7 @@ function dueWords() {
 }
 
 export async function rateWord(word, remembered) {
-  if (accountPhase === 'guest') return true;
+  if (!account) return true;
   return changeProgress(session => session.updateWord(word.id, (marks) => {
     const former = marks[word.id] || {};
     const streak = remembered ? Math.min((former.streak || 0) + 1, 5) : 0;
