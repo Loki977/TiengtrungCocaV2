@@ -147,6 +147,25 @@ html[data-theme="dark"] .study {
     background: var(--cc-shell-surface-strong);
   }
 
+  body:has(#self-study) > .cc-shell {
+    inset: 0 0 0 auto;
+    border-right: 0;
+    border-left: 1px solid var(--cc-shell-border);
+  }
+
+  body:has(#self-study) > .cc-shell:not(.is-expanded) {
+    transform: translateX(104%);
+  }
+
+  body:has(#self-study) .cc-shell__inner {
+    padding-top: calc(12px + env(safe-area-inset-top, 0px));
+    padding-right: calc(10px + env(safe-area-inset-right, 0px));
+  }
+
+  body:has(#self-study) .cc-shell__top { justify-content: space-between; }
+  body:has(#self-study) .cc-shell__menu { order: 1; }
+  .study-bar > .cc-shell-mobile-toggle[aria-expanded="true"] { visibility: hidden; }
+
   .study-grid { grid-template-columns: minmax(0,1fr); gap: 14px; }
   .study-sidebar { position: static; max-block-size: none; overflow: visible; margin: 0; padding: 0; }
   .study-mobile-ready { --dock-space: calc(58px + env(safe-area-inset-bottom, 0px)); padding-bottom: calc(var(--dock-space) + 20px); }

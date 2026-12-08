@@ -370,7 +370,13 @@
     document.body.classList.toggle('cc-shell-expanded', next && !mobile);
     document.body.classList.toggle('cc-shell-mobile-open', next && mobile);
     scrim.classList.toggle('is-visible', next && mobile);
-    shell.querySelector('.cc-shell__menu')?.setAttribute('aria-expanded', String(next));
+    const shellMenu = shell.querySelector('.cc-shell__menu');
+    shellMenu?.setAttribute('aria-expanded', String(next));
+    if (shellMenu && mobileToggle.parentElement !== document.body) {
+      const closeMobileMenu = mobile && next;
+      shellMenu.setAttribute('aria-label', closeMobileMenu ? 'Đóng menu tài khoản' : 'Mở rộng menu');
+      shellMenu.innerHTML = svg(closeMobileMenu ? 'close' : 'menu');
+    }
     mobileToggle.setAttribute('aria-expanded', String(next));
     mobileToggle.setAttribute('aria-label', next ? 'Đóng menu tài khoản' : 'Mở menu tài khoản');
     mobileToggle.innerHTML = svg(next ? 'close' : 'menu');
@@ -778,7 +784,10 @@
   }
 
   function bindShell() {
-    shell.querySelector('.cc-shell__menu').addEventListener('click', () => setExpanded(!shell.classList.contains('is-expanded'), { focusOrigin: document.activeElement }));
+    shell.querySelector('.cc-shell__menu').addEventListener('click', (event) => {
+      event.stopPropagation();
+      setExpanded(!shell.classList.contains('is-expanded'), { focusOrigin: document.activeElement });
+    });
     mobileToggle.addEventListener('click', () => setExpanded(!shell.classList.contains('is-expanded'), { focusOrigin: mobileToggle, focusFirst: true }));
     scrim.addEventListener('click', () => setExpanded(false));
 
