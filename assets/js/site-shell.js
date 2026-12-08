@@ -362,23 +362,25 @@
 
   function setExpanded(expanded, options = {}) {
     const next = Boolean(expanded);
+    const mobile = isMobile();
+    const focusOptions = { preventScroll: mobile };
     shell.classList.toggle('is-expanded', next);
-    document.body.classList.toggle('cc-shell-expanded', next && !isMobile());
-    document.body.classList.toggle('cc-shell-mobile-open', next && isMobile());
-    scrim.classList.toggle('is-visible', next && isMobile());
+    document.body.classList.toggle('cc-shell-expanded', next && !mobile);
+    document.body.classList.toggle('cc-shell-mobile-open', next && mobile);
+    scrim.classList.toggle('is-visible', next && mobile);
     shell.querySelector('.cc-shell__menu')?.setAttribute('aria-expanded', String(next));
     mobileToggle.setAttribute('aria-expanded', String(next));
     mobileToggle.setAttribute('aria-label', next ? 'Đóng menu tài khoản' : 'Mở menu tài khoản');
     mobileToggle.innerHTML = svg(next ? 'close' : 'menu');
-    shell.toggleAttribute('inert', isMobile() && !next);
-    shell.setAttribute('aria-hidden', String(isMobile() && !next));
+    shell.toggleAttribute('inert', mobile && !next);
+    shell.setAttribute('aria-hidden', String(mobile && !next));
 
     if (next) {
       lastFocusedElement = options.focusOrigin || document.activeElement;
-      if (options.focusFirst) shell.querySelector('.cc-shell__link')?.focus();
+      if (options.focusFirst) shell.querySelector('.cc-shell__link')?.focus(focusOptions);
     } else {
       closeSettings(false);
-      if (options.restoreFocus !== false) lastFocusedElement?.focus?.();
+      if (options.restoreFocus !== false) lastFocusedElement?.focus?.(focusOptions);
     }
   }
 

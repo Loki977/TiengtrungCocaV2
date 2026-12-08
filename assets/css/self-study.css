@@ -130,6 +130,17 @@ html[data-theme="dark"] .study {
 /* Keep the lesson itself as the only scrollable surface while reading on a phone. */
 .study-dock, .study-sheet:not([open]) { display: none; }
 @media (max-width: 899px) {
+  body.cc-shell-ready:has(#self-study) {
+    padding-top: calc(68px + env(safe-area-inset-top, 0px));
+  }
+
+  body.cc-shell-ready:has(#self-study) > .cc-shell-mobile-toggle {
+    position: fixed;
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    left: calc(10px + env(safe-area-inset-left, 0px));
+    background: var(--cc-shell-surface-strong);
+  }
+
   .study-grid { grid-template-columns: minmax(0,1fr); gap: 14px; }
   .study-sidebar { position: static; max-block-size: none; overflow: visible; margin: 0; padding: 0; }
   .study-mobile-ready { --dock-space: calc(58px + env(safe-area-inset-bottom, 0px)); padding-bottom: calc(var(--dock-space) + 20px); }
@@ -171,9 +182,9 @@ html[data-theme="dark"] .study {
   .study-mobile-ready[data-keyboard] .study-dock { display: none; }
 }
 @media (max-width: 550px) {
-  body.cc-shell-ready:has(.study) { padding-top: 6px; }
+  body.cc-shell-ready:has(#self-study) { padding-top: calc(6px + env(safe-area-inset-top, 0px)); }
   body.cc-shell-ready main.study { padding-top: 0; }
-  .study-bar { min-height: 61px; padding-inline-start: 56px; gap: 7px; }
+  .study-bar { min-height: 61px; padding-inline-start: calc(56px + env(safe-area-inset-left, 0px)); gap: 7px; }
   .study-hero { grid-template-columns: 1fr; min-height: 0; }
   .study-hero__art { display: none; }
   .study-hero__body { padding: 18px; }
