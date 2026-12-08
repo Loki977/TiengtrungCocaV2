@@ -49,7 +49,9 @@ assert.match(read('assets/js/site-shell.js'), /href: 'tu-hoc\.html'/);
 assert.ok(indexHtml.includes('href="xathu-go-phim.html"'));
 assert.ok(indexHtml.includes('class="village-card card-challenge" href="challenge.html"'));
 assert.doesNotMatch(indexHtml, /assets\/images\/home\/h2\.mp4|quick-menu\.js/);
-assert.ok(indexHtml.includes('riverside-small.webp'), 'Phones should receive the smaller map image');
+assert.doesNotMatch(indexHtml, /<img[^>]*src="[^"]*riverside/, 'Mobile shortcuts should not download the map');
+assert.match(indexHtml, /rel="preload"[^>]*riverside\.webp[^>]*media="\(min-width: 900px\)"/);
+assert.equal((villageStops.match(/class="stop-hint"/g) || []).length, 4);
 assert.ok(indexHtml.includes('data-placement-direct'));
 
 const shell = read('assets/js/site-shell.js');

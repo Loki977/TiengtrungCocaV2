@@ -22,7 +22,8 @@
     <link rel="stylesheet" href="assets/css/app-shell.css?v=9" />
     <link rel="stylesheet" href="assets/css/hsk-placement-invite.css" />
     <script src="assets/js/dark-mode.js"></script>
-    <link rel="stylesheet" href="assets/css/home-village.css?v=5">
+    <link rel="preload" as="image" href="assets/images/home/village/riverside.webp" media="(min-width: 900px)" fetchpriority="high">
+    <link rel="stylesheet" href="assets/css/home-village.css?v=mobile-destinations-1">
     <script defer src="assets/js/home-village.js?v=2"></script>
     <script type="module" src="assets/js/install-app.js?v=1"></script>
   </head>
@@ -44,18 +45,31 @@
         <h1>Hôm nay mình học gì?<i aria-hidden="true"></i></h1>
         <p>Học tiếng Trung mỗi ngày cùng <strong>Cam&amp;Coca</strong></p>
       </header>
-      <section class="village-map" aria-label="Khám phá khu phố học tiếng Trung">
+      <section class="village-map" aria-label="Khu học tập">
         <div class="village-viewport" id="village-viewport">
           <div class="village-scene">
-            <picture>
-              <source media="(max-width: 680px)" srcset="assets/images/home/village/riverside-small.webp">
-              <img class="village-landscape" src="assets/images/home/village/riverside.webp" alt="Coca đeo ba lô đi dọc bờ kênh, qua các hiệu sách và cầu đá." width="1600" height="624" fetchpriority="high">
-            </picture>
-            <nav class="village-stops" aria-label="Điểm đến trên bản đồ">
-              <a class="village-stop stop-course" href="hsk.html">Khóa học HSK</a>
-              <a class="village-stop stop-writing" href="hsk-writing.html">Luyện viết</a>
-              <a class="village-stop stop-library" href="vocabulary.html">Tàng Thư Các</a>
-              <a class="village-stop stop-exam" href="ThiThu.html">Thi thử</a>
+            <div class="village-landscape" role="img" aria-label="Coca đeo ba lô đi dọc bờ kênh, qua các hiệu sách và cầu đá."></div>
+            <nav class="village-stops" aria-label="Chọn hoạt động học">
+              <a class="village-stop stop-course" href="hsk.html">
+                <svg class="stop-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"></path><path d="M4 5.5v16M8 7h7"></path></svg>
+                <span class="stop-title">Khóa học HSK</span>
+                <span class="stop-hint">Học theo cấp độ</span>
+              </a>
+              <a class="village-stop stop-writing" href="hsk-writing.html">
+                <svg class="stop-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 20 4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10z"></path><path d="m14 7 3 3M4 20h6"></path></svg>
+                <span class="stop-title">Luyện viết</span>
+                <span class="stop-hint">Rèn nét chữ Hán</span>
+              </a>
+              <a class="village-stop stop-library" href="vocabulary.html">
+                <svg class="stop-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16M6 20V9h12v11M4 9h16M8 9V5h8v4M9 13h2M13 13h2M9 16h2M13 16h2"></path></svg>
+                <span class="stop-title">Tàng Thư Các</span>
+                <span class="stop-hint">Tra từ và ngữ pháp</span>
+              </a>
+              <a class="village-stop stop-exam" href="ThiThu.html">
+                <svg class="stop-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18H5zM8 7h8M8 11h8M8 15h5"></path><path d="m15 16 1.5 1.5L20 14"></path></svg>
+                <span class="stop-title">Thi thử</span>
+                <span class="stop-hint">Làm đề HSK</span>
+              </a>
             </nav>
           </div>
         </div>

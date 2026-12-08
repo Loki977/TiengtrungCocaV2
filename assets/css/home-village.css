@@ -51,7 +51,10 @@
 .village-viewport { width: 100%; overflow: clip; aspect-ratio: 2.62; }
 .village-viewport[data-zoomed] { overflow: auto; scrollbar-width: thin; scrollbar-color: #49714e #e8edda; overscroll-behavior-x: contain; }
 .village-scene { position: relative; width: var(--scene-size,100%); height: var(--scene-size,100%); }
-.village-landscape { display: block; width: 100%; height: 100%; object-fit: cover; }
+.stop-symbol, .stop-hint { display: none; }
+@media (min-width: 900px) {
+  .village-landscape { width: 100%; height: 100%; background: url("../images/home/village/riverside.webp") center / cover no-repeat; }
+}
 .village-stop {
   position: absolute; transform: translate(-50%,-50%); display: flex; align-items: center; gap: .4em; min-height: 44px;
   padding: .17em .7em; border-radius: 12px; border: 2px solid #563b24;
@@ -155,24 +158,54 @@
   .village-home .cc-shell__menu { position: absolute; left: 0; top: 0; }
   .village-intro { padding-block: 20px; }
   .village-intro::after { width: 26%; }
+  .village-map { overflow: visible; border: 0; border-radius: 0; background: transparent; }
+  .village-landscape, .village-controls { display: none; }
+  .village-viewport, .village-viewport[data-zoomed], .village-scene {
+    width: 100%; height: auto; aspect-ratio: auto; overflow: visible;
+  }
+  .village-stops { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
+  .village-stop {
+    --tile: #14583c; --title: #fffdf6; --detail: #d6ecdc; --icon: #eeffe8; --chip: #ffffff20;
+    position: relative; inset: auto; transform: none; min-width: 0; min-height: 122px;
+    display: grid; grid-template-rows: 1fr auto auto; align-items: start; justify-items: start; gap: 0;
+    padding: 13px 14px; border: 1px solid color-mix(in srgb, var(--title) 12%, transparent);
+    border-radius: 18px; box-shadow: none; white-space: normal; overflow-wrap: anywhere;
+    background: var(--tile); color: var(--title) !important;
+    font: 750 clamp(1.04rem, 4.7vw, 1.27rem)/1.16 var(--round);
+  }
+  .stop-writing { --tile: #f8e7dc; --title: #582e29; --detail: #785044; --icon: #8e4837; --chip: #efcdbb; }
+  .stop-library { --tile: #f7edcb; --title: #503e1c; --detail: #705930; --icon: #836022; --chip: #efdea4; }
+  .stop-exam { --tile: #e2edf0; --title: #203f50; --detail: #455f6d; --icon: #365e72; --chip: #cadfe5; }
+  .dark-mode .stop-course { --tile: #215c43; }
+  .dark-mode .stop-writing { --tile: #48332e; --title: #ffeadc; --detail: #ead2c4; --icon: #ffd7be; --chip: #64453d; }
+  .dark-mode .stop-library { --tile: #433c29; --title: #fff1ca; --detail: #e3d5b4; --icon: #ffde95; --chip: #5b5034; }
+  .dark-mode .stop-exam { --tile: #253c47; --title: #e1f4fc; --detail: #c6dce5; --icon: #c9eafa; --chip: #384f5c; }
+  .village-stop .stop-symbol {
+    display: block; width: 36px; height: 36px; padding: 7px; margin-bottom: 12px;
+    border-radius: 11px; color: var(--icon); background: var(--chip);
+  }
+  .village-stop .stop-hint {
+    display: block; margin-top: 4px; color: var(--detail);
+    font: 500 .79rem/1.35 system-ui, sans-serif;
+  }
+  .village-stop::after { position: absolute; top: 21px; right: 15px; color: var(--detail); width: 7px; height: 7px; border-width: 1.7px 1.7px 0 0; }
+  .village-stop:hover { background: var(--tile); box-shadow: none; }
+  .village-stop:active { box-shadow: inset 0 0 0 2px var(--icon); }
+
+}
+@media (min-width: 600px) and (max-width: 899px) {
+  .village-stops { grid-template-columns: repeat(4, minmax(0,1fr)); }
 }
 @media (max-width: 680px) {
   .village-intro h1 { font-size: clamp(1.9rem,7.6vw,3rem); }
   .village-intro p { font-size: clamp(.97rem,3.7vw,1.18rem); }
   .village-intro::after { width: 19%; opacity: .55; }
-  .village-map { border-width: 2px; }
-  .village-viewport { aspect-ratio: 2.33; min-height: 148px; }
-  .village-landscape { object-fit: fill; }
-  .village-stop { min-height: 44px; font-size: clamp(.78rem,3.35vw,1rem); border-width: 1px; padding-inline: .45em; gap: .15em; }
-  .stop-course { left: 19%; top: 48%; }
-  .stop-writing { left: 51%; top: 61%; }
-  .stop-library { left: 64%; top: max(26px, 13%); }
-  .stop-exam { left: 87%; top: 28%; }
-  .village-controls { display: flex; right: 5px; bottom: 5px; }
-  .village-controls button { width: 44px; height: 44px; }
-  .village-actions { gap: 6px; }
-  .village-actions a { font-size: clamp(.88rem,3.7vw,1.05rem); padding: 8px; flex: 1; }
-  .village-actions .village-install { margin-top: 3px; }
+  .village-actions { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
+  .village-actions a { padding: 8px; font-size: .98rem; }
+  .village-actions .village-install {
+    grid-column: 1 / -1; justify-self: center; min-height: 44px; padding: 4px 10px;
+    background: transparent; border-color: transparent; font-size: .9rem; text-decoration: underline; text-underline-offset: 3px;
+  }
   .village-main h2 { font-size: clamp(1.6rem,6.6vw,2rem); }
   .village-cards { grid-template-columns: 1fr; gap: 9px; }
   .village-card { min-height: 80px; }
