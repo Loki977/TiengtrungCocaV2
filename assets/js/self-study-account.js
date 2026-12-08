@@ -42,6 +42,7 @@ export function studyAccount(firebase, uid) {
     const progress = emptyProgress();
     progress.last = documents.get(metaName)?.last;
     progress.lastByBook = documents.get(metaName)?.lastByBook || {};
+    progress.lessons = documents.get(metaName)?.lessons || {};
     for (const name of wordDocuments) {
       const stored = documents.get(name);
       Object.assign(progress.marks, stored?.marks);
@@ -77,6 +78,12 @@ export function studyAccount(firebase, uid) {
       return update([metaName], ([meta]) => {
         if (!book) meta.last = last;
         else meta.lastByBook = { ...meta.lastByBook, [book]: last };
+      });
+    },
+    updateLesson(key, change) {
+      return update([metaName], ([meta]) => {
+        meta.lessons ||= {};
+        meta.lessons[key] = change(meta.lessons[key] || {});
       });
     },
     updateWord(id, change) {

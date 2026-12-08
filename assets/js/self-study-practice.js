@@ -1,4 +1,4 @@
-import { audioButton, escapeHtml as e, getGrammar, rateWord, simplify } from './self-study.js?v=practice-4';
+import { audioButton, escapeHtml as e, getGrammar, rateWord, simplify } from './self-study.js?v=lesson-path-1';
 
 const modes = { quiz: 'Kiểm tra từ', write: 'Đặt câu', exercises: 'Bài tập theo bài' };
 let mode = 'quiz';
@@ -35,6 +35,9 @@ function button(label, action, extra = '') {
 }
 
 export function renderPractice(ctx) {
+  if (quiz?.final && mode === 'quiz') {
+    return '<header class="study-heading"><h2>Kiểm tra cuối bài</h2></header>' + renderQuiz(ctx);
+  }
   return `<header class="study-heading"><h2>Bài tập</h2></header>
     <nav class="study-row" aria-label="Dạng bài tập">${Object.entries(modes).map(([key,label]) =>
     button(label, 'practice-tab', `data-tab="${key}" aria-pressed="${key === mode}"`)).join('')}</nav>
@@ -89,7 +92,7 @@ function renderQuiz(ctx) {
       <strong>${answer.correct ? 'Chính xác!' : 'Cần ôn lại'}</strong>
       <p><span lang="zh-CN">${e(word.hanzi)}</span> · ${e(word.pinyin)} · ${e(word.meaning)}</p></div>
       <div class="study-row">${button(quiz.position + 1 === quiz.items.length ? 'Xem kết quả →' : 'Từ tiếp theo →', 'next-quiz')}</div>` : ''}
-    ${button('Kết thúc lượt này', 'new-quiz')}
+    ${button(quiz.final ? 'Thoát kiểm tra' : 'Kết thúc lượt này', 'new-quiz')}
     </section>`;
 }
 
@@ -104,6 +107,12 @@ function startQuiz(words, type, pool) {
       }
       return { word, choices: shuffle([word.meaning, ...[...options.values()].slice(0, 3)]) };
     }) };
+}
+
+export function startFinalQuiz(words) {
+  resetPractice('quiz');
+  startQuiz(shuffle(words).slice(0, 10), 'meaning', words);
+  quiz.final = true;
 }
 
 async function answerQuiz(input, ctx) {
@@ -127,7 +136,23 @@ async function answerQuiz(input, ctx) {
 
 const focus = (selector) => document.querySelector('#study-panel ' + selector)?.focus();
 
-function nextQuestion(ctx) {
+async function nextQuestion(ctx) {
+  if (quiz.final && quiz.position + 1 === quiz.items.length) {
+    const active = quiz;
+    if (active.saving) return;
+    active.saving = true;
+    const saved = await ctx.finishFinal(active.correct, active.items.length, active.missed);
+    active.saving = false;
+    if (quiz !== active) return;
+    if (saved) {
+      quiz = null;
+      ctx.open('result');
+    } else {
+      ctx.render();
+      focus('[data-action="next-quiz"]');
+    }
+    return;
+  }
   quiz.position++;
   quiz.feedback = null;
   ctx.render();

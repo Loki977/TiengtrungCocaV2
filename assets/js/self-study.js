@@ -1,8 +1,8 @@
-import { renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=practice-4';
+import { startFinalQuiz, renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=lesson-path-1';
 
 const $ = (selector) => document.querySelector(selector);
 const panel = $('#study-panel');
-const picker = $('#study-lesson');
+const catalog = $('#study-catalog');
 const pageSize = 12;
 const cache = new Map();
 const emptyProgress = () => ({ personal: [], marks: {} });
@@ -25,7 +25,7 @@ if (camVolume) {
     `<a href="tu-hoc.html?bo=cam&amp;tap=${volume}" ${volume === camVolume ? 'aria-current="page"' : ''}>Hán ngữ ${volume}</a>`).join('');
 }
 
-let selectedLesson = Number(initialParams.get('bai')) || undefined;
+const selectedLesson = Number(initialParams.get('bai')) || undefined;
 let index;
 let annotations = {};
 let supplements = {};
@@ -120,12 +120,8 @@ async function loadAccount(user) {
     refreshReviewWords();
     accountPhase = 'ready';
     updateAccountStatus();
-    if (index && !selectedLesson && lastLesson() && current?.lessonId !== lastLesson()) {
-      await loadLesson(lastLesson());
-    } else {
-      if (current) render();
-      if (current && selectedLesson) void rememberLesson(current.lessonId);
-    }
+    render();
+    if (current) void rememberLesson(current.lessonId);
   } catch {
     if (account !== session) return;
     accountPhase = 'error';
@@ -137,6 +133,114 @@ async function loadAccount(user) {
 function rememberLesson(id) {
   if (accountPhase !== 'ready' || lastLesson() === id) return;
   return changeProgress(session => session.rememberLesson(id, book));
+}
+
+function lessonUrl(id, section) {
+  const url = new URL('tu-hoc.html', location.href);
+  if (camVolume) {
+    url.searchParams.set('bo', 'cam');
+    url.searchParams.set('tap', camVolume);
+  }
+  if (id) url.searchParams.set('bai', id);
+  if (section) url.searchParams.set('muc', section);
+  return url.pathname + url.search;
+}
+
+function recordKey(id) { return (book || 'hsk6') + '-' + id; }
+
+function lessonRecord(id) {
+  const key = recordKey(id);
+  if (account) return memory.lessons?.[key] || {};
+  try { return JSON.parse(localStorage.getItem('cc-study-guest-' + key)) || {}; }
+  catch { return {}; }
+}
+
+async function updateLessonRecord(change) {
+  const key = recordKey(current.lessonId);
+  if (account) return changeProgress(session => session.updateLesson(key, change));
+  if (accountPhase === 'checking' || window.CCFirebase?.auth?.currentUser) {
+    announce('Đang kết nối tài khoản. Vui lòng thử lại sau ít giây.');
+    return false;
+  }
+  try {
+    localStorage.setItem('cc-study-guest-' + key, JSON.stringify(change(lessonRecord(current.lessonId))));
+    renderMilestones();
+    return true;
+  } catch {
+    announce('Trình duyệt chưa lưu được tiến độ. Hãy kiểm tra quyền lưu trữ rồi thử lại.');
+    return false;
+  }
+}
+
+const stepCount = record => [record.words, record.passage, record.result].filter(Boolean).length;
+const examScore = result => Math.round(100 * result.correct / result.total);
+
+function renderCatalog() {
+  const records = index.map(item => lessonRecord(item.lessonId));
+  const done = records.filter(record => stepCount(record) === 3).length;
+  const continuing = index.find((item, i) => item.lessonId === lastLesson() && !records[i].result)
+    || index.find((item, i) => stepCount(records[i]) > 0 && !records[i].result)
+    || index.find((item, i) => !records[i].result);
+  const destination = (id, record) => lessonUrl(id, record.result ? 'result' : record.words && !record.passage ? 'passage' : undefined);
+  const cards = index.map((item, i) => {
+    const record = records[i];
+    const steps = stepCount(record);
+    const title = supplements[item.lessonId]?.viTitle || item.title?.split(' - ')[1];
+    return `<li><a class="study-path-card" href="${e(destination(item.lessonId, record))}" data-state="${steps === 3 ? 'done' : steps ? 'active' : 'new'}">
+      <span class="study-node">${item.lessonId}</span><div class="study-path-body">
+      <span class="study-path-meta">Bài ${item.lessonId} · ${steps === 3 ? 'Đã hoàn thành' : steps ? 'Đang học' : 'Chưa học'}</span>
+      <strong lang="zh-CN">${e(supplements[item.lessonId]?.hanzi || item.chineseTitle)}</strong>
+      ${title ? `<span>${e(title)}</span>` : ''}
+      <progress aria-label="Tiến độ bài ${item.lessonId}" value="${steps}" max="3"></progress>
+      <small>${steps}/3 phần${record.result ? ' · ' + examScore(record.result) + '/100 điểm' : ''}</small></div>
+      <span aria-hidden="true">›</span></a></li>`;
+  }).join('');
+  catalog.innerHTML = `<header class="study-path-head"><div><p class="study-path-meta">${camVolume ? 'Giáo trình của Cam' : 'Tự học HSK'}</p>
+    <h1>${camVolume ? 'Hán ngữ ' + camVolume : 'HSK 6 · Tập 2'}</h1><p>${done}/${index.length} bài đã hoàn thành</p></div>
+    ${continuing ? `<a class="study-btn study-btn--primary" href="${e(destination(continuing.lessonId, lessonRecord(continuing.lessonId)))}">Vào bài ${continuing.lessonId} →</a>` : ''}</header>
+    <h2 class="study-path-title">Mục lục bài học</h2><ol class="study-path-list">${cards}</ol>`;
+}
+
+function renderMilestones() {
+  const record = lessonRecord(current.lessonId);
+  const steps = stepCount(record);
+  const examReady = record.words && record.passage;
+  $('#study-milestones').innerHTML = `<div class="study-stage-head"><strong>Tiến độ bài ${current.lessonId}</strong><span>${steps}/3 phần</span></div>
+    <progress aria-label="Tiến độ toàn bài" value="${steps}" max="3"></progress>
+    <div class="study-row"><button type="button" class="study-btn" data-go="words">${record.words ? '✓' : '1.'} Ôn từ mới</button>
+    <button type="button" class="study-btn" data-go="passage">${record.passage ? '✓' : '2.'} Đọc bài khóa</button>
+    ${record.result ? `<button type="button" class="study-btn" data-go="result">✓ Kết quả · ${examScore(record.result)}/100</button>` :
+      `<button type="button" class="study-btn" data-action="start-final" ${examReady ? '' : 'disabled'}>3. Kiểm tra cuối bài</button>`}</div>
+    ${examReady ? '' : '<small>Hoàn tất ôn từ và đọc bài khóa để mở kiểm tra cuối bài.</small>'}`;
+}
+
+function beginFinal() {
+  const record = lessonRecord(current.lessonId);
+  if (!record.words || !record.passage) return;
+  startFinalQuiz(current.words);
+  openView('practice');
+}
+
+async function finishFinal(correct, total, missed) {
+  const result = { correct, total, missed: missed.map(word => word.id) };
+  return updateLessonRecord(record => ({ ...record, result, best: Math.max(record.best || 0, examScore(result)) }));
+}
+
+function renderResult() {
+  const record = lessonRecord(current.lessonId);
+  if (!record.result) {
+    panel.innerHTML = '<p class="study-card">Kết quả sẽ xuất hiện khi bạn hoàn thành kiểm tra cuối bài.</p>';
+    return;
+  }
+  const { correct, total, missed } = record.result;
+  const next = index[index.findIndex(item => item.lessonId === current.lessonId) + 1];
+  const review = current.words.filter(word => missed.includes(word.id));
+  panel.innerHTML = `<section class="study-card study-result"><p class="study-path-meta">Đã hoàn thành bài ${current.lessonId}</p>
+    <h2>Kết quả cuối bài</h2><p class="study-score">${examScore(record.result)}<small>/100 điểm</small></p>
+    <p>Đúng ${correct}/${total} câu · Điểm cao nhất ${record.best}/100</p>
+    ${review.length ? `<h3>Từ cần ôn lại</h3><ul>${review.map(word => `<li><b lang="zh-CN">${e(word.hanzi)}</b> · ${e(word.meaning)}</li>`).join('')}</ul>` : '<p>Bạn đã trả lời đúng tất cả các câu.</p>'}
+    <div class="study-row"><a class="study-btn study-btn--primary" href="${e(lessonUrl(next?.lessonId))}">${next ? 'Sang bài ' + next.lessonId : 'Về mục lục'} →</a>
+    <button type="button" class="study-btn" data-action="start-final">Làm lại</button></div></section>`;
 }
 
 function announce(message) {
@@ -204,18 +308,21 @@ async function start() {
   ]);
   if (!camVolume) index = index.filter((item) => item.lessonId >= 21 && item.lessonId <= 40);
   refreshReviewWords();
-  picker.innerHTML = index.map((item) => `<option value="${item.lessonId}">${item.lessonId} · ${e(supplements[item.lessonId]?.hanzi || item.chineseTitle)}</option>`).join('');
-  picker.disabled = false;
-  const linked = Number(initialParams.get('bai'));
-  await loadLesson(index.find((x) => x.lessonId === (linked || lastLesson()))?.lessonId || index[0].lessonId);
+  const linked = selectedLesson;
+  if (!index.some(item => item.lessonId === linked)) return renderCatalog();
+  catalog.hidden = true;
+  $('#study-back').href = lessonUrl();
+  $('[data-catalog-link]').href = lessonUrl();
+  $('#study-lesson-page').hidden = false;
+  await loadLesson(linked);
   const section = initialParams.get('muc');
-  if (current?.lessonId === linked && ['words', 'extra', 'passage', 'grammar', 'practice'].includes(section)) {
+  if (current?.lessonId === linked && ['words', 'extra', 'passage', 'grammar', 'practice','result'].includes(section)) {
     if (section === 'practice') resetPractice('exercises');
     openView(section, false);
     const term = initialParams.get('q')?.slice(0, 100);
     if (term && ['words', 'extra'].includes(section)) {
       query = term;
-      renderWords();
+      render();
     }
   }
 }
@@ -226,7 +333,6 @@ async function loadLesson(id) {
   const request = ++loadRequest;
   stopAudio();
   current = null;
-  picker.value = id;
   $('[data-go="quiz"]').disabled = true;
   panel.innerHTML = '<p class="study-card" role="status">Đang tải bài học…</p>';
   try {
@@ -283,6 +389,7 @@ export async function rateWord(word, remembered) {
 }
 
 function renderProgress() {
+  renderMilestones();
   const learned = current.words.filter((word) => memory.marks[word.id]?.streak > 0).length;
   $('#study-progress-text').textContent = accountPhase === 'ready' ? `${learned}/${current.words.length} từ đã nhớ` : accountStatus();
   $('#study-progress').hidden = accountPhase !== 'ready';
@@ -607,15 +714,21 @@ function personalForm(id) {
   panel.querySelector('input').focus();
 }
 
-const practiceContext = () => ({ lesson: current, words: allWords(), lessonWords: lessonWords(), autoAdvance: Boolean(camVolume), open: openView, render });
+const practiceContext = () => ({ lesson: current, words: allWords(), lessonWords: lessonWords(), autoAdvance: Boolean(camVolume), finishFinal, open: openView, render });
 
 function render() {
+  if (index && !catalog.hidden) return renderCatalog();
   if (!current) return;
   renderProgress();
   if (['words','extra','saved','due'].includes(view)) renderWords();
   if (view === 'passage') renderPassage();
   if (view === 'grammar') void renderGrammar();
   if (view === 'practice') panel.innerHTML = renderPractice(practiceContext());
+  if (view === 'result') renderResult();
+  if (view === 'words' || view === 'passage') {
+    const label = view === 'words' ? 'Đã ôn từ · Sang bài khóa →' : 'Đã đọc bài khóa · Tiếp tục →';
+    panel.insertAdjacentHTML('beforeend', `<button type="button" class="study-btn study-btn--primary study-checkpoint" data-action="checkpoint" data-step="${view}">${label}</button>`);
+  }
 }
 
 const mobileLayout = window.matchMedia('(max-width: 899px)');
@@ -658,7 +771,7 @@ panel.addEventListener('focusin', syncKeyboard);
 panel.addEventListener('focusout', () => requestAnimationFrame(syncKeyboard));
 
 function openView(next, focus = true) {
-  if (!current || !['words','extra','passage','grammar','practice','saved','due','quiz'].includes(next)) return;
+  if (!current || !['words','extra','passage','grammar','practice','saved','due','quiz','result'].includes(next)) return;
   stopAudio();
   view = next === 'quiz' ? 'practice' : next;
   query = '';
@@ -707,8 +820,20 @@ $('#self-study').addEventListener('click', async (event) => {
     button.disabled = false;
     return;
   }
-  if (action === 'retry-lesson') return void loadLesson(Number(picker.value));
+  if (action === 'retry-lesson') return void loadLesson(selectedLesson);
   if (!current || !action) return;
+  if (action === 'checkpoint') {
+    const step = button.dataset.step;
+    button.disabled = true;
+    const saved = await updateLessonRecord(record => ({ ...record, [step]: true }));
+    button.disabled = false;
+    if (saved && view === step) {
+      if (step === 'passage' && lessonRecord(current.lessonId).words) beginFinal();
+      else openView(step === 'words' ? 'passage' : 'words');
+    }
+    return;
+  }
+  if (action === 'start-final') return beginFinal();
   const word = id ? allWords().find((x) => x.id === id) : null;
   if (action === 'notebook-audio') {
     if (personalLookup?.text) void play(button, [{
@@ -840,16 +965,12 @@ panel.addEventListener('submit', async (event) => {
   announce('Đã lưu từ cá nhân.');
 });
 
-picker.addEventListener('change', () => {
-  selectedLesson = Number(picker.value);
-  void loadLesson(selectedLesson);
-});
 async function watchStudyAuth() {
   const firebase = window.CCFirebase;
   try {
     const [{ onAuthStateChanged }, { readLegacyProgress, studyAccount }] = await Promise.all([
       import('https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js'),
-      import('./self-study-account.js?v=cam-books-1')
+      import('./self-study-account.js?v=lesson-path-1')
     ]);
     createAccount = studyAccount;
     legacy = readLegacyProgress();
@@ -857,7 +978,6 @@ async function watchStudyAuth() {
     onAuthStateChanged(firebase.auth, user => {
       const uid = user?.uid || null;
       if (observedUid === uid) return;
-      if (observedUid !== undefined) selectedLesson = undefined;
       observedUid = uid;
       void loadAccount(user);
     });
@@ -877,4 +997,16 @@ else window.addEventListener('firebase-ready', watchStudyAuth, { once: true });
 window.addEventListener('load', () => {
   if (!window.CCFirebase) showAccountConnectionError();
 }, { once: true });
-start().catch(() => { panel.innerHTML = '<p class="study-card">Không tải được danh mục giáo trình. Hãy tải lại trang để thử lại.</p>'; });
+window.addEventListener('pageshow', async event => {
+  if (!event.persisted || !index) return;
+  const session = account;
+  if (session && accountPhase === 'ready') {
+    try {
+      const progress = await session.load();
+      if (session !== account) return;
+      memory = progress;
+    } catch { return; }
+  }
+  render();
+});
+start().catch(() => { catalog.textContent = 'Không tải được danh mục giáo trình. Hãy tải lại trang để thử lại.'; });
