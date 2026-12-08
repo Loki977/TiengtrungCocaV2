@@ -334,7 +334,9 @@
 
     document.body.prepend(scrim);
     document.body.prepend(shell);
-    document.body.prepend(mobileToggle);
+    const mobileToggleTarget = document.querySelector('[data-cc-shell-mobile-toggle-target]');
+    if (mobileToggleTarget) mobileToggleTarget.append(mobileToggle);
+    else document.body.prepend(mobileToggle);
     document.body.classList.add('cc-shell-ready');
     settingsPanel = shell.querySelector('#ccShellSettings');
   }
