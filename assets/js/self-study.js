@@ -1,4 +1,4 @@
-import { renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=reading-layout-2';
+import { renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=practice-3';
 
 const $ = (selector) => document.querySelector(selector);
 const panel = $('#study-panel');
@@ -607,7 +607,7 @@ function personalForm(id) {
   panel.querySelector('input').focus();
 }
 
-const practiceContext = () => ({ lesson: current, words: allWords(), lessonWords: lessonWords(), open: openView, render });
+const practiceContext = () => ({ lesson: current, words: allWords(), lessonWords: lessonWords(), autoAdvance: Boolean(camVolume), open: openView, render });
 
 function render() {
   if (!current) return;

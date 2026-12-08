@@ -1,4 +1,4 @@
-import { audioButton, escapeHtml as e, getGrammar, rateWord, simplify } from './self-study.js?v=reading-layout-2';
+import { audioButton, escapeHtml as e, getGrammar, rateWord, simplify } from './self-study.js?v=practice-3';
 
 const modes = { quiz: 'Kiểm tra từ', write: 'Đặt câu', exercises: 'Bài tập theo bài' };
 let mode = 'quiz';
@@ -120,11 +120,19 @@ async function answerQuiz(input, ctx) {
   quiz.feedback = { correct, input };
   if (correct) quiz.correct++;
   else quiz.missed.push(word);
+  if (correct && ctx.autoAdvance) return nextQuestion(ctx);
   ctx.render();
   focus('[data-action="next-quiz"]');
 }
 
 const focus = (selector) => document.querySelector('#study-panel ' + selector)?.focus();
+
+function nextQuestion(ctx) {
+  quiz.position++;
+  quiz.feedback = null;
+  ctx.render();
+  focus(':is([name="answer"], [data-action="quiz-option"], [data-action="audio"], [data-action="retry-quiz"], [data-action="new-quiz"])');
+}
 
 function renderWriting({ words }) {
   const word = words.find((item) => item.id === selected) || words[0];
@@ -174,15 +182,18 @@ async function gradeSentence(form, ctx) {
   grades.delete(id);
   ctx.render();
   try {
-    const grammar = (await getGrammar(draft)).map((item) => ({
+    const grammar = (await getGrammar(draft).catch(() => [])).map((item) => ({
       title: item.title, pattern: item.pattern, explanation: item.explanation
     }));
     const response = await fetch('/api/self-study-grade', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ sentence: draft, word: word.hanzi, meaning: word.meaning, type: word.type, grammar })
     });
-    if (!response.ok) throw new Error(response.status === 429 ? 'Đã hết lượt chấm hôm nay.' : 'Chấm AI hiện chưa khả dụng.');
-    gradesForRequest(await response.json());
+    const result = await response.json().catch(() => null);
+    if (!response.ok || !Number.isInteger(result?.score)) {
+      throw new Error(result?.error?.message || 'Chưa nhận được điểm AI. Bạn có thể bấm Chấm câu để thử lại.');
+    }
+    gradesForRequest(result);
   } catch (err) {
     const hasTarget = simplify(draft).includes(simplify(word.hanzi));
     const base = hasTarget ? 'Đã thấy từ đích trong câu.' : 'Chưa thấy từ đích viết liền. Nếu đã tách từ theo cấu trúc, hãy đối chiếu ví dụ.';
@@ -241,10 +252,7 @@ export function handlePracticeAction(element, ctx) {
   } else if (action === 'quiz-option') {
     void answerQuiz(element.dataset.answer, ctx);
   } else if (action === 'next-quiz' && quiz?.feedback) {
-    quiz.position++;
-    quiz.feedback = null;
-    ctx.render();
-    focus('[name="answer"], [data-action="quiz-option"], [data-action="audio"], [data-action="retry-quiz"], [data-action="new-quiz"]');
+    nextQuestion(ctx);
   } else if (action === 'new-quiz' || action === 'retry-quiz') {
     if (action === 'retry-quiz' && quiz?.missed.length) startQuiz(quiz.missed, quiz.type, quiz.pool);
     else quiz = null;

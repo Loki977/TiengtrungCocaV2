@@ -1,4 +1,5 @@
 const { consumeDailyLimit } = require('./rate-limit');
+const { setTimeout: delay } = require('node:timers/promises');
 const { ChatApiError, assertSameOrigin, readJsonBody, sendJsonError,
   configuredApiKey, selectModel, extractResponseText } = require('./service');
 
@@ -65,7 +66,10 @@ function validate(req) {
 }
 
 function readGrade(response) {
-  const result = JSON.parse(extractResponseText(response));
+  let result;
+  try { result = JSON.parse(extractResponseText(response)); } catch {
+    throw new ChatApiError(502, 'AI chưa trả về đủ điểm. Vui lòng chấm lại.', 'invalid_grade');
+  }
   const summary = trim(result?.summary, 500);
   const rubric = result?.rubric;
   const scores = [rubric?.word, rubric?.grammar, rubric?.natural];
@@ -97,21 +101,34 @@ async function handleSelfStudyGrade(req, res) {
     const limit = await consumeDailyLimit(req, { limit: process.env.CHAT_DAILY_LIMIT });
     if (!limit.enforced) throw new ChatApiError(503, 'Chấm AI đang tạm gián đoạn.', 'limit_unavailable');
     const { primary } = selectModel(data.sentence);
-    const response = await fetch(
-      'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(primary) + ':generateContent',
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-        signal: AbortSignal.timeout(28_000),
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: instruction }] },
-          contents: [{ role: 'user', parts: [{ text: JSON.stringify(data) }] }],
-          generationConfig: { responseMimeType: 'application/json', responseSchema: schema }
-        })
+    const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(primary) + ':generateContent';
+    const body = JSON.stringify({
+      systemInstruction: { parts: [{ text: instruction }] },
+      contents: [{ role: 'user', parts: [{ text: JSON.stringify(data) }] }],
+      generationConfig: { responseMimeType: 'application/json', responseSchema: schema }
+    });
+    const signal = AbortSignal.timeout(28_000);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      let waitMs = 500;
+      try {
+        const response = await fetch(url, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body, signal
+        });
+        if (response.ok) return res.status(200).json(readGrade(await response.json()));
+        const retryAfter = Number(response.headers.get('retry-after'));
+        if (retryAfter > 0) waitMs = retryAfter * 1000;
+        if (response.status === 429 || response.status >= 500) {
+          throw new ChatApiError(503, 'Dịch vụ AI đang bận. Hãy thử chấm lại sau ít phút.', 'provider_busy');
+        }
+        throw new ChatApiError(502, 'Dịch vụ AI chưa xử lý được bài chấm.', 'provider_error');
+      } catch (error) {
+        if (signal.aborted) throw new ChatApiError(504, 'AI phản hồi quá lâu. Hãy thử chấm lại.', 'provider_timeout');
+        const failure = error instanceof ChatApiError ? error :
+          new ChatApiError(503, 'Kết nối với dịch vụ AI bị gián đoạn. Hãy thử chấm lại.', 'provider_connection');
+        if (attempt || waitMs > 2000 || failure.code === 'provider_error') throw failure;
+        await delay(waitMs);
       }
-    );
-    if (!response.ok) throw new ChatApiError(502, 'Dịch vụ chấm đang tạm gián đoạn.', 'provider_error');
-    return res.status(200).json(readGrade(await response.json()));
+    }
   } catch (error) {
     return sendJsonError(res, error);
   }
