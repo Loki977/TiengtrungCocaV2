@@ -1,4 +1,4 @@
-import { startFinalQuiz, renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=lesson-path-1';
+import { startFinalQuiz, renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=cam-review-1';
 
 const $ = (selector) => document.querySelector(selector);
 const panel = $('#study-panel');
@@ -185,7 +185,7 @@ function renderCatalog() {
   const cards = index.map((item, i) => {
     const record = records[i];
     const steps = stepCount(record);
-    const title = supplements[item.lessonId]?.viTitle || item.title?.split(' - ')[1];
+    const title = supplements[item.lessonId]?.viTitle || item.viTitle || item.title?.split(' - ')[1];
     return `<li><a class="study-path-card" href="${e(destination(item.lessonId, record))}" data-state="${steps === 3 ? 'done' : steps ? 'active' : 'new'}">
       <span class="study-node">${item.lessonId}</span><div class="study-path-body">
       <span class="study-path-meta">Bài ${item.lessonId} · ${steps === 3 ? 'Đã hoàn thành' : steps ? 'Đang học' : 'Chưa học'}</span>
@@ -374,7 +374,11 @@ function savedWords() {
 function dueWords() {
   const due = [];
   const now = Date.now();
-  for (const mark of Object.values(memory.marks)) if (mark.word && mark.due && mark.due <= now) due.push(mark.word);
+  const revisedWords = new Map([...cache.values()].flatMap(lesson => [...lesson.words, ...lesson.extra])
+    .map(word => [word.id, word]));
+  for (const mark of Object.values(memory.marks)) {
+    if (mark.word && mark.due && mark.due <= now) due.push(revisedWords.get(mark.word.id) || mark.word);
+  }
   return due.sort((a,b) => memory.marks[a.id].due - memory.marks[b.id].due);
 }
 
@@ -796,7 +800,7 @@ $('#self-study').addEventListener('click', async (event) => {
     openView(go, false);
     panel.focus({ preventScroll: true });
     const top = panel.getBoundingClientRect().top;
-    const inset = mobileLayout.matches && document.body.classList.contains('cc-shell-ready') ? 68 : 12;
+    const inset = 12;
     if (mobileLayout.matches || top < inset || top > window.innerHeight - 60) {
       window.scrollBy({ top: top - inset, behavior: 'instant' });
     }

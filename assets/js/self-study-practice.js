@@ -1,4 +1,4 @@
-import { audioButton, escapeHtml as e, getGrammar, rateWord, simplify } from './self-study.js?v=lesson-path-1';
+import { audioButton, escapeHtml as e, getGrammar, rateWord, simplify } from './self-study.js?v=cam-review-1';
 
 const modes = { quiz: 'Kiểm tra từ', write: 'Đặt câu', exercises: 'Bài tập theo bài' };
 let mode = 'quiz';
@@ -96,14 +96,19 @@ function renderQuiz(ctx) {
     </section>`;
 }
 
+function meaningAnswers(meaning) {
+  const withoutNotes = meaning.replace(/\([^()]*\)|（[^（）]*）/gu, '');
+  return [meaning, ...withoutNotes.split(/[,;；]/u)].map(simplify).filter(Boolean);
+}
+
 function startQuiz(words, type, pool) {
   quiz = { type, position: 0, correct: 0, missed: [], feedback: null, pool,
     items: words.map((word) => {
-      const key = simplify(word.meaning);
+      const correctMeanings = new Set(meaningAnswers(word.meaning));
       const options = new Map();
       for (const candidate of shuffle(pool)) {
         const other = simplify(candidate.meaning);
-        if (other && other !== key) options.set(other, candidate.meaning);
+        if (other && !correctMeanings.has(other)) options.set(other, candidate.meaning);
       }
       return { word, choices: shuffle([word.meaning, ...[...options.values()].slice(0, 3)]) };
     }) };
@@ -119,9 +124,8 @@ async function answerQuiz(input, ctx) {
   const activeQuiz = quiz;
   const word = quiz?.items[quiz.position]?.word;
   if (!word || quiz.feedback || quiz.saving || !input.trim()) return;
-  const meanings = [word.meaning, ...word.meaning.split(/[,;；]/u)];
-  const values = quiz.type === 'meaning' ? meanings : [word.hanzi];
-  const correct = values.some((value) => simplify(value) === simplify(input));
+  const values = quiz.type === 'meaning' ? meaningAnswers(word.meaning) : [simplify(word.hanzi)];
+  const correct = values.includes(simplify(input));
   activeQuiz.saving = true;
   const saved = await rateWord(word, correct);
   activeQuiz.saving = false;
@@ -264,6 +268,7 @@ function renderExercises(lesson) {
         <button class="study-btn" type="submit">${task.type === 'open' ? 'Xem gợi ý đối chiếu' : 'Kiểm tra'}</button>
         ${result ? `<div class="study-feedback ${result.correct === false ? 'study-feedback--retry' : ''}" tabindex="-1" role="status">
           <strong>${result.correct === null ? 'Gợi ý tự đối chiếu' : result.correct ? 'Chính xác!' : 'Cần xem lại'}</strong>
+          ${task.sampleAnswer ? `<p>${e(task.sampleAnswer)}</p>` : ''}
           <p>${e(task.explanation || task.answer)}</p></div>` : ''}</form>`;
     }).join('');
 }
