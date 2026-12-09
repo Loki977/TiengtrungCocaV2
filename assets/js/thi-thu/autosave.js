@@ -1,4 +1,4 @@
-import { readStudyData, changeStudyData } from '../account-study-data.js?v=1';
+const studyData = () => import('../account-study-data.js?v=1');
 
 const guestDrafts = new Map();
 const guestResults = new Map();
@@ -21,7 +21,7 @@ export class AttemptStore {
     this.meta = { ownerId, examId, attemptId, mode };
     this.onError = onError;
     this.tabId = crypto.randomUUID();
-    this.channel = 'BroadcastChannel' in window ? new BroadcastChannel('thi-thu:' + attemptId) : null;
+    this.channel = typeof window !== 'undefined' && 'BroadcastChannel' in window ? new BroadcastChannel('thi-thu:' + attemptId) : null;
     this.channel?.addEventListener('message', ({ data }) => {
       if (!data || data.tabId === this.tabId) return;
       if (data.type === 'hello') this.channel?.postMessage({ type: 'active', tabId: this.tabId });
@@ -37,13 +37,13 @@ export class AttemptStore {
     const payload = this.pending;
     if (!payload || this.conflict) return;
     this.pending = null;
-    this.saving = changeStudyData(this.ownerId, this.doc, previous => {
+    this.saving = studyData().then(({ changeStudyData }) => changeStudyData(this.ownerId, this.doc, previous => {
       const drafts = previous.drafts || {};
       const old = drafts[this.key];
       if (old?.attemptId === payload.attemptId && (old.completed || old.savedAt > payload.savedAt)) return null;
       if (old?.attemptId !== payload.attemptId && old?.startedAt > payload.startedAt) return null;
       return { drafts: { ...drafts, [this.key]: payload } };
-    });
+    }));
     try {
       await this.saving;
     } catch (error) {
@@ -70,6 +70,7 @@ export class AttemptStore {
   async complete(result) {
     if (this.ownerId) {
       await this.flush();
+      const { changeStudyData } = await studyData();
       await changeStudyData(this.ownerId, this.doc, previous => {
         const drafts = previous.drafts || {};
         const draft = drafts[this.key];
@@ -110,6 +111,7 @@ export class AttemptStore {
         // Invalid records cannot be imported into an account.
       }
     }
+    const { changeStudyData } = batches.size ? await studyData() : {};
     for (const [doc, rows] of batches) {
       await changeStudyData(ownerId, doc, previous => {
         const drafts = { ...previous.drafts };
@@ -137,7 +139,11 @@ export class AttemptStore {
 
   static async latest({ ownerId, examId, level, mode }) {
     const key = scopeKey(examId, mode);
-    const saved = ownerId ? (await readStudyData(ownerId, draftDoc(level))).drafts?.[key] : guestDrafts.get(key);
+    let saved = guestDrafts.get(key);
+    if (ownerId) {
+      const { readStudyData } = await studyData();
+      saved = (await readStudyData(ownerId, draftDoc(level))).drafts?.[key];
+    }
     return saved?.completed ? null : saved || null;
   }
 

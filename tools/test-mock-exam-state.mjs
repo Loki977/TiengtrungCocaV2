@@ -1,47 +1,36 @@
 import assert from 'node:assert/strict';
-import { AttemptStore } from '../assets/js/thi-thu/autosave.js';
+import { AttemptStore, getOwnerId } from '../assets/js/thi-thu/autosave.js';
 
-class MemoryStorage {
-  constructor() { this.values = new Map(); }
-  get length() { return this.values.size; }
-  key(index) { return [...this.values.keys()][index] ?? null; }
-  getItem(key) { return this.values.has(key) ? this.values.get(key) : null; }
-  setItem(key, value) { this.values.set(String(key), String(value)); }
-  removeItem(key) { this.values.delete(String(key)); }
+// Browser storage must never be used for a session's new drafts or results.
+Object.defineProperty(globalThis, 'localStorage', {
+  get() { throw new Error('Test attempts must not access localStorage.'); }
+});
+
+const exam = { examId: 'hsk2-mock-001', level: 'HSK 2' };
+const official = { ...exam, ownerId: getOwnerId(null), attemptId: 'attempt-1', mode: 'official' };
+const practice = { ...exam, ownerId: getOwnerId(null), attemptId: 'attempt-2', mode: 'practice' };
+const first = new AttemptStore(official);
+const second = new AttemptStore(practice);
+try {
+  const answers = { q1: 'B' };
+  first.save({ answers, flags: { q1: true } });
+  answers.q1 = 'C';
+  second.save({ answers: { q1: 'A' } });
+  assert.deepEqual((await AttemptStore.latest(official)).answers, { q1: 'B' });
+  assert.deepEqual((await AttemptStore.latest(practice)).answers, { q1: 'A' });
+
+  await first.complete({ ...official, objectiveEarned: 140 });
+  assert.equal(await AttemptStore.latest(official), null);
+  assert.ok(await AttemptStore.latest(practice));
+  await second.complete({ ...practice, objectiveEarned: 100 });
+
+  assert.deepEqual(AttemptStore.listGuestResults().map(item => item.attemptId),
+    [official.attemptId, practice.attemptId]);
+  AttemptStore.deleteGuestResult(practice.attemptId);
+  assert.deepEqual(AttemptStore.listGuestResults().map(item => item.attemptId), [official.attemptId]);
+} finally {
+  first.close();
+  second.close();
 }
 
-globalThis.localStorage = new MemoryStorage();
-
-const ownerId = 'user-test';
-const first = {
-  examId:'hsk2-mock-001',
-  attemptId:'attempt-old',
-  mode:'official',
-  submittedAt:100,
-  objectiveEarned:140,
-  finalMax:200,
-  finalStatus:'passed',
-};
-const second = {
-  examId:'hsk2-mock-001',
-  attemptId:'attempt-new',
-  mode:'practice',
-  submittedAt:200,
-  objectiveEarned:100,
-  finalMax:200,
-  finalStatus:'failed',
-};
-localStorage.setItem(`thi-thu:attempt:${ownerId}:${first.examId}:${first.mode}:${first.attemptId}:result`, JSON.stringify(first));
-localStorage.setItem(`thi-thu:attempt:${ownerId}:${second.examId}:${second.mode}:${second.attemptId}:result`, JSON.stringify(second));
-localStorage.setItem('unrelated', '{"keep":true}');
-
-assert.deepEqual(
-  AttemptStore.listCompleted({ ownerId }).map(item => item.attemptId),
-  ['attempt-new', 'attempt-old'],
-  'Kết quả phải được sắp xếp mới nhất trước.'
-);
-assert.equal(AttemptStore.deleteCompleted({ ownerId, ...second }), true, 'Phải xóa được đúng lượt đã chọn.');
-assert.deepEqual(AttemptStore.listCompleted({ ownerId }).map(item => item.attemptId), ['attempt-old']);
-assert.equal(localStorage.getItem('unrelated'), '{"keep":true}', 'Không được xóa dữ liệu localStorage ngoài phạm vi.');
-
-console.log('Mock exam state tests passed.');
+console.log('Mock exam session tests passed.');
