@@ -264,3 +264,20 @@ html[data-theme="dark"] .study {
 .study-score { font-size: 2.75rem; font-weight: 800; color: var(--green); }
 .study-score small { font-size: 1rem; margin-left: 5px; }
 .study-result ul { margin: 0; padding-inline-start: 1.3rem; }
+
+.study-time {
+  display: flex;
+  align-items: baseline;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  margin-top: 12px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: .88rem;
+}
+.study-time[hidden] { display: none; }
+.study-time strong { color: var(--green); font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.study-time small { color: var(--muted); margin-left: auto; }

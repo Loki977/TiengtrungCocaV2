@@ -7,8 +7,8 @@
   <meta name="description" content="Học từ mới, nghe bài khóa và luyện đặt câu tiếng Trung theo từng bài.">
   <link rel="icon" href="assets/images/brand/favicon-orange.png">
   <link rel="stylesheet" href="assets/css/style.css">
-  <link rel="stylesheet" href="assets/css/app-shell.css?v=10">
-  <link rel="stylesheet" href="assets/css/self-study.css?v=lesson-path-1">
+  <link rel="stylesheet" href="assets/css/app-shell.css?v=auth-unified-1">
+  <link rel="stylesheet" href="assets/css/self-study.css?v=study-time-1">
   <script src="assets/js/dark-mode.js"></script>
 </head>
 <body>
@@ -41,6 +41,11 @@
       </div>
     </section>
     <section id="study-milestones" aria-label="Tiến độ bài học"></section>
+    <div class="study-time" id="study-timer" hidden>
+      <span>Thời gian học bài này</span>
+      <strong id="study-time-value">00:00</strong>
+      <small id="study-time-status">Đang kiểm tra tài khoản</small>
+    </div>
     <div class="study-grid">
       <aside class="study-sidebar">
         <nav class="study-card study-nav" aria-label="Nội dung bài học">
@@ -79,9 +84,10 @@
     <p class="study-notice" id="study-notice" role="status" hidden></p>
   </main>
   <script src="assets/js/speech-service.js?v=reading-layout-2"></script>
-  <script src="assets/js/site-shell.js?v=right-menu-1"></script>
-  <script type="module" src="assets/js/firebase-auth.js?v=account-study-1"></script>
-  <script type="module" src="assets/js/facebook-login.js"></script>
-  <script type="module" src="assets/js/self-study.js?v=cam-review-1"></script>
+  <script src="assets/js/site-shell.js?v=auth-unified-1"></script>
+  <script type="module" src="assets/js/firebase-auth.js?v=auth-unified-1"></script>
+  <script type="module" src="assets/js/facebook-login.js?v=auth-unified-1"></script>
+  <script type="module" src="assets/js/self-study-timer.js?v=study-time-1"></script>
+  <script type="module" src="assets/js/self-study.js?v=cam-review-2"></script>
 </body>
 </html>

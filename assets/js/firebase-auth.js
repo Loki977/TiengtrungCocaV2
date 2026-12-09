@@ -612,7 +612,8 @@ function getFriendlyAuthError(error) {
 }
 
 function closeModal() {
-  document.getElementById("loginModal")?.classList.remove("open");
+  if (window.CCSiteShell?.closeLogin) window.CCSiteShell.closeLogin();
+  else document.getElementById("loginModal")?.classList.remove("open");
   document.body.style.overflow = "";
 }
 
@@ -1122,6 +1123,9 @@ async function resetPassword(email) {
 
 async function logout() {
   const uid = auth.currentUser?.uid || readCachedUser()?.uid || "";
+  if (window.CCStudyTimer?.flush) {
+    await Promise.race([window.CCStudyTimer.flush(), new Promise(resolve => setTimeout(resolve, 3000))]);
+  }
   await signOut(auth);
   clearPendingGoogleLoginState();
   try {
@@ -1730,7 +1734,6 @@ function setFormBusy(form, busy) {
 function bindAuthControls() {
   const loginBtn = document.getElementById("loginBtn") || document.getElementById("headerLoginBtn");
   const loginBtnMobile = document.getElementById("loginBtnMobile") || document.getElementById("mobileLoginBtn");
-  const googleLogin = document.getElementById("googleLogin");
   renderRememberedAccounts();
 
   document.addEventListener("click", (event) => {
@@ -1753,53 +1756,38 @@ function bindAuthControls() {
   loginBtn?.addEventListener("click", loginOrLogout, true);
   loginBtnMobile?.addEventListener("click", loginOrLogout, true);
 
-  googleLogin?.addEventListener("click", async (event) => {
+  document.addEventListener("click", async (event) => {
+    const googleLogin = event.target.closest("#googleLogin");
+    if (!googleLogin) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     try { await signInGoogle(); closeModal(); } catch (error) { if (!error?.handled) showAuthError(error); }
   }, true);
 
-  document.getElementById("loginForm")?.addEventListener("submit", async (event) => {
+  document.addEventListener("submit", async (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement) || !["loginForm", "loginFormPage", "registerFormPage"].includes(form.id)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    const form = event.currentTarget;
     setFormBusy(form, true);
     try {
-      await signInEmail(readInput("emailInput", "loginEmail"), readInput("passwordInput", "loginPwd", "loginPassword"));
-      closeModal();
+      if (form.id === "registerFormPage") {
+        const dailyGoal = form.querySelector('input[name="regGoal"]:checked, input[name="goal"]:checked')?.value || readInput("dailyGoal") || DEFAULT_STATS.dailyGoal;
+        await registerEmail(readInput("regEmail"), readInput("regPwd", "regPassword"), readInput("regName"), dailyGoal);
+        showToast("Đăng ký thành công.");
+      } else if (form.id === "loginFormPage") {
+        await signInEmail(readInput("loginEmail", "emailInput"), readInput("loginPwd", "loginPassword", "passwordInput"));
+        showToast("Đăng nhập thành công.");
+      } else {
+        await signInEmail(readInput("emailInput", "loginEmail"), readInput("passwordInput", "loginPwd", "loginPassword"));
+        closeModal();
+      }
     } catch (error) {
       console.error(error);
       showToast(getFriendlyAuthError(error), "error");
-    } finally { setFormBusy(form, false); }
-  }, true);
-
-  document.getElementById("loginFormPage")?.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    const form = event.currentTarget;
-    setFormBusy(form, true);
-    try {
-      await signInEmail(readInput("loginEmail", "emailInput"), readInput("loginPwd", "loginPassword", "passwordInput"));
-      showToast("Đăng nhập thành công.");
-    } catch (error) {
-      console.error(error);
-      showToast(getFriendlyAuthError(error), "error");
-    } finally { setFormBusy(form, false); }
-  }, true);
-
-  document.getElementById("registerFormPage")?.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    const form = event.currentTarget;
-    const dailyGoal = form.querySelector('input[name="regGoal"]:checked, input[name="goal"]:checked')?.value || readInput("dailyGoal") || DEFAULT_STATS.dailyGoal;
-    setFormBusy(form, true);
-    try {
-      await registerEmail(readInput("regEmail"), readInput("regPwd", "regPassword"), readInput("regName"), dailyGoal);
-      showToast("Đăng ký thành công.");
-    } catch (error) {
-      console.error(error);
-      showToast(getFriendlyAuthError(error), "error");
-    } finally { setFormBusy(form, false); }
+    } finally {
+      setFormBusy(form, false);
+    }
   }, true);
 
   window.oauthLogin = async (providerName) => {
@@ -2013,6 +2001,7 @@ async function initializeAuthFlow() {
   }
 
   finalizeInitialAuthState();
+  if (redirectResult?.providerId === "facebook.com") redirectAfterLogin();
 }
 
 initializeAuthFlow().catch((error) => {

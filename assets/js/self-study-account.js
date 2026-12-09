@@ -74,6 +74,12 @@ export function studyAccount(firebase, uid) {
       snapshots.forEach((snapshot, i) => documents.set(names[i], snapshot.data() || {}));
       return combine();
     },
+    async readLesson(key) {
+      if (!isCurrent()) throw new Error('Tài khoản đã thay đổi.');
+      const snapshot = await getDocFromServer(ref(db, uid, metaName));
+      if (!isCurrent()) throw new Error('Tài khoản đã thay đổi.');
+      return snapshot.data()?.lessons?.[key] || {};
+    },
     rememberLesson(last, book) {
       return update([metaName], ([meta]) => {
         if (!book) meta.last = last;

@@ -1,4 +1,4 @@
-import { startFinalQuiz, renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=cam-review-1';
+import { startFinalQuiz, renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=cam-review-2';
 
 const $ = (selector) => document.querySelector(selector);
 const panel = $('#study-panel');
@@ -30,6 +30,7 @@ let index;
 let annotations = {};
 let supplements = {};
 let audioIndex = {};
+let camMeaningCorrections = {};
 let current;
 let view = 'words';
 let query = '';
@@ -264,6 +265,7 @@ function annotateWord(word, note = {}, revision = {}) {
 function refreshReviewWords() {
   for (const mark of Object.values(memory.marks)) {
     const word = mark?.word;
+    if (word && camMeaningCorrections[word.id]) mark.word = { ...word, meaning: camMeaningCorrections[word.id] };
     const lessonId = word?.id?.match(/^hsk-standard-hsk6-l(\d+)-v\d+$/)?.[1];
     const revisions = supplements[lessonId]?.words;
     if (!revisions) continue;
@@ -301,10 +303,11 @@ function makeLesson(raw) {
 }
 
 async function start() {
-  [index, annotations, supplements, audioIndex] = await Promise.all([
+  [index, annotations, supplements, audioIndex, camMeaningCorrections] = await Promise.all([
     getJson(root + 'index.json'), camVolume ? {} : getJson('assets/data/self-study/word-notes.json'),
     camVolume ? {} : getJson('assets/data/self-study/supplements.json?v=hsk-reading-1'),
-    getJson('assets/data/self-study/audio.json').catch(() => ({}))
+    getJson('assets/data/self-study/audio.json').catch(() => ({})),
+    getJson('assets/data/self-study/cam-meaning-corrections.json?v=1').catch(() => ({}))
   ]);
   if (!camVolume) index = index.filter((item) => item.lessonId >= 21 && item.lessonId <= 40);
   refreshReviewWords();

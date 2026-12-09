@@ -4,7 +4,7 @@
   if (window.CCSiteShell) return;
 
   const scriptUrl = document.currentScript?.src || new URL('assets/js/site-shell.js', document.baseURI).href;
-  const stylesheetUrl = new URL('../css/app-shell.css?v=9', scriptUrl).href;
+  const stylesheetUrl = new URL('../css/app-shell.css?v=auth-unified-1', scriptUrl).href;
   const aiChatScriptUrl = new URL('./ai-chat.js?v=10', scriptUrl).href;
   const brandLogoUrl = new URL('../images/brand/site-logo.webp', scriptUrl).href;
   const faviconUrl = new URL('../images/brand/favicon-orange.png', scriptUrl).href;
@@ -647,9 +647,7 @@
 
   function openLogin(options = {}) {
     const modal = ensureAuthModal();
-    if (options.returnUrl) {
-      try { sessionStorage.setItem(AUTH_RETURN_KEY, new URL(options.returnUrl, location.href).href); } catch (_) {}
-    }
+    try { sessionStorage.setItem(AUTH_RETURN_KEY, new URL(options.returnUrl || location.href, location.href).href); } catch (_) {}
     const note = modal.querySelector('[data-cc-auth-required-note]');
     if (note) {
       note.hidden = !options.reason;
@@ -673,8 +671,48 @@
     try { sessionStorage.removeItem(AUTH_RETURN_KEY); } catch (_) {}
   }
 
+  function ensureSocialLogin(modal) {
+    const form = modal.querySelector('#loginForm');
+    if (!form) return;
+
+    let google = modal.querySelector('#googleLogin');
+    if (!google) {
+      google = document.createElement('button');
+      google.id = 'googleLogin';
+      google.type = 'button';
+      google.className = 'cc-auth-google';
+      google.textContent = 'Tiếp tục với Google';
+      form.insertAdjacentElement('afterend', google);
+    }
+
+    if (!modal.querySelector('#facebook-login-btn, [data-facebook-login]')) {
+      const facebook = document.createElement('button');
+      facebook.type = 'button';
+      facebook.dataset.facebookLogin = '';
+      facebook.className = 'cc-auth-google cc-auth-facebook';
+      facebook.textContent = 'Tiếp tục với Facebook';
+      google.insertAdjacentElement('afterend', facebook);
+    }
+
+    if (!modal.querySelector('[data-auth-switch="register"], a[href*="profile.html"]')) {
+      const register = document.createElement('a');
+      register.className = 'cc-auth-register';
+      register.href = 'profile.html?return=' + encodeURIComponent(location.pathname + location.search);
+      register.textContent = 'Tạo tài khoản hoặc quên mật khẩu';
+      form.insertAdjacentElement('afterend', register);
+    }
+
+    if (!document.querySelector('script[src*="facebook-login.js"]')) {
+      const script = document.createElement('script');
+      script.type = 'module';
+      script.src = new URL('./facebook-login.js?v=auth-unified-1', scriptUrl).href;
+      document.body.appendChild(script);
+    }
+  }
+
   function bindAuthModal() {
     const modal = ensureAuthModal();
+    ensureSocialLogin(modal);
     if (modal.dataset.ccShellBound === 'true') return;
     modal.dataset.ccShellBound = 'true';
     modal.setAttribute('role', 'dialog');

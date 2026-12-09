@@ -90,7 +90,8 @@ async function signInWithFacebook() {
     }
 
     try {
-      await signInWithPopup(auth, facebookProvider);
+      const result = await signInWithPopup(auth, facebookProvider);
+      await shared.completeGoogleLoginOnce(result.user, { source: "facebook-popup", navigate: true });
     } catch (error) {
       const canFallbackToRedirect = error?.code === "auth/popup-blocked"
         || error?.code === "auth/operation-not-supported-in-this-environment";
@@ -107,9 +108,8 @@ async function signInWithFacebook() {
   }
 }
 
-getFacebookButtons().forEach((button) => {
-  button.addEventListener("click", (event) => {
-    event.preventDefault();
-    signInWithFacebook();
-  });
+document.addEventListener("click", (event) => {
+  if (!event.target.closest(FACEBOOK_BUTTON_SELECTOR)) return;
+  event.preventDefault();
+  signInWithFacebook();
 });
