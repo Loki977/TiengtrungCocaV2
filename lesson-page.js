@@ -341,7 +341,7 @@ function renderShell() {
             <p class="instruction" id="instruction">Nhìn tiếng Việt, gõ pinyin hoặc chữ Hán.</p>
             <h2 class="prompt-word" id="promptWord"></h2>
             <div class="sentence-reveal" id="sentenceReveal" hidden></div>
-            <input class="answer-input" id="answerInput" enterkeyhint="done" autocomplete="off" spellcheck="false" />
+            <input class="answer-input" id="answerInput" autocomplete="off" spellcheck="false" />
             <div class="writing-token-progress" id="answerMeter" aria-label="Tiến độ theo từng từ"></div>
             <button class="check-answer-btn" id="checkAnswerBtn" type="button">Kết quả</button>
             <div class="feedback" id="feedback" aria-live="polite"></div>
@@ -416,7 +416,8 @@ function bindEvents() {
   document.getElementById("answerInput").addEventListener("keydown", (event) => {
     if (event.key !== "Enter" || event.isComposing || event.keyCode === 229) return;
     event.preventDefault();
-    submitCurrentAnswer(event.currentTarget);
+    document.getElementById("checkAnswerBtn")?.focus();
+    setFeedback("Bấm “Kết quả” để chấm đáp án.");
   });
 
   document.getElementById("prevBtn").addEventListener("click", goPrev);
