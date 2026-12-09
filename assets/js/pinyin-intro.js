@@ -91,7 +91,7 @@
   }
 
   async function loadAudioManifest() {
-    const response = await fetch("assets/audio/pinyin/manifest.json");
+    const response = await fetch("assets/audio/pinyin/playback.json");
     if (!response.ok) throw new Error(`Không tải được manifest audio (${response.status}).`);
     const manifest = await response.json();
     (manifest.items || []).forEach((entry) => audioManifest.set(entry.id, entry));

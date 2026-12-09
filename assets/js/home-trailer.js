@@ -10,6 +10,7 @@
   const soundButton = document.getElementById('homeTrailerSound');
   const replayButton = document.getElementById('replayTrailer');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const desktop = window.matchMedia('(min-width: 900px) and (hover: hover) and (pointer: fine)');
   const motionEnabled = () => !window.CCMotion || window.CCMotion.isEnabled();
   let playbackTimer;
   let closeTimer;
@@ -40,19 +41,19 @@
     clearTimeout(closeTimer);
     clearTimeout(loadTimer);
     video.pause();
+    video.removeAttribute('src');
+    video.load();
     overlay.classList.add('is-closing');
     overlay.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('trailer-open');
 
     closeTimer = window.setTimeout(() => {
       overlay.classList.remove('is-visible', 'is-closing');
-      video.removeAttribute('src');
-      video.load();
     }, immediate ? 0 : FADE_MS);
   };
 
   const openTrailer = ({ replay = false } = {}) => {
-    if (!motionEnabled() || (!replay && (hasPlayedThisSession() || reducedMotion.matches))) return;
+    if (!desktop.matches || !motionEnabled() || (!replay && (hasPlayedThisSession() || reducedMotion.matches || navigator.connection?.saveData))) return;
 
     const request = ++openRequest;
     clearTimeout(closeTimer);
@@ -78,6 +79,7 @@
 
     const startPlayback = () => {
       video.play().then(revealTrailer).catch(() => {
+        if (request !== openRequest) return;
         if (!video.muted) {
           video.muted = true;
           syncSoundButton();
@@ -125,5 +127,11 @@
     if (!event.detail.enabled && overlay.classList.contains('is-visible')) closeTrailer(true);
   });
 
+  function syncDesktop() {
+    if (replayButton) replayButton.hidden = !desktop.matches;
+    if (!desktop.matches && video.hasAttribute('src')) closeTrailer(true);
+  }
+  syncDesktop();
+  desktop.addEventListener('change', syncDesktop);
   openTrailer();
 })();

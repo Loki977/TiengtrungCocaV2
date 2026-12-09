@@ -1,4 +1,4 @@
-import { startFinalQuiz, renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=site-account-1';
+import { startFinalQuiz, renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=lesson-load-2';
 
 const $ = (selector) => document.querySelector(selector);
 const panel = $('#study-panel');
@@ -30,7 +30,33 @@ const selectedLesson = Number(initialParams.get('bai')) || undefined;
 let index;
 let annotations = {};
 let supplements = {};
-let audioIndex = {};
+const lessonDetails = new Map();
+const studyData = 'assets/data/self-study/';
+let audioIndex;
+let extraWords;
+
+function loadDetails(id) {
+  if (camVolume) return;
+  if (!lessonDetails.has(id)) {
+    const pending = getJson(studyData + 'lessons/' + id + '.json').then(({notes, details}) => {
+      annotations[id] = notes;
+      supplements[id] = details;
+    }).catch(error => {
+      lessonDetails.delete(id);
+      throw error;
+    });
+    lessonDetails.set(id, pending);
+  }
+  return lessonDetails.get(id);
+}
+
+async function loadMarkedDetails(marks) {
+  if (camVolume) return;
+  const ids = new Set(Object.values(marks).map(mark =>
+    mark?.word?.id?.match(/^hsk-standard-hsk6-l(\d+)-v\d+$/)?.[1]
+  ).filter(id => id >= 21 && id <= 40));
+  await Promise.allSettled(Array.from(ids, loadDetails));
+}
 let camMeaningCorrections = {};
 let current;
 let view = 'words';
@@ -120,6 +146,8 @@ async function loadAccount(user) {
   if (!session) return;
   try {
     const data = await session.load();
+    if (account !== session) return;
+    await loadMarkedDetails(data.marks || {});
     if (account !== session) return;
     memory = data;
     refreshReviewWords();
@@ -301,13 +329,10 @@ function makeLesson(raw) {
 }
 
 async function start() {
-  [index, annotations, supplements, audioIndex, camMeaningCorrections] = await Promise.all([
-    getJson(root + 'index.json'), camVolume ? {} : getJson('assets/data/self-study/word-notes.json'),
-    camVolume ? {} : getJson('assets/data/self-study/supplements.json?v=hsk-reading-1'),
-    getJson('assets/data/self-study/audio.json').catch(() => ({})),
-    getJson('assets/data/self-study/cam-meaning-corrections.json?v=1').catch(() => ({}))
+  [index, camMeaningCorrections] = await Promise.all([
+    getJson(camVolume ? root + 'index.json' : studyData + 'lessons/index.json'),
+    getJson(studyData + 'cam-meaning-corrections.json?v=1').catch(() => ({}))
   ]);
-  if (!camVolume) index = index.filter((item) => item.lessonId >= 21 && item.lessonId <= 40);
   refreshReviewWords();
   const linked = selectedLesson;
   if (!index.some(item => item.lessonId === linked)) return renderCatalog();
@@ -338,7 +363,7 @@ async function loadLesson(id) {
   panel.innerHTML = '<p class="study-card" role="status">Đang tải bài học…</p>';
   try {
     if (!cache.has(id)) {
-      const raw = await getJson(root + entry.file);
+      const [raw] = await Promise.all([getJson(root + entry.file), loadDetails(id)]);
       if (raw.volume !== (camVolume || 2) || raw.lessonId !== id) throw new Error('Bài không thuộc giáo trình đã chọn.');
       cache.set(id, makeLesson(raw));
     }
@@ -407,8 +432,12 @@ function renderProgress() {
 
 const soundGlyph = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4zM15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></svg>';
 
-function studyAudio(mode, text) {
-  const file = audioIndex[mode]?.[text];
+async function studyAudio(mode, text) {
+  audioIndex ??= getJson(studyData + 'audio.json').catch(() => {
+    audioIndex = null;
+    return {};
+  });
+  const file = (await audioIndex)[mode]?.[text];
   return /^[a-f0-9]{64}\.mp3$/.test(file || '') ? 'assets/audio/self-study/' + file : '';
 }
 
@@ -480,6 +509,11 @@ async function play(button, items) {
     if (!window.CCAudio) throw new Error('Speech service unavailable.');
     for (const item of items) {
       if (request !== activeAudio) return;
+      if (item.lookupStudyAudio) {
+        item.audioSrc = await studyAudio(item.mode, item.text);
+        item.allowDirectSource = Boolean(item.audioSrc);
+        if (request !== activeAudio) return;
+      }
       await window.CCAudio.speak(item);
     }
   } catch {
@@ -606,9 +640,16 @@ const hanziKey = (text) => String(text ?? '').normalize('NFKC').trim();
 
 async function lookupNotebookWord(text) {
   const exact = (word) => hanziKey(word.hanzi) === text || hanziKey(word.traditional) === text;
-  const lessonMatch = lessonWords().find(exact)
-    || Object.values(supplements).flatMap((lesson) => lesson.extra || []).find(exact);
+  const lessonMatch = lessonWords().find(exact);
   if (lessonMatch) return lessonMatch;
+  if (!camVolume) {
+    extraWords ??= getJson(studyData + 'lessons/extra-words.json').catch(() => {
+      extraWords = null;
+      return [];
+    });
+    const extraMatch = (await extraWords).find(exact);
+    if (extraMatch) return extraMatch;
+  }
 
   dictionary ??= Promise.allSettled([
     getJson('assets/data/all.json'),
@@ -631,9 +672,11 @@ async function lookupNotebookWord(text) {
     };
   }
 
-  lessonBank ??= Promise.allSettled(index.map(async ({ lessonId, file }) =>
-    cache.get(lessonId) || makeLesson(await getJson(root + file))
-  )).then((results) => {
+  lessonBank ??= Promise.allSettled(index.map(async ({ lessonId, file }) => {
+    if (cache.has(lessonId)) return cache.get(lessonId);
+    const [raw] = await Promise.all([getJson(root + file), loadDetails(lessonId)]);
+    return makeLesson(raw);
+  })).then((results) => {
     if (results.some((result) => result.status === 'rejected')) lessonBank = null;
     return results.flatMap((result) => result.status === 'fulfilled'
       ? [...result.value.words, ...result.value.extra] : []);
@@ -682,7 +725,7 @@ function schedulePersonalLookup(form) {
       : 'Chưa thấy từ này trong ngân hàng. Bạn có thể tự điền.';
 
     const pronunciation = word?.hanzi || text;
-    const audio = studyAudio('vocabulary', pronunciation)
+    const audio = await studyAudio('vocabulary', pronunciation)
       || await window.CCAudio?.findStaticAudio?.(pronunciation).catch(() => '');
     if (!stillEditing()) return;
     state.audio = safeWordAudio(audio);
@@ -847,9 +890,8 @@ $('#self-study').addEventListener('click', async (event) => {
     }]);
   } else if (action === 'audio') {
     const { text, mode, lookup } = button.dataset;
-    const audioSrc = (mode === 'vocabulary' && word?.hanzi === text && safeWordAudio(word.audioSrc))
-      || studyAudio(mode, text);
-    void play(button, [{ text, mode, lookupText: lookup, audioSrc, allowDirectSource: Boolean(audioSrc) }]);
+    const audioSrc = mode === 'vocabulary' && word?.hanzi === text && safeWordAudio(word.audioSrc);
+    void play(button, [{ text, mode, lookupText: lookup, audioSrc, lookupStudyAudio: !audioSrc, allowDirectSource: Boolean(audioSrc) }]);
   } else if (action === 'all-audio') {
     const text = current.passage.map(row => row.chinese).join(' ');
     const clip = readingAudio(text);

@@ -82,7 +82,7 @@
   }
 
   function ensureBrandAssets() {
-    let favicon = document.head.querySelector('link[data-cc-brand-favicon]');
+    let favicon = document.head.querySelector('link[rel~="icon"]');
     if (!favicon) {
       favicon = document.createElement('link');
       favicon.rel = 'icon';
@@ -90,16 +90,17 @@
       favicon.dataset.ccBrandFavicon = 'true';
       document.head.appendChild(favicon);
     }
-    favicon.href = faviconUrl;
+    if (favicon.href !== faviconUrl) favicon.href = faviconUrl;
 
-    let touchIcon = document.head.querySelector('link[data-cc-brand-touch-icon]');
+    let touchIcon = document.head.querySelector('link[rel="apple-touch-icon"]');
     if (!touchIcon) {
       touchIcon = document.createElement('link');
       touchIcon.rel = 'apple-touch-icon';
       touchIcon.dataset.ccBrandTouchIcon = 'true';
       document.head.appendChild(touchIcon);
     }
-    touchIcon.href = faviconUrl;
+    const touchUrl = new URL('../images/brand/app-192.png', scriptUrl).href;
+    if (touchIcon.href !== touchUrl) touchIcon.href = touchUrl;
   }
 
   function enhanceLegacyBranding() {
