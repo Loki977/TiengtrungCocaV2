@@ -1,4 +1,4 @@
-import { audioButton, escapeHtml as e, getGrammar, rateWord, simplify } from './self-study.js?v=exercise-ai-1';
+import { audioButton, escapeHtml as e, getGrammar, rateWord, simplify } from './self-study.js?v=cam12-1';
 
 const modes = { quiz: 'Kiểm tra từ', write: 'Đặt câu', exercises: 'Bài tập theo bài' };
 let mode = 'quiz';

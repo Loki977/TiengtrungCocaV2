@@ -1024,3 +1024,21 @@ button {
     transition: none;
   }
 }
+
+@media (max-width: 1020px) {
+  .lesson-shell, .lesson-shell.is-sentence { padding-bottom: max(28px, env(safe-area-inset-bottom)); }
+  .workspace .bottom-nav {
+    position: static; transform: none; width: 100%; display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px;
+    padding: 5px; border-radius: 14px; box-shadow: none;
+  }
+  .bottom-nav .nav-btn {
+    flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    min-width: 0; min-height: 48px; padding: 4px 1px; border-width: 1px;
+    border-radius: 8px; font-size: clamp(10px, 2.8vw, 13px); line-height: 1.12; box-shadow: none;
+  }
+  .bottom-nav .nav-icon { width: 22px; height: 22px; border-radius: 6px; box-shadow: none; }
+  .bottom-nav .nav-icon svg { width: 16px; height: 16px; }
+  .mode-switches .mode-switch { min-height: 44px; padding: 5px 9px; font-size: 13px; }
+  .mode-switches .mode-icon { width: 26px; height: 26px; }
+}

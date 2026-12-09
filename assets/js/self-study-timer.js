@@ -1,4 +1,5 @@
 import { studyAccount } from './self-study-account.js?v=study-time-1';
+import { selectedCamVolume } from './self-study-volumes.js';
 
 const timer = document.getElementById('study-timer');
 const meta = document.getElementById('study-meta');
@@ -8,8 +9,8 @@ const states = new Map();
 const saveInterval = 60000;
 const retryDelay = 15000;
 const params = new URLSearchParams(location.search);
-const volume = Number(params.get('tap'));
-const book = params.get('bo') === 'cam' ? 'cam' + ([3, 4, 5].includes(volume) ? volume : 3) : 'hsk6';
+const volume = selectedCamVolume(params);
+const book = volume ? 'cam' + volume : 'hsk6';
 
 let firebase;
 let user;

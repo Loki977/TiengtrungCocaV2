@@ -22,6 +22,8 @@ const writingDoc = 'writingProgress-' + level;
 let owner = null;
 let readyForWrites = false;
 let writeTimer;
+let cardRevision = 0;
+let advanceTimer;
 let bookmarkedWords = [];
 const resumeStep = Math.max(0, Number(params.get("step")) || 0);
 const app = document.getElementById("app");
@@ -339,13 +341,51 @@ function renderShell() {
             <p class="instruction" id="instruction">Nhìn tiếng Việt, gõ pinyin hoặc chữ Hán.</p>
             <h2 class="prompt-word" id="promptWord"></h2>
             <div class="sentence-reveal" id="sentenceReveal" hidden></div>
-            <input class="answer-input" id="answerInput" autocomplete="off" spellcheck="false" />
+            <input class="answer-input" id="answerInput" enterkeyhint="done" autocomplete="off" spellcheck="false" />
             <div class="writing-token-progress" id="answerMeter" aria-label="Tiến độ theo từng từ"></div>
             <button class="check-answer-btn" id="checkAnswerBtn" type="button">Kết quả</button>
             <div class="feedback" id="feedback" aria-live="polite"></div>
           </div>
         </article>
 
+        <nav class="bottom-nav" aria-label="Điều hướng bài học">
+          <button class="nav-btn nav-btn--prev" id="prevBtn" type="button">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M19 12H5"></path><path d="m11 6-6 6 6 6"></path></svg>
+            </span>
+            <span>Trước</span>
+          </button>
+          <button class="nav-btn nav-btn--listen" id="listenBtn" type="button">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"></path><path d="M16 9a5 5 0 0 1 0 6"></path><path d="M19 6a9 9 0 0 1 0 12"></path></svg>
+            </span>
+            <span>Nghe</span>
+          </button>
+          <button class="nav-btn nav-btn--slow" id="slowListenBtn" type="button">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M5 15a6 6 0 0 1 6-6h4a4 4 0 0 1 4 4v2"></path><path d="M4 15h16"></path><path d="M7 15v3"></path><path d="M17 15v3"></path><path d="M10 9V6h4v3"></path></svg>
+            </span>
+            <span>Nghe chậm</span>
+          </button>
+          <button class="nav-btn nav-btn--save" id="saveBtn" type="button">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9z"></path></svg>
+            </span>
+            <span>Lưu</span>
+          </button>
+          <button class="nav-btn nav-btn--answer" id="showAnswerBtn" type="button">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M9.1 9a3 3 0 1 1 5.8 1c-.6 1.8-2.9 2-2.9 4"></path><path d="M12 18h.01"></path><circle cx="12" cy="12" r="9"></circle></svg>
+            </span>
+            <span>Đáp án</span>
+          </button>
+          <button class="nav-btn nav-btn--next primary" id="nextBtn" type="button">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M5 12h14"></path><path d="m13 6 6 6-6 6"></path></svg>
+            </span>
+            <span>Tiếp</span>
+          </button>
+        </nav>
         <aside class="memory-panel" id="memoryPanel">
           <h2>NỘI DUNG CẦN NHỚ</h2>
           <div id="memoryBox"></div>
@@ -358,45 +398,6 @@ function renderShell() {
         <p>Các nhãn không có ký hiệu chuẩn sẽ hiển thị bằng ${Number(level.replace(/\D/g, "")) >= 4 ? "chữ Hán" : "tiếng Việt"}.</p>
       </section>
     </main>
-
-    <nav class="bottom-nav" aria-label="Điều hướng bài học">
-      <button class="nav-btn nav-btn--prev" id="prevBtn" type="button">
-        <span class="nav-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M19 12H5"></path><path d="m11 6-6 6 6 6"></path></svg>
-        </span>
-        <span>Trước</span>
-      </button>
-      <button class="nav-btn nav-btn--listen" id="listenBtn" type="button">
-        <span class="nav-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"></path><path d="M16 9a5 5 0 0 1 0 6"></path><path d="M19 6a9 9 0 0 1 0 12"></path></svg>
-        </span>
-        <span>Nghe</span>
-      </button>
-      <button class="nav-btn nav-btn--slow" id="slowListenBtn" type="button">
-        <span class="nav-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M5 15a6 6 0 0 1 6-6h4a4 4 0 0 1 4 4v2"></path><path d="M4 15h16"></path><path d="M7 15v3"></path><path d="M17 15v3"></path><path d="M10 9V6h4v3"></path></svg>
-        </span>
-        <span>Nghe chậm</span>
-      </button>
-      <button class="nav-btn nav-btn--save" id="saveBtn" type="button">
-        <span class="nav-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9z"></path></svg>
-        </span>
-        <span>Lưu</span>
-      </button>
-      <button class="nav-btn nav-btn--answer" id="showAnswerBtn" type="button">
-        <span class="nav-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M9.1 9a3 3 0 1 1 5.8 1c-.6 1.8-2.9 2-2.9 4"></path><path d="M12 18h.01"></path><circle cx="12" cy="12" r="9"></circle></svg>
-        </span>
-        <span>Đáp án</span>
-      </button>
-      <button class="nav-btn nav-btn--next primary" id="nextBtn" type="button">
-        <span class="nav-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M5 12h14"></path><path d="m13 6 6 6-6 6"></path></svg>
-        </span>
-        <span>Tiếp</span>
-      </button>
-    </nav>
   `;
 }
 
@@ -413,10 +414,9 @@ function bindEvents() {
     submitCurrentAnswer(input);
   });
   document.getElementById("answerInput").addEventListener("keydown", (event) => {
-    if (event.key !== "Enter") return;
+    if (event.key !== "Enter" || event.isComposing || event.keyCode === 229) return;
     event.preventDefault();
-    document.getElementById("checkAnswerBtn")?.focus();
-    setFeedback("Bấm “Kết quả” để chấm đáp án.");
+    submitCurrentAnswer(event.currentTarget);
   });
 
   document.getElementById("prevBtn").addEventListener("click", goPrev);
@@ -484,6 +484,8 @@ window.addEventListener('cc-auth-state-changed', () => {
 });
 
 function renderCurrentCard() {
+  cardRevision++;
+  clearTimeout(advanceTimer);
   queueWritingProgress();
   cancelSpeech();
 
@@ -593,7 +595,7 @@ function submitCurrentAnswer(input) {
     }
 
     state.answered.add(getCurrentCardKey());
-  queueWritingProgress();
+    queueWritingProgress();
     state.hasCompletedCurrentQuestion = true;
     input.classList.add("correct");
     input.classList.remove("wrong");
@@ -606,6 +608,7 @@ function submitCurrentAnswer(input) {
     playSuccessSound();
     launchWritingCelebration();
     dispatchLearningEvent("cc:learning-answer", { correct: true, phase: state.currentPhase });
+    advanceTimer = setTimeout(goNext, 450);
     return;
   }
 
@@ -619,6 +622,7 @@ function submitCurrentAnswer(input) {
 }
 
 async function completeCurrentSentence(input, item) {
+  const revision = cardRevision;
   const cardKey = getCurrentCardKey();
   state.isCompletingAnswer = true;
   state.hasCompletedCurrentQuestion = true;
@@ -640,12 +644,13 @@ async function completeCurrentSentence(input, item) {
   state.isReadingAnswer = true;
   await speakChineseAndWait(item.chinese);
 
-  if (cardKey !== getCurrentCardKey()) return;
+  if (revision !== cardRevision || cardKey !== getCurrentCardKey()) return;
 
   state.isReadingAnswer = false;
   state.isCompletingAnswer = false;
   setFeedback("Chính xác.", "good");
   setNextButtonState(false);
+  goNext();
 }
 
 function setNextButtonState(disabled, label = "Tiếp") {
@@ -745,6 +750,7 @@ function goPrev() {
 }
 
 function goNext() {
+  clearTimeout(advanceTimer);
   if (!canGoNext()) {
     return;
   }

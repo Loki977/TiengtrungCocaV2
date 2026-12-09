@@ -1,5 +1,6 @@
 import { makePassage } from './self-study-passage.mjs';
-import { startFinalQuiz, renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=exercise-ai-1';
+import { camVolumes, selectedCamVolume } from './self-study-volumes.js';
+import { startFinalQuiz, renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=cam12-1';
 
 const $ = (selector) => document.querySelector(selector);
 const panel = $('#study-panel');
@@ -14,8 +15,7 @@ let account;
 let accountPhase = 'checking';
 const guestLessons = new Map();
 const initialParams = new URLSearchParams(location.search);
-const requestedVolume = Number(initialParams.get('tap'));
-const camVolume = initialParams.get('bo') === 'cam' ? ([3,4,5].includes(requestedVolume) ? requestedVolume : 3) : null;
+const camVolume = selectedCamVolume(initialParams);
 const book = camVolume ? 'cam' + camVolume : '';
 const root = camVolume ? 'assets/courses/cam/' + camVolume + '/' : 'assets/courses/hsk-standard/hsk6/';
 const lastLesson = () => book ? memory.lastByBook?.[book] : memory.last;
@@ -23,7 +23,7 @@ document.querySelector('[data-study-series="' + (camVolume ? 'cam' : 'hsk') + '"
 if (camVolume) {
   const volumes = $('#study-volumes');
   volumes.hidden = false;
-  volumes.innerHTML = [3,4,5].map(volume =>
+  volumes.innerHTML = camVolumes.map(volume =>
     `<a href="tu-hoc.html?bo=cam&amp;tap=${volume}" ${volume === camVolume ? 'aria-current="page"' : ''}>Hán ngữ ${volume}</a>`).join('');
 }
 
@@ -386,6 +386,14 @@ async function loadLesson(id) {
     $('#study-hanzi').textContent = current.chineseTitle;
     $('#study-meta').textContent = `${camVolume ? 'GIÁO TRÌNH CỦA CAM · HÁN NGỮ ' + camVolume : 'HSK 6 · TẬP 2'} · BÀI ${id}`;
     $('#study-goal').textContent = current.goal;
+    const sourceBook = $('#study-source-book');
+    if (current.sourceFile) {
+      sourceBook.href = root + current.sourceFile;
+      sourceBook.hidden = false;
+    } else {
+      sourceBook.hidden = true;
+      sourceBook.removeAttribute('href');
+    }
     $('#study-source').textContent = `${camVolume ? 'Hán ngữ ' + camVolume : 'HSK 6 Sách giáo khoa 2'} · trang ${current.sourcePage.at(0)}–${current.sourcePage.at(-1)}`;
     $('[data-go="quiz"]').disabled = false;
     openView('words', false);
