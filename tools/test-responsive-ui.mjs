@@ -180,7 +180,7 @@ assert.match(shellCss, /main\.page > header\.topbar\[data-cc-legacy-shell-header
 assert.match(read('assets/css/dark-mode.css'), /html\.dark-mode \.fc-page[\s\S]*linear-gradient\(145deg,\s*#080e1b/, 'Flashcard must use the shared dark canvas');
 assert.match(read('assets/css/dark-mode.css'), /html\.dark-mode \.fc-card__front[\s\S]*rgba\(24,\s*37,\s*61/, 'Flashcard faces must stay readable in dark mode');
 assert.match(read('assets/css/hsk-hero-scene.css'), /padding-top:\s*calc\(var\(--header-h/, 'course hero characters must start below the website brand');
-assert.match(read('index.html'), /id="homeTrailerVideo"[\s\S]*preload="none"[\s\S]*trailer\.mp4\?v=3/, 'Home trailer must avoid eager metadata loading and use the optimized asset');
+assert.match(read('index.html'), /id="homeTrailerVideo"[\s\S]*preload="none"[\s\S]*trailer\.mp4\?v=4/, 'Home trailer must avoid eager metadata loading and use the optimized asset');
 assert.match(read('assets/js/home-trailer.js'), /video\.play\(\)\.then\(revealTrailer\)/, 'Home trailer must stay hidden until playback actually starts');
 assert.doesNotMatch(read('assets/css/home-trailer.css'), /backdrop-filter:\s*blur\(3px\)/, 'Home trailer must avoid an expensive full-screen blur');
 assert.match(read('challenge.html'), /challenge-brand cc-site-brand/, 'Challenge must use the shared website brand');
