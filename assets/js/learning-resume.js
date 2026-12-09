@@ -52,8 +52,8 @@
     const firebase = window.CCFirebase;
     if (!firebase?.saveUserStats) return;
 
-    const activity = pendingActivity;
-    const signature = activitySignature(activity);
+    const { activity, accountUid } = pendingActivity;
+    const signature = `${accountUid ?? ''}:${activitySignature(activity)}`;
     if (signature === lastSavedSignature) {
       pendingActivity = null;
       return;
@@ -62,13 +62,16 @@
     isSaving = true;
     try {
       await firebase.authReady;
-      if (pendingActivity === activity) pendingActivity = null;
+      if (pendingActivity?.activity === activity) pendingActivity = null;
+      if (accountUid !== undefined && firebase.auth.currentUser?.uid !== accountUid) return;
       await firebase.saveUserStats({ currentLesson: activity });
       lastSavedSignature = signature;
       retryCount = 0;
       document.documentElement.dataset.learningResumeStatus = 'saved';
     } catch (error) {
-      pendingActivity = activity;
+      if (!pendingActivity && (accountUid === undefined || firebase.auth.currentUser?.uid === accountUid)) {
+        pendingActivity = { activity, accountUid };
+      }
       retryCount += 1;
       document.documentElement.dataset.learningResumeStatus = 'error';
       console.warn('[learning-resume] Chưa lưu được hoạt động học gần nhất.', error);
@@ -81,12 +84,15 @@
   }
 
   function record(rawActivity) {
-    pendingActivity = normalizeActivity(rawActivity);
+    const accountUid = rawActivity?.accountUid;
+    if (accountUid === null) return null;
+    const activity = normalizeActivity(rawActivity);
+    pendingActivity = { activity, accountUid };
     retryCount = 0;
     document.documentElement.dataset.learningResumeStatus = 'pending';
     clearTimeout(saveTimer);
     saveTimer = window.setTimeout(flush, SAVE_DELAY_MS);
-    return pendingActivity;
+    return activity;
   }
 
   window.addEventListener('cc:learning-progress', (event) => {

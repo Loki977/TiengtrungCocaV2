@@ -2,7 +2,7 @@
    lesson-render.js - HSK Lesson Engine V2
    - Render learningPath sections sequentially
    - Audio MP3 first, fallback to browser TTS
-   - Local progress: section complete + page bookmark
+   - Account progress: sections, pages and vocabulary bookmarks
    ============================================================= */
 
 (function () {
@@ -38,6 +38,38 @@
     'writing'
   ];
   const boundRoots = new WeakSet();
+  const legacyKeyPattern = /^lesson-progress-(?:[a-z0-9-]+-)?hsk(?:hsk)?[1-6]-\d+$/i;
+  let lessonSession;
+
+  function currentSession() {
+    const uid = window.CCFirebase?.auth?.currentUser?.uid || null;
+    if (!lessonSession || lessonSession.uid !== uid) {
+      lessonSession = { uid, lessons: new Map(), pending: Promise.resolve() };
+    }
+    return lessonSession;
+  }
+
+  window.addEventListener('cc-auth-state-changed', currentSession);
+
+  // Old browser records had no owner. Remove their bookmarks and keep any
+  // remaining progress available only for an explicit import by the learner.
+  try {
+    for (const key of Object.keys(localStorage).filter(key => legacyKeyPattern.test(key))) {
+      let record;
+      try { record = JSON.parse(localStorage.getItem(key)); }
+      catch { continue; }
+      if (!record || !Object.hasOwn(record, 'bookmarks')) continue;
+      delete record.bookmarks;
+      if (Object.keys(record.completed || {}).length || Object.keys(record.done || {}).length ||
+          Number(record.currentPage) > 0 || Object.values(record.pages || {}).some(page => Number(page) > 0)) {
+        localStorage.setItem(key, JSON.stringify(record));
+      } else {
+        localStorage.removeItem(key);
+      }
+    }
+  } catch (error) {
+    console.warn('[lesson-render] Chưa dọn được dấu trang cũ', error);
+  }
 
   function dispatchLearningEvent(name, lesson, detail = {}) {
     window.dispatchEvent(new CustomEvent(name, {
@@ -154,7 +186,26 @@
   }
 
   function getLessonKey(lesson) {
-    return `lesson-progress-hsk${lesson.level || 1}-${lesson.lessonId}`;
+    return `${getLessonLevelKey(lesson)}-${lesson.lessonId}`;
+  }
+
+  function readLegacyState(lesson) {
+    for (const level of [getLessonLevelKey(lesson), 'hsk' + getLessonLevelKey(lesson)]) {
+      const key = `lesson-progress-${level}-${lesson.lessonId}`;
+      try {
+        const raw = JSON.parse(localStorage.getItem(key));
+        if (!raw) continue;
+        const state = normalizeState(lesson, raw);
+        state.bookmarks = {};
+        if (Object.values(getDoneMap(state)).some(Boolean) ||
+            Number(state.currentPage) > 0 || Object.values(state.pages).some(page => Number(page) > 0)) {
+          return { key, state };
+        }
+      } catch {
+        // An unavailable or invalid old record does not affect account data.
+      }
+    }
+    return null;
   }
 
   function getLessonLevelKey(lesson) {
@@ -208,25 +259,69 @@
     }
   }
 
-  function readState(lesson) {
-    try {
-      const raw = JSON.parse(localStorage.getItem(getLessonKey(lesson))) || {};
-      return {
-        lessonId: lesson.lessonId,
-        currentPage: 0,
-        completed: {},
-        done: {},
-        pages: {},
-        bookmarks: {},
-        ...raw
-      };
-    } catch {
-      return { lessonId: lesson.lessonId, currentPage: 0, completed: {}, done: {}, pages: {}, bookmarks: {} };
-    }
+  function normalizeState(lesson, raw) {
+    return {
+      lessonId: Number(lesson.lessonId),
+      currentPage: Math.max(0, Number(raw?.currentPage) || 0),
+      completed: { ...raw?.completed },
+      done: { ...raw?.done },
+      pages: { ...raw?.pages },
+      bookmarks: { ...raw?.bookmarks },
+      ...(typeof raw?.lessonCompletedAt === 'string' ? { lessonCompletedAt: raw.lessonCompletedAt } : {})
+    };
   }
 
-  function saveState(lesson, state) {
-    localStorage.setItem(getLessonKey(lesson), JSON.stringify(state));
+  function completedAccountState(lesson) {
+    const session = currentSession();
+    if (!session.uid || !session.lessons.has(getLessonKey(lesson))) return null;
+    const level = getLessonLevelKey(lesson);
+    const completionKey = window.CourseCatalog?.getCompletionKey?.(lesson.courseId || 'coca', level, lesson.lessonId)
+      || `${level}-${Number(lesson.lessonId)}`;
+    if (!window.CCFirebase?.getCurrentStats?.()?.completedLessonIds?.[completionKey]) return null;
+    const completed = Object.fromEntries(getSections(lesson).map(section => [section, true]));
+    return { completed };
+  }
+
+  function readState(lesson) {
+    const stored = currentSession().lessons.get(getLessonKey(lesson));
+    return normalizeState(lesson, stored ?? completedAccountState(lesson));
+  }
+
+  async function loadProgress(lesson, { reuseProgress = false } = {}) {
+    const session = currentSession();
+    const key = getLessonKey(lesson);
+    if (!session.uid || (reuseProgress && session.lessons.has(key))) return;
+    const { readCourseLesson } = await import('./course-study-account.js?v=1');
+    const state = await readCourseLesson(window.CCFirebase, session.uid, getLessonLevelKey(lesson), lesson.lessonId);
+    if (session === currentSession()) session.lessons.set(key, state);
+  }
+
+  function changeProgress(lesson, change) {
+    const session = currentSession();
+    const key = getLessonKey(lesson);
+    const pending = session.pending.then(async () => {
+      if (session !== currentSession()) throw new Error('Tài khoản đã thay đổi.');
+      let next;
+      if (session.uid) {
+        if (!session.lessons.has(key)) throw new Error('Tiến độ chưa được tải.');
+        const { updateCourseLesson } = await import('./course-study-account.js?v=1');
+        next = await updateCourseLesson(window.CCFirebase, session.uid, getLessonLevelKey(lesson), lesson.lessonId, change);
+      } else {
+        const before = session.lessons.get(key) ?? null;
+        next = change(before) || before;
+      }
+      if (session !== currentSession()) throw new Error('Tài khoản đã thay đổi.');
+      session.lessons.set(key, next);
+      return next;
+    });
+    session.pending = pending.catch(() => {});
+    return pending;
+  }
+
+  function syncStatus(lesson, message) {
+    if (window.__currentLessonData !== lesson) return;
+    const status = document.querySelector('[data-course-sync-status]');
+    if (status) status.textContent = message;
   }
 
   function getDoneMap(state) {
@@ -357,17 +452,14 @@
     return [];
   }
 
-  function sanitizeState(lesson) {
-    const state = readState(lesson);
+  function sanitizeState(lesson, state = readState(lesson)) {
     const sections = getSections(lesson);
     const done = getDoneMap(state);
-    let changed = false;
 
     Object.keys(done).forEach(section => {
       if (!sections.includes(section)) {
         delete state.completed?.[section];
         delete state.done?.[section];
-        changed = true;
       }
     });
 
@@ -375,22 +467,26 @@
       const pages = getSectionPages(lesson, section);
       if (!pages.length && !done[section]) {
         writeDone(state, section, true);
-        changed = true;
       }
 
       const page = getPage(state, section);
       if (pages.length && page > pages.length - 1) {
         setPage(state, section, pages.length - 1);
-        changed = true;
       }
     });
 
-    if (changed) saveState(lesson, state);
     return state;
   }
 
-  function renderProgress(lesson, currentSection) {
-    const state = readState(lesson);
+  function renderProgress(lesson, currentSection, state) {
+    const session = currentSession();
+    const key = getLessonKey(lesson);
+    const ready = session.lessons.has(key);
+    const canImport = session.uid && ready && session.lessons.get(key) === null &&
+      !completedAccountState(lesson) && readLegacyState(lesson);
+    const status = !session.uid ? 'Đăng nhập để đồng bộ tiến độ và lưu dấu trang.'
+      : ready ? 'Tiến độ và dấu trang được lưu theo tài khoản.'
+      : 'Chưa tải được tiến độ tài khoản.';
     const sections = getSections(lesson);
     const done = getDoneMap(state);
     const doneCount = sections.filter(section => done[section]).length;
@@ -410,6 +506,9 @@
             return `<span class="gt-section-check ${cls}">${status} ${sectionName(section)}</span>`;
           }).join('')}
         </div>
+        <p class="gt-page-meta" data-course-sync-status role="status">${status}</p>
+        ${session.uid && !ready ? '<button type="button" class="btn btn--outline" data-course-retry>Thử tải lại tiến độ</button>' : ''}
+        ${canImport ? '<button type="button" class="btn btn--outline" data-course-import>Nhập tiến độ cũ trên thiết bị này</button>' : ''}
       </div>
     `;
   }
@@ -442,7 +541,8 @@
         <div class="gt-vocab-grid">
           ${items.map((item, index) => {
             const key = item.id || item.hanzi || item.chinese || `${section}-${page}-${index}`;
-            const marked = readState(lesson).bookmarks?.[key];
+            const bookmarks = currentSession().uid ? readState(lesson).bookmarks : {};
+            const marked = Object.hasOwn(bookmarks, key) && bookmarks[key] === true;
             const hanzi = item.hanzi || item.chinese || item.word || '';
             const meaning = item.meaning || item.meaning_vi || item.vietnamese || item.translation || '';
             const example = item.example || item.examples?.[0]?.hanzi || '';
@@ -453,7 +553,7 @@
                 <div class="gt-vocab-top">
                   <div class="gt-hanzi">${escapeHtml(hanzi)}</div>
                   <div class="gt-vocab-actions">
-                    <button class="gt-bookmark-btn ${marked ? 'active' : ''}" data-bookmark="${escapeHtml(key)}" title="Đánh dấu từ khó">★</button>
+                    <button class="gt-bookmark-btn ${marked ? 'active' : ''}" type="button" data-bookmark="${escapeHtml(key)}" aria-pressed="${marked}" aria-label="Đánh dấu từ khó" title="${currentSession().uid ? 'Đánh dấu từ khó' : 'Đăng nhập để đánh dấu từ khó'}">★</button>
                     <button class="gt-speak-btn" data-speak="${escapeHtml(hanzi)}" data-pinyin="${escapeHtml(item.pinyin || '')}" data-audio-profile="vocabulary" data-audio="${escapeHtml(item.audio || '')}" title="Nghe phát âm">🔊</button>
                   </div>
                 </div>
@@ -823,8 +923,7 @@
     `;
   }
 
-  function renderCurrentSection(lesson) {
-    const state = sanitizeState(lesson);
+  function renderCurrentSection(lesson, state) {
     const section = getCurrentSection(lesson, state);
 
     if (!section) {
@@ -850,14 +949,12 @@
     return '';
   }
 
-  async function moveFlow(lesson, action) {
-    const state = sanitizeState(lesson);
+  function nextLessonState(lesson, action, state) {
     const sections = getSections(lesson);
     const section = getCurrentSection(lesson, state);
 
     if (action === 'reset') {
-      saveState(lesson, { lessonId: lesson.lessonId, currentPage: 0, completed: {}, done: {}, pages: {}, bookmarks: state.bookmarks || {} });
-      return;
+      return normalizeState(lesson, { bookmarks: state.bookmarks });
     }
 
     if (!section) return;
@@ -875,8 +972,7 @@
         const prevTotal = getSectionPages(lesson, prevSection).length;
         setPage(state, prevSection, Math.max(0, prevTotal - 1));
       }
-      saveState(lesson, state);
-      return;
+      return state;
     }
 
     if (page < totalPages - 1) {
@@ -892,11 +988,33 @@
       }
     }
 
-    saveState(lesson, state);
-    if (!sections.some((name) => !getDoneMap(state)[name])) {
-      await awardLessonCompletion(lesson);
+    return state;
+  }
+
+  function flowPosition(lesson, state) {
+    const done = getDoneMap(state);
+    return JSON.stringify(getSections(lesson).map(section => [Boolean(done[section]), getPage(state, section)]));
+  }
+
+  async function moveFlow(lesson, action) {
+    const position = flowPosition(lesson, sanitizeState(lesson));
+    const session = currentSession();
+    let moved = false;
+    const next = await changeProgress(lesson, raw => {
+      const state = sanitizeState(lesson, normalizeState(lesson, raw ?? completedAccountState(lesson)));
+      moved = flowPosition(lesson, state) === position;
+      return moved ? nextLessonState(lesson, action, state) : null;
+    });
+    if (!moved || session !== currentSession()) return;
+    if (next?.lessonCompletedAt && !getCurrentSection(lesson, next)) {
+      try {
+        await awardLessonCompletion(lesson);
+      } catch (error) {
+        console.warn('[lesson-render] Chưa cập nhật được phần thưởng hoàn thành bài', error);
+      }
     }
   }
+
 
   function renderLessonContent(lesson, options = {}) {
     const prevId = options.prevId;
@@ -910,8 +1028,10 @@
     window.__currentLessonData = lesson;
     const sections = getSections(lesson);
     const done = getDoneMap(state);
+    const session = currentSession();
     dispatchLearningEvent('cc:learning-progress', lesson, {
       kind: 'course',
+      accountUid: session.lessons.has(getLessonKey(lesson)) ? session.uid : null,
       current: sections.filter((section) => done[section]).length,
       total: sections.length,
       title: lesson.title || `Bài ${lesson.lessonId || 1}`,
@@ -949,8 +1069,8 @@
           </div>
         </div>
 
-        ${renderProgress(lesson, currentSection)}
-        ${renderCurrentSection(lesson)}
+        ${renderProgress(lesson, currentSection, state)}
+        ${renderCurrentSection(lesson, state)}
 
         <div class="detail-footer-nav">
           ${prevId ? `<button class="btn btn--outline" onclick="openLessonDetail(${prevId})">← Bài trước</button>` : '<span></span>'}
@@ -961,11 +1081,11 @@
     `;
   }
 
-  function refreshCurrentLesson() {
+  function refreshCurrentLesson(reuseProgress = true) {
     const lesson = window.__currentLessonData;
     if (!lesson) return;
     if (typeof window.openLessonDetail === 'function') {
-      window.openLessonDetail(lesson.lessonId);
+      window.openLessonDetail(lesson.lessonId, { reuseProgress });
     }
   }
 
@@ -1113,20 +1233,71 @@
 
       const bookmarkBtn = e.target.closest('.gt-bookmark-btn');
       if (lesson && bookmarkBtn) {
-        const state = readState(lesson);
-        state.bookmarks = state.bookmarks || {};
+        const session = currentSession();
+        if (!session.uid) {
+          const returnUrl = new URL(location.href);
+          returnUrl.searchParams.set('level', getLessonLevelKey(lesson));
+          returnUrl.searchParams.set('lesson', lesson.lessonId);
+          if (lesson.courseId) returnUrl.searchParams.set('course', lesson.courseId);
+          window.CCSiteShell?.openLogin({ reason: 'Đăng nhập để lưu dấu trang.', returnUrl: returnUrl.href });
+          return;
+        }
         const key = bookmarkBtn.dataset.bookmark;
-        state.bookmarks[key] = !state.bookmarks[key];
-        saveState(lesson, state);
-        bookmarkBtn.classList.toggle('active', state.bookmarks[key]);
+        const marked = bookmarkBtn.getAttribute('aria-pressed') !== 'true';
+        bookmarkBtn.disabled = true;
+        changeProgress(lesson, raw => {
+          const state = normalizeState(lesson, raw ?? completedAccountState(lesson));
+          if (marked) state.bookmarks = { ...state.bookmarks, [key]: true };
+          else delete state.bookmarks[key];
+          return state;
+        }).then(state => {
+          if (session !== currentSession() || !bookmarkBtn.isConnected) return;
+          const saved = state.bookmarks[key] === true;
+          bookmarkBtn.classList.toggle('active', saved);
+          bookmarkBtn.setAttribute('aria-pressed', String(saved));
+          syncStatus(lesson, saved ? 'Đã lưu dấu trang.' : 'Đã bỏ dấu trang.');
+        }).catch(() => {
+          if (session === currentSession()) syncStatus(lesson, 'Chưa lưu được dấu trang. Vui lòng thử lại.');
+        }).finally(() => { bookmarkBtn.disabled = false; });
+        return;
+      }
+
+      if (lesson && e.target.closest('[data-course-retry]')) {
+        refreshCurrentLesson(false);
+        return;
+      }
+
+      const importButton = e.target.closest('[data-course-import]');
+      if (lesson && importButton) {
+        const session = currentSession();
+        const legacy = session.uid && readLegacyState(lesson);
+        if (!legacy || !confirm('Chỉ nhập nếu tiến độ cũ trên thiết bị này là của bạn. Nhập vào tài khoản đang đăng nhập?')) return;
+        importButton.disabled = true;
+        let imported = false;
+        changeProgress(lesson, raw => {
+          imported = !raw;
+          return imported ? sanitizeState(lesson, legacy.state) : null;
+        }).then(() => {
+          if (imported) {
+            try { localStorage.removeItem(legacy.key); } catch {}
+          }
+          if (window.__currentLessonData === lesson && currentSession() === session) refreshCurrentLesson();
+        }).catch(() => {
+            if (session === currentSession()) syncStatus(lesson, 'Chưa nhập được tiến độ cũ. Vui lòng thử lại.');
+          }).finally(() => { importButton.disabled = false; });
+        return;
       }
 
       const flowBtn = e.target.closest('[data-flow-action]');
       if (lesson && flowBtn) {
+        const session = currentSession();
         flowBtn.disabled = true;
-        Promise.resolve(moveFlow(lesson, flowBtn.dataset.flowAction))
-          .catch((error) => console.error('[lesson-render] Không lưu tiến độ bài học', error))
-          .finally(() => refreshCurrentLesson());
+        moveFlow(lesson, flowBtn.dataset.flowAction).then(() => {
+          if (window.__currentLessonData === lesson && currentSession() === session) refreshCurrentLesson();
+        }).catch(() => {
+          if (session === currentSession()) syncStatus(lesson, 'Chưa lưu được tiến độ. Vui lòng thử lại.');
+        }).finally(() => { flowBtn.disabled = false; });
+        return;
       }
 
       const quizOption = e.target.closest('.gt-quiz-option');
@@ -1187,6 +1358,7 @@
   }
 
   window.LessonRenderer = {
+    loadProgress,
     renderLessonContent,
     bindLessonRenderEvents
   };

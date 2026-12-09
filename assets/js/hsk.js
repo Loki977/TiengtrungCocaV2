@@ -47,6 +47,9 @@
   let currentTab = requestedTab;
   let currentLevel = `hsk${requestedTab}`;
   let currentLessonsIndex = [];
+  let activeLessonId = null;
+  let detailRequest = 0;
+  let detailUid = null;
   let currentStats = window.CCFirebase?.getCurrentStats?.() || null;
   let contentDbPromise = null;
   let adminLearningSettings = null;
@@ -361,16 +364,24 @@
   }
 
   function showCoursePanel() {
+    activeLessonId = null;
+    detailRequest++;
+    window.__currentLessonData = null;
     panelsWrap.style.display = '';
     detailWrap.style.display = 'none';
     detailWrap.innerHTML = '';
   }
 
-  async function showDetailPanel(lessonId) {
+  async function showDetailPanel(lessonId, { scroll = true, reuseProgress = false } = {}) {
+    const request = ++detailRequest;
+    activeLessonId = lessonId;
+    detailUid = window.CCFirebase?.auth?.currentUser?.uid || null;
+    window.__currentLessonData = null;
     panelsWrap.style.display = 'none';
     detailWrap.style.display = 'block';
-    await renderLessonDetail(lessonId);
-    detailWrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    detailWrap.innerHTML = '<p role="status" style="padding:24px;text-align:center">Đang tải bài học...</p>';
+    await renderLessonDetail(lessonId, request, reuseProgress);
+    if (scroll && request === detailRequest) detailWrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   async function renderPanel(num) {
@@ -502,14 +513,19 @@
 
   async function handleLessonClick(lessonId) {
     if (!await requireFreshLearningSettings()) return;
+    await window.CCFirebase?.authReady;
     if (!await authorizeLessonAccess(currentLevel, lessonId, { interactive:true })) return;
     openLessonDetail(lessonId);
   }
 
-  async function renderLessonDetail(lessonId) {
+  async function renderLessonDetail(lessonId, request, reuseProgress) {
+    const level = currentLevel;
+    const tab = currentTab;
     try {
       if (!currentLessonsIndex.length) {
-        currentLessonsIndex = await loadLessonIndex(currentLevel);
+        const lessonIndex = await loadLessonIndex(level);
+        if (request !== detailRequest) return;
+        currentLessonsIndex = lessonIndex;
       }
 
       const currentItem = currentLessonsIndex.find(l => Number(l.lessonId) === Number(lessonId));
@@ -520,41 +536,60 @@
 
       detailWrap.innerHTML = '<p style="padding:24px;text-align:center">Đang xác minh quyền truy cập...</p>';
 
-      if (!await requireFreshLearningSettings()) {
+      const settingsReady = await requireFreshLearningSettings();
+      if (request !== detailRequest) return;
+      if (!settingsReady) {
         showCoursePanel();
         return;
       }
-      if (!await authorizeLessonAccess(currentLevel, lessonId, { interactive:false })) {
+      const authorized = await authorizeLessonAccess(level, lessonId, { interactive:false });
+      if (request !== detailRequest) return;
+      if (!authorized) {
         detailWrap.innerHTML = '<p style="padding:24px;text-align:center;color:#9a3412">🔒 Bạn chưa có quyền truy cập bài học này.</p>';
         return;
       }
 
       // Chỉ tải JSON/static lesson sau khi quyền học theo lộ trình đã được xác minh.
       detailWrap.innerHTML = '<p style="padding:24px;text-align:center">Đang tải bài học...</p>';
-      const override = await loadLessonOverride(currentLevel, lessonId);
-      const lesson = override?.content || await loadLessonJson(currentLevel, currentItem.file);
+      const override = await loadLessonOverride(level, lessonId);
+      const lesson = override?.content || await loadLessonJson(level, currentItem.file);
+      if (request !== detailRequest) return;
       if (override?.visible === false || lesson.visible === false || override?.isLocked || lesson.isLocked) {
         detailWrap.innerHTML = '<p style="padding:24px;text-align:center;color:#9a3412">🔒 Hãy mở khóa hoặc hoàn thành bài học phía trước trước.</p>';
         return;
       }
-      lesson.level = lesson.level || currentTab;
+      lesson.level = lesson.level || tab;
       lesson.chineseTitle = lesson.chineseTitle || currentItem.chineseTitle || '';
-      if ([1, 2, 3].includes(Number(currentTab))) {
-        await window.CoursePinyin?.prepare?.(lesson, Number(currentTab));
+      if ([1, 2, 3].includes(Number(tab))) {
+        await window.CoursePinyin?.prepare?.(lesson, Number(tab));
       }
 
       const currentIndex = currentLessonsIndex.findIndex(l => Number(l.lessonId) === Number(lessonId));
       const prevId = currentIndex > 0 ? currentLessonsIndex[currentIndex - 1].lessonId : null;
       const nextId = currentIndex < currentLessonsIndex.length - 1 ? currentLessonsIndex[currentIndex + 1].lessonId : null;
 
+      await window.CCFirebase?.authReady;
+      if (request !== detailRequest) return;
+      const uid = window.CCFirebase?.auth?.currentUser?.uid || null;
+      if (uid !== detailUid) {
+        void showDetailPanel(lessonId, { scroll: false });
+        return;
+      }
+      try {
+        await window.LessonRenderer.loadProgress(lesson, { reuseProgress });
+      } catch (error) {
+        console.warn('[hsk] Chưa tải được tiến độ bài học', error);
+      }
+      if (request !== detailRequest || uid !== (window.CCFirebase?.auth?.currentUser?.uid || null)) return;
       detailWrap.innerHTML = window.LessonRenderer.renderLessonContent(lesson, { prevId, nextId });
     } catch (err) {
+      if (request !== detailRequest) return;
       detailWrap.innerHTML = `<p style="padding:24px;color:#b91c1c">${err.message}</p>`;
     }
   }
 
-  function openLessonDetail(lessonId) {
-    showDetailPanel(lessonId);
+  function openLessonDetail(lessonId, options) {
+    showDetailPanel(lessonId, options);
   }
   window.openLessonDetail = openLessonDetail;
 
@@ -588,6 +623,11 @@
       showCoursePanel();
       await renderPanel(num);
     });
+  });
+
+  window.addEventListener('cc-auth-state-changed', () => {
+    const uid = window.CCFirebase?.auth?.currentUser?.uid || null;
+    if (activeLessonId && detailUid !== uid) void showDetailPanel(activeLessonId, { scroll: false });
   });
 
   window.addEventListener('cc:user-stats', async (event) => {

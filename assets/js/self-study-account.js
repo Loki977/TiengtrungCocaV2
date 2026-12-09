@@ -30,7 +30,8 @@ export function readLegacyProgress() {
 export async function removeStudyAccountData(db, uid) {
   const batch = writeBatch(db);
   names.forEach(name => batch.delete(ref(db, uid, name)));
-  await batch.commit();
+  const { removeCourseAccountData } = await import('./course-study-account.js?v=1');
+  await Promise.all([batch.commit(), removeCourseAccountData(db, uid)]);
 }
 
 export function studyAccount(firebase, uid) {
