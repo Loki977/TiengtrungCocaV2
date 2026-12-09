@@ -1,110 +1,153 @@
-const GUEST_KEY = 'thi-thu:guest-id:v2';
+import { readStudyData, changeStudyData } from '../account-study-data.js?v=1';
 
-function randomId(prefix) {
-  const value = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  return `${prefix}-${value}`;
-}
+const guestDrafts = new Map();
+const guestResults = new Map();
+const scopeKey = (examId, mode) => examId + ':' + mode;
+const draftDoc = level => 'mockDrafts-hsk' + (String(level).match(/[1-6]/)?.[0] || '1');
 
 export function getOwnerId(user) {
-  if (user?.uid) return user.uid;
-  let id = localStorage.getItem(GUEST_KEY);
-  if (!id) {
-    id = randomId('guest');
-    localStorage.setItem(GUEST_KEY, id);
-  }
-  return id;
+  return user?.uid || '';
 }
 
 export function createAttemptId() {
-  return randomId('attempt');
+  return 'attempt-' + crypto.randomUUID();
 }
 
 export class AttemptStore {
-  constructor({ ownerId, examId, attemptId, mode }) {
+  constructor({ ownerId, examId, level, attemptId, mode, onError }) {
     this.ownerId = ownerId;
-    this.examId = examId;
-    this.attemptId = attemptId;
-    this.mode = mode;
-    this.key = `thi-thu:attempt:${ownerId}:${examId}:${mode}:${attemptId}`;
-    this.latestKey = `thi-thu:latest:${ownerId}:${examId}:${mode}`;
-    this.tabId = randomId('tab');
-    this.channel = 'BroadcastChannel' in window ? new BroadcastChannel(`thi-thu:${attemptId}`) : null;
-    this.conflict = false;
-    this.channel?.addEventListener('message', event => {
-      if (event.data?.tabId === this.tabId) return;
-      if (event.data?.type === 'active') this.conflict = true;
-      if (event.data?.type === 'hello') this.channel?.postMessage({ type: 'active', tabId: this.tabId });
+    this.key = scopeKey(examId, mode);
+    this.doc = draftDoc(level);
+    this.meta = { ownerId, examId, attemptId, mode };
+    this.onError = onError;
+    this.tabId = crypto.randomUUID();
+    this.channel = 'BroadcastChannel' in window ? new BroadcastChannel('thi-thu:' + attemptId) : null;
+    this.channel?.addEventListener('message', ({ data }) => {
+      if (!data || data.tabId === this.tabId) return;
+      if (data.type === 'hello') this.channel?.postMessage({ type: 'active', tabId: this.tabId });
+      if (data.type === 'active' || data.type === 'complete') this.conflict = true;
     });
     this.channel?.postMessage({ type: 'hello', tabId: this.tabId });
   }
 
-  save(state) {
-    if (this.conflict) throw new Error('Lượt thi này đang mở ở tab khác.');
-    const payload = { ...state, ownerId: this.ownerId, examId: this.examId, attemptId: this.attemptId, mode: this.mode, savedAt: Date.now() };
-    localStorage.setItem(this.key, JSON.stringify(payload));
-    localStorage.setItem(this.latestKey, this.attemptId);
-  }
-
-  load() {
+  async flush() {
+    clearTimeout(this.timer);
+    this.timer = 0;
+    if (this.saving) await this.saving;
+    const payload = this.pending;
+    if (!payload || this.conflict) return;
+    this.pending = null;
+    this.saving = changeStudyData(this.ownerId, this.doc, previous => {
+      const drafts = previous.drafts || {};
+      const old = drafts[this.key];
+      if (old?.attemptId === payload.attemptId && (old.completed || old.savedAt > payload.savedAt)) return null;
+      if (old?.attemptId !== payload.attemptId && old?.startedAt > payload.startedAt) return null;
+      return { drafts: { ...drafts, [this.key]: payload } };
+    });
     try {
-      return JSON.parse(localStorage.getItem(this.key) || 'null');
-    } catch {
-      return null;
+      await this.saving;
+    } catch (error) {
+      if (!this.pending) this.pending = payload;
+      throw error;
+    } finally {
+      this.saving = null;
     }
   }
 
-  complete(result) {
-    localStorage.setItem(`${this.key}:result`, JSON.stringify({ ...result, submittedAt: Date.now() }));
-    localStorage.removeItem(this.key);
-    if (localStorage.getItem(this.latestKey) === this.attemptId) localStorage.removeItem(this.latestKey);
+  save(state) {
+    if (this.conflict) throw new Error('Lượt thi này đang mở ở tab khác.');
+    const payload = structuredClone({ ...state, ...this.meta, savedAt: Date.now() });
+    if (!this.ownerId) {
+      guestDrafts.set(this.key, payload);
+      return;
+    }
+    this.pending = payload;
+    if (!this.timer) this.timer = setTimeout(() => {
+      this.flush().catch(error => this.onError?.(error));
+    }, 1500);
+  }
+
+  async complete(result) {
+    if (this.ownerId) {
+      await this.flush();
+      await changeStudyData(this.ownerId, this.doc, previous => {
+        const drafts = previous.drafts || {};
+        const draft = drafts[this.key];
+        if (draft?.attemptId !== this.meta.attemptId) return null;
+        const { attemptId, startedAt, savedAt } = draft;
+        return { drafts: { ...drafts, [this.key]: { attemptId, startedAt, savedAt, completed: true } } };
+      });
+    } else {
+      guestDrafts.delete(this.key);
+      guestResults.set(result.attemptId, { ...result, submittedAt: Date.now() });
+    }
     this.channel?.postMessage({ type: 'complete', tabId: this.tabId });
   }
 
-  updateCompleted(result) {
-    localStorage.setItem(`${this.key}:result`, JSON.stringify({ ...result, submittedAt: result.submittedAt || Date.now() }));
-  }
-
-  static latest({ ownerId, examId, mode }) {
-    const latestKey = `thi-thu:latest:${ownerId}:${examId}:${mode}`;
-    const attemptId = localStorage.getItem(latestKey);
-    if (!attemptId) return null;
-    try {
-      return JSON.parse(localStorage.getItem(`thi-thu:attempt:${ownerId}:${examId}:${mode}:${attemptId}`) || 'null');
-    } catch {
-      return null;
-    }
-  }
-
-  static listCompleted({ ownerId }) {
-    const prefix = `thi-thu:attempt:${ownerId}:`;
-    const results = [];
-    for (let index = 0; index < localStorage.length; index += 1) {
-      const key = localStorage.key(index);
-      if (!key?.startsWith(prefix) || !key.endsWith(':result')) continue;
+  static async migrateOwnedDrafts(ownerId, examIndex) {
+    if (!ownerId) return;
+    let storage;
+    try { storage = localStorage; } catch { return; }
+    const prefix = 'thi-thu:latest:' + ownerId + ':';
+    const batches = new Map();
+    const byId = new Map(examIndex.map(meta => [meta.id, meta]));
+    for (const key of Object.keys(storage).filter(key => key.startsWith(prefix))) {
       try {
-        const value = JSON.parse(localStorage.getItem(key) || 'null');
-        if (value?.attemptId && value?.examId) results.push({ ...value, localStorageKey: key });
+        const scope = key.slice(prefix.length);
+        const split = scope.lastIndexOf(':');
+        const examId = scope.slice(0, split);
+        const mode = scope.slice(split + 1);
+        const meta = byId.get(examId);
+        if (!meta || !['official', 'practice'].includes(mode)) continue;
+        const attemptId = storage.getItem(key);
+        const oldKey = `thi-thu:attempt:${ownerId}:${scope}:${attemptId}`;
+        const old = JSON.parse(storage.getItem(oldKey) || 'null');
+        if (old?.ownerId !== ownerId || old.examId !== examId || old.mode !== mode || old.attemptId !== attemptId) continue;
+        const doc = draftDoc(meta.level);
+        if (!batches.has(doc)) batches.set(doc, []);
+        batches.get(doc).push({ key, oldKey, scope, draft: old });
       } catch {
-        // Bỏ qua bản ghi local hỏng; không làm gián đoạn danh sách đề.
+        // Invalid records cannot be imported into an account.
       }
     }
-    return results.sort((a, b) => Number(b.submittedAt || 0) - Number(a.submittedAt || 0));
+    for (const [doc, rows] of batches) {
+      await changeStudyData(ownerId, doc, previous => {
+        const drafts = { ...previous.drafts };
+        let changed = false;
+        for (const { scope, draft } of rows) {
+          if (!drafts[scope]) {
+            drafts[scope] = draft;
+            changed = true;
+          }
+        }
+        return changed ? { drafts } : null;
+      });
+      for (const { key, oldKey } of rows) {
+        storage.removeItem(oldKey);
+        storage.removeItem(key);
+      }
+    }
+    const resultPrefix = 'thi-thu:attempt:' + ownerId + ':';
+    // Results already live in the exam-history collection; never import a
+    // locally graded or unsubmitted result over a submitted account result.
+    for (const key of Object.keys(storage)) {
+      if (key.startsWith(resultPrefix) && key.endsWith(':result')) storage.removeItem(key);
+    }
   }
 
-  static deleteCompleted({ ownerId, examId, attemptId, mode = 'official' }) {
-    const exactKey = `thi-thu:attempt:${ownerId}:${examId}:${mode}:${attemptId}:result`;
-    if (localStorage.getItem(exactKey) !== null) {
-      localStorage.removeItem(exactKey);
-      return true;
-    }
-    const match = AttemptStore.listCompleted({ ownerId })
-      .find(item => item.examId === examId && item.attemptId === attemptId);
-    if (!match?.localStorageKey) return false;
-    localStorage.removeItem(match.localStorageKey);
-    return true;
+  static async latest({ ownerId, examId, level, mode }) {
+    const key = scopeKey(examId, mode);
+    const saved = ownerId ? (await readStudyData(ownerId, draftDoc(level))).drafts?.[key] : guestDrafts.get(key);
+    return saved?.completed ? null : saved || null;
   }
+
+  static listGuestResults() { return [...guestResults.values()]; }
+
+  static deleteGuestResult(attemptId) { guestResults.delete(attemptId); }
 
   close() {
+    clearTimeout(this.timer);
+    this.pending = null;
     this.channel?.close();
   }
 }

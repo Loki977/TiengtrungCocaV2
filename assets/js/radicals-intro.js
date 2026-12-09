@@ -2,7 +2,6 @@
   "use strict";
 
   const FOUNDATION_ID = "hsk1-radicals-intro";
-  const LOCAL_PROGRESS_KEY = "cc_local_progress";
   const questions = [...document.querySelectorAll(".radical-practice-question")];
   const correctQuestions = new Set();
 
@@ -210,28 +209,6 @@
     document.getElementById("resetPractice")?.addEventListener("click", resetPractice);
   }
 
-  function readLocalProgress() {
-    try {
-      return JSON.parse(localStorage.getItem(LOCAL_PROGRESS_KEY) || "{}");
-    } catch (_error) {
-      return {};
-    }
-  }
-
-  function writeLocalCompletion() {
-    try {
-      const current = readLocalProgress();
-      const completedLessonIds = { ...(current.completedLessonIds || {}), [FOUNDATION_ID]: true };
-      localStorage.setItem(LOCAL_PROGRESS_KEY, JSON.stringify({
-        ...current,
-        completedLessons: Object.keys(completedLessonIds).length,
-        completedLessonIds
-      }));
-    } catch (error) {
-      console.warn("[Radicals intro] Trình duyệt không cho phép lưu tiến độ cục bộ.", error);
-    }
-  }
-
   async function waitForFirebase(timeoutMs = 3500) {
     if (window.CCFirebase) return window.CCFirebase;
     return new Promise((resolve) => {
@@ -244,20 +221,16 @@
   }
 
   async function saveCompletion() {
-    writeLocalCompletion();
     const firebase = await waitForFirebase();
     try {
       await firebase?.authReady;
-      if (firebase?.getCurrentUser?.() && firebase?.saveUserStats) {
-        const current = firebase.getCurrentStats?.() || {};
-        const completedLessonIds = { ...(current.completedLessonIds || {}), [FOUNDATION_ID]: true };
-        await firebase.saveUserStats({
-          completedLessonIds,
-          completedLessons: Object.keys(completedLessonIds).length
-        });
+      if (firebase?.completeFoundationLesson) {
+        await firebase.completeFoundationLesson(FOUNDATION_ID);
       }
+      return true;
     } catch (error) {
-      console.warn("[Radicals intro] Tiến độ đã lưu trên máy nhưng chưa đồng bộ Firebase.", error);
+      firebase?.showToast?.('Chưa lưu được tiến độ. Vui lòng thử lại.', 'error');
+      return false;
     }
   }
 
@@ -273,10 +246,23 @@
     });
   }
 
+  function syncCompletion() {
+    const done = Boolean(window.CCFirebase?.auth?.currentUser &&
+      window.CCFirebase?.getCurrentStats?.()?.completedLessonIds?.[FOUNDATION_ID]);
+    const message = document.getElementById('completionMessage');
+    const button = document.getElementById('completeFoundation');
+    if (!message || !button) return;
+    message.hidden = !done;
+    button.disabled = done;
+    if (!button.dataset.defaultText) button.dataset.defaultText = button.textContent;
+    button.textContent = done ? 'Đã hoàn thành' : button.dataset.defaultText;
+  }
+
+  window.addEventListener('cc-auth-state-changed', syncCompletion);
+  window.addEventListener('cc:user-stats', syncCompletion);
   function bindCompletion() {
     document.getElementById("completeFoundation")?.addEventListener("click", async () => {
-      await saveCompletion();
-      showCompletedState();
+      if (await saveCompletion()) showCompletedState();
     });
   }
 

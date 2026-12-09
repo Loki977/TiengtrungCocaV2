@@ -3,7 +3,6 @@
 (function () {
   'use strict';
 
-  const STORAGE_KEY = 'cc_vocabulary_practice_v1';
 
   function normalize(text = '') {
     return String(text).trim().replace(/[\s。！？?!，,.、；;：:“”"'（）()]/g, '').toLowerCase();
@@ -13,16 +12,6 @@
     return /[\u3400-\u9fff]/.test(String(text));
   }
 
-  function readCache() {
-    try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); }
-    catch { return {}; }
-  }
-
-  function writeCache(data) {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
-    catch (error) { console.warn('[vocabulary-practice] Không lưu được cache.', error); }
-  }
-
   function getRecordKey(card) {
     const level = card.dataset.level || 'hsk';
     const lessonId = card.dataset.lessonId || '0';
@@ -30,21 +19,62 @@
     return `${level}:${lessonId}:${wordKey}`;
   }
 
-  async function persistRecord(card, patch) {
-    const key = getRecordKey(card);
-    const cache = readCache();
-    const previous = cache[key] || {};
-    cache[key] = { ...previous, ...patch, updatedAt: new Date().toISOString() };
-    writeCache(cache);
+  const uid = () => window.CCFirebase?.auth?.currentUser?.uid || null;
 
-    const firebase = window.CCFirebase;
-    if (!firebase?.getCurrentUser?.() || !firebase?.saveUserData) return;
+  async function persistRecord(card, patch, owner = uid()) {
+    if (!owner || owner !== uid() || !card.isConnected) return;
+    const key = getRecordKey(card);
+    const level = /^hsk[1-6]$/.test(card.dataset.level) ? card.dataset.level : 'hsk1';
     try {
-      await firebase.saveUserData('vocabularyPractice', { records: cache });
+      const { changeStudyData } = await import('./account-study-data.js?v=1');
+      await changeStudyData(owner, 'wordPractice-' + level, previous => {
+        const records = previous.records || {};
+        const record = { ...records[key], ...patch, updatedAt: new Date().toISOString() };
+        const recent = Object.entries(records).filter(([id]) => id !== key)
+          .sort((a, b) => String(a[1].updatedAt || '').localeCompare(String(b[1].updatedAt || ''))).slice(-299);
+        return { records: Object.fromEntries([...recent, [key, record]]) };
+      });
     } catch (error) {
-      console.warn('[vocabulary-practice] Firebase chưa sẵn sàng, đã lưu local.', error);
+      if (owner === uid() && card.isConnected) {
+        window.CCFirebase?.showToast?.('Chưa lưu được kết quả luyện từ. Vui lòng thử lại.', 'error');
+      }
     }
   }
+
+  let restoredUid;
+  let restoreRequest = 0;
+
+  async function restorePractice() {
+    const owner = uid();
+    if (!owner) return;
+    const cards = [...document.querySelectorAll('.gt-vocab-card')].filter(card => card.querySelector('.gt-practice-input'));
+    if (!cards.length) return;
+    const level = cards[0].dataset.level;
+    if (!/^hsk[1-6]$/.test(level)) return;
+    const request = ++restoreRequest;
+    restoredUid = owner;
+    try {
+      const { readStudyData } = await import('./account-study-data.js?v=1');
+      const { records = {} } = await readStudyData(owner, 'wordPractice-' + level);
+      if (request !== restoreRequest || restoredUid !== uid()) return;
+      for (const card of cards) {
+        const record = records[getRecordKey(card)];
+        const input = card.querySelector('.gt-practice-input');
+        if (!card.isConnected || !input || input.value || !record?.sentence) continue;
+        input.value = record.sentence;
+        setFeedback(card, record.sentenceValid ? 'correct' : 'wrong', `Điểm lần trước: ${Number(record.sentenceScore) || 0}/100.`);
+      }
+    } catch {
+      // Examples and pronunciation remain available during a connection problem.
+    }
+  }
+
+  window.addEventListener('cc:learning-progress', event => {
+    if (event.detail?.kind === 'course') queueMicrotask(restorePractice);
+  });
+  window.addEventListener('cc-auth-state-changed', () => {
+    if (restoredUid !== uid()) restoreRequest++;
+  });
 
   function setFeedback(card, type, message) {
     const box = card.querySelector('.gt-practice-feedback');
@@ -89,6 +119,7 @@
   }
 
   async function startRecognition(card, targetText, mode) {
+    const owner = uid();
     const recognition = getRecognition();
     if (!recognition) {
       setFeedback(card, 'wrong', 'Trình duyệt này chưa hỗ trợ nhận diện giọng nói. Hãy thử Chrome hoặc Edge và mở web bằng HTTPS.');
@@ -116,6 +147,7 @@
     recognition.maxAlternatives = 3;
 
     recognition.onresult = async event => {
+      if (owner !== uid() || !card.isConnected) return;
       const alternatives = Array.from(event.results?.[0] || []).map(item => item.transcript || '');
       const target = normalize(targetText);
       let bestText = alternatives[0] || '';
@@ -138,7 +170,7 @@
       setFeedback(card, passed ? 'correct' : 'wrong', `${passed ? 'Đọc đạt' : 'Cần đọc lại'}: ${bestScore}/100. Nhận diện được: ${bestText || 'không rõ'}.`);
       await persistRecord(card, mode === 'sentence'
         ? { sentencePronunciationScore: bestScore, recognizedSentence: bestText }
-        : { wordPronunciationScore: bestScore, recognizedWord: bestText });
+        : { wordPronunciationScore: bestScore, recognizedWord: bestText }, owner);
     };
 
     recognition.onerror = event => {

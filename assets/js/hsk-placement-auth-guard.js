@@ -1,9 +1,10 @@
 const pageType = document.body?.dataset.placementPage || 'test';
 const targetModule = pageType === 'result'
-  ? './hsk-placement-result.js'
-  : './hsk-placement.js';
+  ? './hsk-placement-result.js?v=site-account-1'
+  : './hsk-placement.js?v=site-account-1';
 
 let featureStarted = false;
+let featureUid;
 let gate;
 
 function ensureGate() {
@@ -44,9 +45,10 @@ function showSignedOutGate() {
   });
 }
 
-async function startFeature() {
+async function startFeature(user) {
   if (featureStarted) return;
   featureStarted = true;
+  featureUid = user.uid;
   await import(targetModule);
   gate?.remove();
   gate = null;
@@ -57,18 +59,25 @@ async function startFeature() {
 async function resolveAuth() {
   ensureGate();
   document.body.setAttribute('aria-busy', 'true');
-  if (!window.CCFirebase) await import('./firebase-auth.js');
+  if (!window.CCFirebase) await import('./firebase-auth.js?v=site-account-1');
   const detail = await (window.CCFirebase?.authReady || window.authReady);
   const user = detail?.user || window.CCFirebase?.getCurrentUser?.();
   if (user) {
-    await startFeature();
+    await startFeature(user);
   } else {
     showSignedOutGate();
   }
 }
 
 window.addEventListener('cc-auth-state-changed', (event) => {
-  if (event.detail?.user) startFeature();
+  const user = event.detail?.user;
+  if (featureStarted && user?.uid !== featureUid) {
+    document.documentElement.classList.add('placement-auth-pending');
+    document.getElementById('placementApp')?.replaceChildren();
+    location.reload();
+    return;
+  }
+  if (user) void startFeature(user);
   else if (window.CCFirebase?.isAuthReady?.()) showSignedOutGate();
 });
 

@@ -123,15 +123,63 @@ function recordKey() {
   return ['cc-xathu-v1', ui.level.value, ui.mode.value, ui.pace.value].join(':');
 }
 
+const gameOwner = () => window.CCFirebase?.auth?.currentUser?.uid || null;
+const studyData = () => import('./account-study-data.js?v=1');
+let records = {};
+let currentRecordUid = null;
+
 function savedScore() {
-  try { return Math.max(0, Number(localStorage.getItem(recordKey())) || 0); }
-  catch { return 0; }
+  return Math.max(0, Number(records[recordKey()]) || 0);
 }
 
-function saveScore() {
-  try { localStorage.setItem(recordKey(), String(Math.max(run.score, savedScore()))); }
-  catch { /* The game can still be played without storage. */ }
+async function syncRecords() {
+  const uid = gameOwner();
+  const login = document.getElementById('recordLogin');
+  if (login) login.hidden = Boolean(uid);
+  if (uid === currentRecordUid) return;
+  currentRecordUid = uid;
+  records = {};
+  ui.record.textContent = '0';
+  if (!uid) return;
+  try {
+    const { readStudyData } = await studyData();
+    const saved = await readStudyData(uid, 'shooterRecords');
+    if (uid !== currentRecordUid) return;
+    for (const [key, value] of Object.entries(saved.records || {})) {
+      records[key] = Math.max(records[key] || 0, Number(value) || 0);
+    }
+    ui.record.textContent = formatNumber.format(savedScore());
+  } catch {
+    if (uid === currentRecordUid) window.CCFirebase?.showToast?.('Chưa tải được kỷ lục tài khoản.');
+  }
 }
+
+async function saveScore() {
+  const uid = gameOwner();
+  if (!run || run.owner !== uid || !run.score) return;
+  const key = run.recordKey;
+  const score = run.score;
+  if (!uid) {
+    records[key] = Math.max(score, records[key] || 0);
+    return;
+  }
+  try {
+    const { changeStudyData } = await studyData();
+    const saved = await changeStudyData(uid, 'shooterRecords', previous => {
+      const records = previous.records || {};
+      if (score <= Number(records[key] || 0)) return null;
+      return { records: { ...records, [key]: score } };
+    });
+    if (gameOwner() !== uid) return;
+    records = { ...records, ...saved.records };
+    ui.record.textContent = formatNumber.format(savedScore());
+  } catch {
+    if (gameOwner() === uid) window.CCFirebase?.showToast?.('Chưa lưu được kỷ lục trận này.', 'error');
+  }
+}
+
+window.addEventListener('cc-auth-state-changed', syncRecords);
+if (window.CCFirebase?.isAuthReady?.()) void syncRecords();
 
 function updateHud() {
   ui.wave.textContent = run ? (run.stage + 1) + ' / ' + stages.length : '— / ' + stages.length;
@@ -141,7 +189,7 @@ function updateHud() {
   ui.health.textContent = '♥'.repeat(hp) + '♡'.repeat(maxHealth - hp);
   ui.health.setAttribute('aria-label', hp + ' trên ' + maxHealth + ' máu');
   $('ship-tier').textContent = (run?.tier ?? 0) + 1;
-  ui.record.textContent = formatNumber.format(Math.max(savedScore(), run?.score || 0));
+  ui.record.textContent = formatNumber.format(Math.max(savedScore(), run?.owner === gameOwner() ? run?.score || 0 : 0));
   if (run) {
     const stage = stages[run.stage];
     const scouts = run.targets.filter(t => !t.boss && !t.bomb).length;
@@ -759,6 +807,7 @@ async function start() {
       deck, used: new Set(), targets: [], missed: new Map(), tier: 0, stage: 0, elapsed: 0,
       score: 0, combo: 0, bestCombo: 0, health: startingHealth, barrels: 1, boostUntil: 0, correct: 0,
       drops: [], nextBomb: 0, nextVolley: 0,
+      owner: gameOwner(), recordKey: recordKey(),
       mode: ui.mode.value, scale: paceScale[ui.pace.value]
     };
     ui.review.hidden = true;

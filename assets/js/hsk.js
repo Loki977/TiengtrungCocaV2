@@ -308,17 +308,8 @@
     return Boolean(getCompletedMap()[`${level}-${Number(lessonId)}`]);
   }
 
-  function getLocalCompletedMap() {
-    try {
-      const value = JSON.parse(localStorage.getItem('cc_local_progress') || '{}');
-      return value?.completedLessonIds && typeof value.completedLessonIds === 'object' ? value.completedLessonIds : {};
-    } catch (_error) {
-      return {};
-    }
-  }
-
   function isFoundationLessonCompleted(id) {
-    return Boolean(getCompletedMap()[id] || getLocalCompletedMap()[id]);
+    return Boolean(getCompletedMap()[id]);
   }
 
   function getFoundationLesson(id) {

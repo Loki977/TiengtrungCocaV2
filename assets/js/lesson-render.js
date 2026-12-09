@@ -236,27 +236,7 @@
       return;
     }
 
-    try {
-      const localStats = JSON.parse(localStorage.getItem('cc_local_progress') || '{}');
-      const completedLessonIds = { ...(localStats.completedLessonIds || {}) };
-      const completedKey = `${payload.level}-${payload.lessonId}`;
-      const alreadyCompleted = Boolean(completedLessonIds[completedKey]);
-      completedLessonIds[completedKey] = true;
-      localStorage.setItem('cc_local_progress', JSON.stringify({
-        ...localStats,
-        xp: Number(localStats.xp || 0) + (alreadyCompleted ? 0 : payload.xp),
-        todayXp: Number(localStats.todayXp || 0) + (alreadyCompleted ? 0 : payload.xp),
-        lastXp: alreadyCompleted ? 0 : payload.xp,
-        completedLessons: Object.keys(completedLessonIds).length,
-        completedLessonIds
-      }));
-      dispatchLearningEvent('cc:learning-reward', lesson, {
-        xp: alreadyCompleted ? 0 : payload.xp,
-        reason: 'lesson-complete'
-      });
-    } catch (error) {
-      console.warn('[lesson-render] Không lưu được XP local', error);
-    }
+
   }
 
   function normalizeState(lesson, raw) {

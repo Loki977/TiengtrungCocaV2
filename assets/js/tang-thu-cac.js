@@ -197,6 +197,38 @@
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  const readingOwner = () => window.CCFirebase?.auth?.currentUser?.uid || null;
+  const libraryData = () => import('./account-study-data.js?v=1');
+  let readingUid;
+  let readingPromise;
+
+  function loadReadingPosition() {
+    const uid = readingOwner();
+    if (readingUid !== uid || !readingPromise) {
+      readingUid = uid;
+      readingPromise = uid ? libraryData().then(({ readStudyData }) => readStudyData(uid, 'libraryReading'))
+        .catch(() => ({})) : Promise.resolve({});
+    }
+    return readingPromise;
+  }
+
+  window.addEventListener('cc-auth-state-changed', async () => {
+    const uid = readingOwner();
+    if (uid === readingUid) return;
+    for (const type of ['grammar', 'idioms', 'radicals']) {
+      if (!state[type]?.loaded) continue;
+      state[type].selectedId = type === 'radicals' ? '' : state[type].items[0]?.id || '';
+      applyFilters(type);
+    }
+    const saved = await loadReadingPosition();
+    if (uid !== readingOwner()) return;
+    for (const type of ['grammar', 'idioms', 'radicals']) {
+      if (!state[type]?.loaded || !state[type].items.some(item => item.id === saved[type])) continue;
+      state[type].selectedId = saved[type];
+      applyFilters(type);
+    }
+  });
+
   async function ensureLoaded(type) {
     const collection = state[type];
     if (collection.loaded || collection.loading) return;
@@ -213,9 +245,10 @@
       collection.items = Array.isArray(payload.items) ? payload.items : [];
       collection.loaded = true;
       const requestedId = type === "idioms" ? new URLSearchParams(location.search).get("idiom") : "";
-      collection.selectedId = type === "radicals"
-        ? ""
-        : requestedId || localStorage.getItem(`ttc_${type}_selected`) || collection.items[0]?.id || "";
+      const uid = readingOwner();
+      const saved = await loadReadingPosition();
+      collection.selectedId = requestedId || (uid === readingOwner() ? saved[type] : '')
+        || (type === 'radicals' ? '' : collection.items[0]?.id || '');
       renderAlphabet(type, payload.meta?.initials || []);
       applyFilters(type);
       if (type === "radicals") observeRadicalGrid();
@@ -555,7 +588,16 @@
 
   function selectItem(type, id) {
     state[type].selectedId = id;
-    localStorage.setItem(`ttc_${type}_selected`, id);
+    const uid = readingOwner();
+    if (uid) {
+      libraryData().then(({ changeStudyData }) => changeStudyData(uid, 'libraryReading', previous => ({
+        ...previous, [type]: id
+      }))).then(saved => {
+        if (uid === readingOwner()) readingPromise = Promise.resolve(saved);
+      }).catch(() => {
+        if (uid === readingOwner()) window.CCFirebase?.showToast?.('Chưa lưu được mục đang đọc.', 'error');
+      });
+    }
     if (type === "radicals") {
       const index = state.radicals.filtered.findIndex((item) => item.id === id);
       const targetPage = index >= 0 ? Math.floor(index / state.radicals.pageSize) + 1 : state.radicals.page;

@@ -120,7 +120,6 @@ const DEFAULT_STATS = {
   completedLessonIds: {}
 };
 
-const LOCAL_PROGRESS_KEY = "cc_local_progress";
 const REMEMBERED_ACCOUNTS_KEY = "cc_remembered_accounts_v1";
 const AUTH_RETURN_KEY = "cc_auth_return_url";
 const MAX_REMEMBERED_ACCOUNTS = 5;
@@ -740,22 +739,32 @@ function navigateAfterGoogleLogin(returnUrl = "") {
   if (target !== window.location.href) window.location.replace(target);
 }
 
+let guestProgress = null;
+const sessionStats = new Map();
+
 function readLocalProgress() {
-  try {
-    return JSON.parse(localStorage.getItem(LOCAL_PROGRESS_KEY) || "null");
-  } catch (_) {
-    return null;
-  }
+  return guestProgress;
 }
 
 function writeLocalProgress(stats) {
-  localStorage.setItem(LOCAL_PROGRESS_KEY, JSON.stringify(normalizeStats(stats)));
+  guestProgress = normalizeStats(stats);
 }
 
 function readCachedUserStats(uid) {
-  if (!uid) return null;
-  try { return JSON.parse(localStorage.getItem(userStatsCacheKey(uid)) || "null"); } catch (_) { return null; }
+  return sessionStats.get(uid) || null;
 }
+
+function clearGuestLearning() {
+  guestProgress = null;
+  sessionStats.clear();
+}
+
+try {
+  const oldLearningKey = /^(?:cc_local_progress$|cc_stats_|cc_vocabulary_practice_v1$|cc:flashcard:v2:|cc-study-guest-|cc-xathu-v1:|ttc_(?:grammar|idioms|radicals)_selected$|thi-thu:(?:guest-id:|attempt:guest-|latest:guest-)|cc:hsk-placement-local-)/;
+  for (const key of Object.keys(localStorage)) {
+    if (oldLearningKey.test(key)) localStorage.removeItem(key);
+  }
+} catch (_) {}
 
 function isPlainRecord(value) {
   return Boolean(value && typeof value === "object" && !Array.isArray(value));
@@ -776,7 +785,7 @@ function readValidCachedUserStats(uid) {
 
 function writeCachedUserStats(uid, stats) {
   if (!uid) return;
-  try { localStorage.setItem(userStatsCacheKey(uid), JSON.stringify(normalizeStats(stats))); } catch (_) {}
+  sessionStats.set(uid, normalizeStats(stats));
 }
 
 function readCachedUser() {
@@ -871,6 +880,7 @@ function dispatchUserDataReady(user, stats, source) {
 }
 
 async function completeGoogleLogin(user, context = {}) {
+  if (currentUser?.uid !== user?.uid) clearGuestLearning();
   if (!user?.uid) {
     const error = new Error("Firebase không trả về người dùng hợp lệ.");
     error.code = "auth/invalid-user";
@@ -1123,8 +1133,10 @@ async function resetPassword(email) {
 
 async function logout() {
   const uid = auth.currentUser?.uid || readCachedUser()?.uid || "";
-  if (window.CCStudyTimer?.flush) {
-    await Promise.race([window.CCStudyTimer.flush(), new Promise(resolve => setTimeout(resolve, 3000))]);
+  const flushers = [window.CCStudyTimer?.flush, window.CCFlushLearningProgress].filter(Boolean);
+  if (flushers.length) {
+    const pending = flushers.map(flush => Promise.resolve().then(() => flush()));
+    await Promise.race([Promise.allSettled(pending), new Promise(resolve => setTimeout(resolve, 3000))]);
   }
   await signOut(auth);
   clearPendingGoogleLoginState();
@@ -1260,6 +1272,14 @@ async function commitLearningReward(buildPatch) {
     syncStatsUI(result);
   }
   return result;
+}
+
+async function completeFoundationLesson(id) {
+  if (!['hsk1-pinyin-intro', 'hsk1-radicals-intro'].includes(id)) return getCurrentStats();
+  return commitLearningReward(current => {
+    const completedLessonIds = { ...current.completedLessonIds, [id]: true };
+    return { completedLessonIds, completedLessons: Object.keys(completedLessonIds).length };
+  });
 }
 
 async function completeLesson({ level = "hsk1", lessonId = 1, title = "", xp = 10, meta = "" } = {}) {
@@ -1471,7 +1491,7 @@ async function migrateLocalProgressToCurrentUser() {
   if (!local) return getCurrentStats();
   const merged = mergeLocalIntoRemote(currentStats);
   currentStats = normalizeStats(merged);
-  localStorage.removeItem(LOCAL_PROGRESS_KEY);
+  guestProgress = null;
   return saveUserStats(currentStats);
 }
 
@@ -1675,6 +1695,7 @@ function clearSignedOutCache() {
 }
 
 function handleConfirmedSignedOut(source = "observer") {
+  if (currentUser) clearGuestLearning();
   currentUser = null;
   completedUid = null;
   completingUid = null;
@@ -1850,6 +1871,7 @@ window.CCFirebase = {
   ensureUserData,
   saveUserStats,
   completeLesson,
+  completeFoundationLesson,
   completeTranslationChallenge,
   addCoins,
   completeWriting,

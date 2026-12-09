@@ -297,7 +297,7 @@
   </main>
 
   <script src="assets/js/site-shell.js?v=auth-unified-1"></script>
-  <script src="assets/js/hsk-learning-access.js"></script>
+  <script src="assets/js/hsk-learning-access.js?v=site-account-1"></script>
   <script type="module">
     import { getLessonConfig } from "./lesson-config.js";
     import { generateLessons, normalizeWritingLessonContent } from "./lesson-engine.js";
@@ -309,7 +309,7 @@
 
     async function loadWritingRemoteState() {
       try {
-        await import("./assets/js/firebase-auth.js?v=auth-unified-1");
+        await import("./assets/js/firebase-auth.js?v=site-account-1");
         const shared = window.CCFirebase;
         if (!shared?.db) return { overrides:new Map(), settings:{}, shared:null };
         await shared.authReady;

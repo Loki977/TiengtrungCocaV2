@@ -1,18 +1,11 @@
 import {
   showPlacementToast,
-  playPlacementAudio,
   preloadPlacementAudio,
   stopPlacementAudio,
-  placementLabels
+  placementLabels,
+  placementApi
 } from './hsk-placement-client.js';
-import {
-  placementBankReady,
-  getLocalPlacementStatus,
-  startLocalPlacement,
-  resumeLocalPlacement,
-  answerLocalPlacement,
-  deferLocalPlacement
-} from './hsk-placement-runtime.js';
+
 
 const byId = (id) => document.getElementById(id);
 const screenIds = ['introScreen', 'testScreen', 'deferredScreen'];
@@ -43,13 +36,13 @@ function setBusy(value) {
   });
 }
 
-function renderQuestion(payload, { autoplay = true } = {}) {
+function renderQuestion(payload) {
   state.attemptId = payload.attemptId;
   state.question = payload.question;
   state.questionStartedAt = performance.now();
   state.selectedAnswer = null;
   state.orderedTokens = [];
-  state.audioPlays = 0;
+  state.audioPlays = Number(payload.audioPlaysUsed) || 0;
   stopPlacementAudio();
 
   byId('progressStatus').textContent = payload.progress.statusText;
@@ -70,9 +63,6 @@ function renderQuestion(payload, { autoplay = true } = {}) {
   byId('playAudioButton').disabled = remaining === 0;
   renderAnswerArea(payload.question);
   showScreen('testScreen');
-  if (audioAvailable && state.soundEnabled && autoplay) {
-    void playAudio({ automatic: true });
-  }
 }
 
 function renderAnswerArea(question) {
@@ -168,7 +158,7 @@ async function startTest(restart = false) {
   if (state.busy) return;
   setBusy(true);
   try {
-    const payload = await startLocalPlacement({ restart });
+    const payload = await placementApi('start', { method: 'POST', body: JSON.stringify({ restart }) });
     if (payload.finished) {
       window.location.assign(`hsk-placement-result.html?attemptId=${encodeURIComponent(payload.attemptId)}`);
       return;
@@ -185,7 +175,7 @@ async function resumeTest() {
   if (state.busy) return;
   setBusy(true);
   try {
-    const payload = await resumeLocalPlacement(state.attemptId);
+    const payload = await placementApi('attempt?attemptId=' + encodeURIComponent(state.attemptId));
     if (payload.finished) {
       window.location.assign(`hsk-placement-result.html?attemptId=${encodeURIComponent(payload.attemptId)}`);
       return;
@@ -210,12 +200,12 @@ async function submitAnswer(event) {
   }
   setBusy(true);
   try {
-    const payload = await answerLocalPlacement({
+    const payload = await placementApi('answer', { method: 'POST', body: JSON.stringify({
       attemptId: state.attemptId,
       questionId: state.question.id,
       answer,
       responseTimeMs: Math.round(performance.now() - state.questionStartedAt)
-    });
+    }) });
     if (payload.finished) {
       window.location.assign(`hsk-placement-result.html?attemptId=${encodeURIComponent(payload.attemptId)}`);
       return;
@@ -228,26 +218,30 @@ async function submitAnswer(event) {
   }
 }
 
-async function playAudio({ automatic = false } = {}) {
+async function playAudio() {
   if (!state.soundEnabled) {
     showPlacementToast('Hãy bật âm thanh ở góc trên.');
     return;
   }
-  if (state.audioPlays >= 2) return;
+  if (state.audioPlays >= 2 || !state.question) return;
   const button = byId('playAudioButton');
+  const questionId = state.question.id;
   button.disabled = true;
   try {
-    await playPlacementAudio(state.question.id);
-    state.audioPlays += 1;
-    const playsRemaining = Math.max(0, 2 - state.audioPlays);
-    byId('audioHint').textContent = playsRemaining
-      ? `Còn ${playsRemaining} lượt nghe`
-      : 'Đã dùng đủ lượt nghe';
-    button.disabled = playsRemaining === 0;
+    const playback = await placementApi('audio', { method: 'POST', body: JSON.stringify({
+      attemptId: state.attemptId, questionId
+    }) });
+    if (state.question?.id !== questionId) return;
+    state.audioPlays = Number(playback.playsUsed);
+    const remaining = Math.max(0, 2 - state.audioPlays);
+    byId('audioHint').textContent = remaining ? `Còn ${remaining} lượt nghe` : 'Đã dùng đủ lượt nghe';
+    const audio = preloadPlacementAudio(questionId);
+    audio.currentTime = 0;
+    await audio.play();
   } catch (error) {
-    button.disabled = false;
-    if (automatic && error?.name === 'NotAllowedError') return;
     showPlacementToast(error.code === 'audio_limit_reached' ? 'Bạn đã dùng đủ 2 lượt nghe.' : 'Không phát được audio câu hiện tại.');
+  } finally {
+    if (state.question?.id === questionId) button.disabled = state.audioPlays >= 2;
   }
 }
 
@@ -256,8 +250,12 @@ async function deferTest() {
     window.location.assign('profile.html');
     return;
   }
-  deferLocalPlacement();
-  showScreen('deferredScreen');
+  try {
+    const result = await placementApi('skip', { method: 'POST' });
+    if (result.ok) showScreen('deferredScreen');
+  } catch (error) {
+    showPlacementToast(error.message);
+  }
 }
 
 function toggleSound() {
@@ -269,11 +267,20 @@ function toggleSound() {
 }
 
 async function initialize() {
-  const status = getLocalPlacementStatus();
+  setBusy(true);
+  let status;
+  try {
+    status = await placementApi('status');
+  } catch (error) {
+    showScreen('introScreen');
+    showPlacementToast(error.message);
+    return;
+  } finally {
+    setBusy(false);
+  }
   state.localStatus = status.status;
   state.attemptId = status.activeAttemptId || '';
   showScreen(status.status === 'skipped' ? 'deferredScreen' : 'introScreen');
-  placementBankReady.catch((error) => showPlacementToast(error.message));
 
   const params = new URLSearchParams(location.search);
   if (params.get('restart') === '1') {

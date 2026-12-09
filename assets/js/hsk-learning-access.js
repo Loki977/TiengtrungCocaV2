@@ -37,7 +37,7 @@
     };
   }
 
-  function getPlacement(stats = {}, storage = root.localStorage) {
+  function getPlacement(stats = {}, storage = null) {
     const remote = completedPlacementCandidate(stats?.placementStats, 'account');
     const localSaved = readJson(storage, LOCAL_RESULT_KEY);
     const local = completedPlacementCandidate(localSaved?.result ? {
@@ -52,7 +52,7 @@
     return localTime > remoteTime ? local : remote;
   }
 
-  function getCompletedLessons(stats = {}, storage = root.localStorage) {
+  function getCompletedLessons(stats = {}, storage = null) {
     const signedIn = Boolean(root.CCFirebase?.getCurrentUser?.());
     const local = signedIn ? null : readJson(storage, LOCAL_PROGRESS_KEY);
     return {
@@ -69,7 +69,7 @@
     return { allowed, reason, message, placementLevel: placement.level };
   }
 
-  function resolveLessonAccess({ level = 'hsk1', lessonId = 1, stats = {}, settings = {}, storage = root.localStorage } = {}) {
+  function resolveLessonAccess({ level = 'hsk1', lessonId = 1, stats = {}, settings = {}, storage = null } = {}) {
     const normalizedLevel = String(level).toLowerCase();
     const levelNumber = normalizeLevel(normalizedLevel) || 1;
     const id = Math.max(1, Number(lessonId) || 1);
@@ -109,7 +109,7 @@
     return result(false, 'previous_lesson', `Hãy hoàn thành Bài ${id - 1} trước để mở khóa bài học này.`, placement);
   }
 
-  function getDisplayLevel(stats = {}, storage = root.localStorage) {
+  function getDisplayLevel(stats = {}, storage = null) {
     const placement = getPlacement(stats, storage);
     if (placement.status === 'completed' && placement.level) return placement.level;
     return 1;

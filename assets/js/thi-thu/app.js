@@ -1,8 +1,8 @@
-import { createAuthAdapter } from './auth-adapter.js';
+import { createAuthAdapter } from './auth-adapter.js?v=site-account-1';
 import { loadConfig, loadExamIndex, loadExam, loadAnswerKey, flattenQuestions } from './data-loader.js';
 import { formatDuration, hasAnswer, scoreExam, evaluateWriting } from './exam-engine.js';
 import { SectionTimer } from './timer.js';
-import { AttemptStore, createAttemptId, getOwnerId } from './autosave.js';
+import { AttemptStore, createAttemptId, getOwnerId } from './autosave.js?v=site-account-1';
 import { ExamAudioController } from './audio-controller.js';
 import { ReorderBoard } from './reorder-board.js';
 
@@ -148,33 +148,23 @@ function resultCardModel(result) {
 }
 
 async function loadSavedResults() {
-  const ownerId = getOwnerId(state.auth?.user);
-  const localResults = AttemptStore.listCompleted({ ownerId });
-  let remoteResults = [];
-  if (state.auth?.user) {
-    try {
-      remoteResults = await state.auth.listResults();
-    } catch (error) {
-      console.warn('Không tải được kết quả cloud; dùng bản lưu trên thiết bị.', error);
-    }
+  const uid = getOwnerId(state.auth?.user);
+  try {
+    const results = uid ? await state.auth.listResults() : AttemptStore.listGuestResults();
+    if (uid !== (window.CCFirebase?.auth?.currentUser?.uid || '')) return;
+    state.savedResults = results.filter(result => result?.examId && result?.attemptId)
+      .sort((a, b) => Number(b.submittedAt || 0) - Number(a.submittedAt || 0));
+  } catch (error) {
+    console.warn('Chưa tải được kết quả từ tài khoản.', error);
+    toast('Chưa tải được kết quả thi đã lưu. Vui lòng thử lại.');
   }
-  const merged = new Map(localResults.map(result => [result.attemptId, result]));
-  remoteResults.forEach(result => merged.set(result.attemptId, result));
-  state.savedResults = [...merged.values()]
-    .filter(result => result?.examId && result?.attemptId)
-    .sort((a, b) => Number(b.submittedAt || 0) - Number(a.submittedAt || 0));
 }
 
 async function deleteSavedResult(result) {
   if (!window.confirm('Xóa kết quả này? Điểm và bài tự luận đã lưu của lượt thi sẽ bị xóa.')) return;
   try {
     if (state.auth.user) await state.auth.deleteResult(result.attemptId);
-    AttemptStore.deleteCompleted({
-      ownerId: getOwnerId(state.auth.user),
-      examId: result.examId,
-      attemptId: result.attemptId,
-      mode: result.mode,
-    });
+    if (!state.auth.user) AttemptStore.deleteGuestResult(result.attemptId);
     await loadSavedResults();
     renderExamCards();
     toast('Đã xóa kết quả lượt thi.');
@@ -274,14 +264,24 @@ function selectedMode() {
 }
 
 function latestAttempt(mode = selectedMode()) {
-  if (!state.exam) return null;
-  return AttemptStore.latest({ ownerId: getOwnerId(state.auth?.user), examId: state.exam.id, mode });
+  if (!state.exam) return Promise.resolve(null);
+  return AttemptStore.latest({
+    ownerId: getOwnerId(state.auth?.user), examId: state.exam.id, level: state.exam.level, mode
+  });
 }
 
-function updateResumeButton() {
-  const saved = latestAttempt();
-  els.resumeBtn.hidden = !saved;
-  if (saved) els.resumeBtn.textContent = `Tiếp tục lượt ${saved.mode === 'official' ? 'thi thật' : 'luyện tập'}`;
+let resumeRequest = 0;
+async function updateResumeButton() {
+  const request = ++resumeRequest;
+  els.resumeBtn.hidden = true;
+  try {
+    const saved = await latestAttempt();
+    if (request !== resumeRequest || !saved) return;
+    els.resumeBtn.hidden = false;
+    els.resumeBtn.textContent = `Tiếp tục lượt ${saved.mode === 'official' ? 'thi thật' : 'luyện tập'}`;
+  } catch {
+    if (request === resumeRequest) toast('Chưa tải được lượt thi đang làm. Vui lòng mở lại đề.');
+  }
 }
 
 function getSectionQuestions(sectionIndex) {
@@ -310,22 +310,35 @@ function lastIndexOfSection(sectionIndex) {
   return state.questions.reduce((last, question, index) => question.sectionIndex === sectionIndex ? index : last, -1);
 }
 
-function startExam(resume = false) {
+async function startExam(resume = false) {
   if (!state.auth.user && state.questions.some(question => SUBJECTIVE_WRITING_TYPES.has(question.questionType))) {
     toast('Vui lòng đăng nhập để bài tự luận được lưu và giáo viên có thể chấm.');
     setTimeout(() => state.auth.goToLogin(), 800);
     return;
   }
   const mode = selectedMode();
-  const saved = resume ? latestAttempt(mode) : null;
+  let saved;
+  if (resume) {
+    const exam = state.exam;
+    try {
+      saved = await latestAttempt(mode);
+    } catch (error) {
+      toast(error.message);
+      return;
+    }
+    if (exam !== state.exam || mode !== selectedMode()) return;
+    if (!saved) { void updateResumeButton(); return; }
+  }
   state.store?.close();
   state.mode = mode;
   state.attemptId = saved?.attemptId || createAttemptId();
   state.store = new AttemptStore({
     ownerId: getOwnerId(state.auth.user),
     examId: state.exam.id,
+    level: state.exam.level,
     attemptId: state.attemptId,
     mode,
+    onError: () => toast('Chưa đồng bộ bản nháp. Hãy kiểm tra mạng.')
   });
   state.answers = saved?.answers || {};
   state.tokenOrders = saved?.tokenOrders || {};
@@ -699,8 +712,10 @@ function saveProgress() {
 
 async function submitExam(auto = false) {
   if (state.submitted) return;
+  if (state.store?.conflict) { toast('Lượt thi này đang mở ở tab khác.'); return; }
   const unanswered = state.questions.filter(question => !hasAnswer(state.answers[question.id])).length;
   if (!auto && !window.confirm(unanswered ? `Bạn còn ${unanswered} câu trống. Vẫn nộp bài?` : 'Nộp bài ngay?')) return;
+  saveProgress();
   state.submitted = true;
   sectionTimer.stop();
   audioController.stop();
@@ -716,10 +731,9 @@ async function submitExam(auto = false) {
       .filter(question => SUBJECTIVE_WRITING_TYPES.has(question.questionType) && hasAnswer(state.answers[question.id]))
       .map(question => [question.id, state.answers[question.id]]));
     result.writingSyncStatus = Object.keys(subjectiveAnswers).length ? 'syncing' : 'not_needed';
-    result.cloudSyncStatus = state.auth.user ? 'syncing' : 'local_only';
+    result.cloudSyncStatus = state.auth.user ? 'syncing' : 'session_only';
     result.writingSubmissionIds = [];
     state.lastResult = result;
-    state.store.complete(result);
     if (state.auth.user) {
       if (Object.keys(subjectiveAnswers).length) {
         try {
@@ -735,7 +749,7 @@ async function submitExam(auto = false) {
           result.writingSubmissionIds = submitted.submissions.map(item => item.submissionId);
           result.writingSubmissions = submitted.submissions;
         } catch (error) {
-          console.warn('Không gửi được bài tự luận; bản local vẫn an toàn.', error);
+          console.warn('Không gửi được bài tự luận; bản nháp chưa được đóng.', error);
           result.writingSyncStatus = 'failed';
           result.cloudSyncStatus = 'sync_failed';
           result.writingSyncErrorCode = error.code || 'writing_sync_failed';
@@ -746,10 +760,15 @@ async function submitExam(auto = false) {
           result.cloudSyncStatus = 'synced';
         } catch (error) {
           result.cloudSyncStatus = 'sync_failed';
-          console.warn('Không đồng bộ được kết quả; bản local vẫn an toàn.', error);
+          console.warn('Không đồng bộ được kết quả; bản nháp chưa được đóng.', error);
         }
       }
-      state.store.updateCompleted(result);
+    }
+    if (result.cloudSyncStatus !== 'sync_failed') {
+      try { await state.store.complete(result); }
+      catch (error) { console.warn('Kết quả đã lưu, chưa đóng được bản nháp.', error); }
+    } else {
+      await state.store.flush().catch(() => {});
     }
     renderResult(auto);
     showOnly(els.resultView);
@@ -769,10 +788,10 @@ function renderResult(auto) {
     ? 'Hệ thống đã tự kết thúc lượt thi khi hết giờ.'
     : (result.pendingWritingMax ? 'Đã chấm các câu khách quan. Bài tự luận chưa được cộng vào tổng điểm.' : (result.finalStatus === 'passed' ? 'Bạn đã đạt ngưỡng của đề.' : 'Bạn chưa đạt ngưỡng của đề.'));
   els.resultSaveStatus.textContent = result.cloudSyncStatus === 'synced'
-    ? 'Đã lưu trên tài khoản và thiết bị này.'
+    ? 'Đã lưu trong tài khoản.'
     : (result.cloudSyncStatus === 'sync_failed'
-      ? 'Đã lưu trên thiết bị; chưa đồng bộ được lên tài khoản.'
-      : 'Đã lưu trên thiết bị này.');
+      ? 'Chưa gửi được kết quả lên tài khoản. Hãy thử lại.'
+      : 'Kết quả chỉ hiển thị trong phiên này.');
   els.writingStatus.hidden = !result.pendingWritingMax;
   if (result.pendingWritingMax) {
     const syncFailed = result.writingSyncStatus === 'failed';
@@ -780,7 +799,7 @@ function renderResult(auto) {
       <strong>${syncFailed ? 'Bài tự luận chưa gửi được' : 'Đang chờ giáo viên chấm'}</strong>
       <p>Điểm hiện tại là ${result.objectiveEarned}/${result.objectiveMax}. Còn ${result.pendingWritingMax} điểm tự luận chờ chấm theo rubric.</p>
       <p>${syncFailed
-        ? 'Bài làm vẫn còn trên thiết bị này. Hãy kiểm tra mạng rồi gửi lại.'
+        ? 'Hãy kiểm tra kết nối rồi gửi lại.'
         : 'Giáo viên được ưu tiên chấm trước; AI chỉ chấm dự phòng nếu bài vẫn chưa được xử lý sau 4 giờ.'}</p>
       ${syncFailed ? '<button class="btn" id="retryWritingSyncBtn" type="button">Gửi lại bài tự luận</button>' : ''}`;
     document.getElementById('retryWritingSyncBtn')?.addEventListener('click', retryWritingSubmission);
@@ -798,6 +817,26 @@ function renderResult(auto) {
   els.weakTypes.hidden = !result.weakTypes.length;
   if (result.weakTypes.length) {
     els.weakTypes.innerHTML = `<strong>Dạng câu cần luyện thêm:</strong> ${result.weakTypes.map(item => `${escapeHtml(item.type)} (${item.correct}/${item.total})`).join(', ')}`;
+  }
+  if (!result.pendingWritingMax && result.cloudSyncStatus === 'sync_failed') {
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'btn';
+    retry.textContent = 'Gửi lại kết quả';
+    retry.addEventListener('click', async () => {
+      retry.disabled = true;
+      try {
+        await state.auth.syncResult(result);
+        result.cloudSyncStatus = 'synced';
+        await state.store.complete(result).catch(() => {});
+        renderResult(auto);
+      } catch {
+        toast('Chưa gửi được kết quả. Hãy thử lại.');
+      } finally {
+        retry.disabled = false;
+      }
+    });
+    els.resultSaveStatus.append(' ', retry);
   }
   els.reviewList.hidden = true;
   els.reviewBtn.textContent = 'Xem đáp án & transcript';
@@ -821,7 +860,7 @@ async function retryWritingSubmission(event) {
     state.lastResult.writingSyncErrorCode = null;
     state.lastResult.writingSubmissionIds = submitted.submissions.map(item => item.submissionId);
     state.lastResult.writingSubmissions = submitted.submissions;
-    state.store.updateCompleted(state.lastResult);
+    await state.store.complete(state.lastResult).catch(() => {});
     renderResult(false);
     toast('Đã gửi bài tự luận. Giáo viên có thể chấm trên CMS.');
   } catch (error) {
@@ -926,6 +965,10 @@ function bindEvents() {
     await state.auth.signOut();
     location.reload();
   });
+  window.CCFlushLearningProgress = () => {
+    saveProgress();
+    return state.store?.flush();
+  };
   window.addEventListener('beforeunload', event => {
     saveProgress();
     if (!state.submitted && !els.examView.hidden) {
@@ -936,6 +979,7 @@ function bindEvents() {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       saveProgress();
+      state.store?.flush().catch(() => {});
       els.examAudio.pause();
     }
   });
@@ -946,6 +990,17 @@ async function init() {
   try {
     state.config = await loadConfig();
     state.auth = await createAuthAdapter(state.config);
+    const ownerId = getOwnerId(state.auth.user);
+    window.addEventListener('cc-auth-state-changed', event => {
+      if (ownerId === getOwnerId(event.detail?.user)) return;
+      sectionTimer.stop();
+      state.store?.close();
+      state.answers = {};
+      state.savedResults = [];
+      state.lastResult = null;
+      for (const view of [els.examView, els.resultView, els.introView, els.homeView]) view.replaceChildren();
+      location.reload();
+    });
     setupUser();
     state.index = await loadExamIndex(state.config);
     const [accessSettings] = await Promise.all([
@@ -954,6 +1009,9 @@ async function init() {
         return {};
       }),
       loadSavedResults(),
+      AttemptStore.migrateOwnedDrafts(ownerId, state.index).catch(() => {
+        toast('Chưa chuyển được bản nháp cũ vào tài khoản. Vui lòng kiểm tra mạng.');
+      }),
     ]);
     state.accessSettings = accessSettings || {};
     renderLevelCards();

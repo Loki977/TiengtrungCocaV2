@@ -105,9 +105,11 @@ assert.match(placementRuntimeSource, /itemOrder:\s*shuffledIds\(bank\.items\)/, 
 assert.match(placementRuntimeSource, /export async function answerLocalPlacement\(/);
 
 const placementPageSource = fs.readFileSync(path.join(root, 'assets/js/hsk-placement.js'), 'utf8');
-assert.match(placementPageSource, /answerLocalPlacement\(/);
-assert.match(placementPageSource, /void playAudio\(\{ automatic: true \}\)/, 'listening questions should autoplay');
-assert.doesNotMatch(placementPageSource, /placementApi\(['"]answer['"]/, 'answering must stay local');
+assert.match(placementPageSource, /placementApi\(['"]start['"]/);
+assert.match(placementPageSource, /placementApi\(['"]answer['"]/);
+assert.match(placementPageSource, /placementApi\(['"]attempt\?/);
+assert.match(placementPageSource, /placementApi\(['"]audio['"]/);
+assert.doesNotMatch(placementPageSource, /answerLocalPlacement\(/, 'signed-in attempts must resume by account');
 
 const placementClientSource = fs.readFileSync(path.join(root, 'assets/js/hsk-placement-client.js'), 'utf8');
 assert.match(placementClientSource, /assets\/audio\/hsk-placement/);
@@ -119,8 +121,7 @@ assert.match(placementInviteSource, /stopImmediatePropagation\(\)/, 'the prompt 
 assert.match(placementInviteSource, /\}, true\);/, 'the prompt listener must run during capture');
 
 const placementResultSource = fs.readFileSync(path.join(root, 'assets/js/hsk-placement-result.js'), 'utf8');
-assert.match(placementResultSource, /getLocalPlacementResult\(/, 'results must reuse the completed local attempt after auth hydration');
-assert.match(placementResultSource, /placementApi\(['"]complete['"]/, 'completed local attempts must sync once');
+assert.match(placementResultSource, /placementApi\(`result\$\{query\}`\)/, 'results must be fetched by the account');
 
 let responseStatus = 0;
 let responseBody = null;

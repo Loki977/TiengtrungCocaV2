@@ -16,7 +16,11 @@
   ];
 
   const dataCache = new Map();
-  const STORAGE_PREFIX = 'cc:flashcard:v2';
+  const accountModule = () => import('./account-study-data.js?v=1');
+  const uid = () => window.CCFirebase?.auth?.currentUser?.uid || null;
+  let deckRequest = 0;
+  let busy = false;
+  let deckUid = null;
 
   let currentLevel = 'hsk1';
   let currentDeckName = 'HSK1';
@@ -93,38 +97,23 @@
     return result;
   }
 
-  function storageKey(kind, level = currentLevel) {
-    return `${STORAGE_PREFIX}:${kind}:${level}`;
-  }
-
-  function readSavedLearning(level) {
-    try {
-      const rows = JSON.parse(localStorage.getItem(storageKey('learning', level)) || '[]');
-      return new Set(Array.isArray(rows) ? rows.filter(value => typeof value === 'string') : []);
-    } catch (_) {
-      return new Set();
-    }
-  }
-
-  function saveLearning() {
-    try {
-      localStorage.setItem(storageKey('learning'), JSON.stringify([...learning]));
-    } catch (_) {}
-  }
-
-  function readMasteredCount(level) {
-    try {
-      const value = Number.parseInt(localStorage.getItem(storageKey('mastered-count', level)) || '0', 10);
-      return Number.isFinite(value) && value > 0 ? value : 0;
-    } catch (_) {
-      return 0;
-    }
-  }
-
-  function saveMasteredCount() {
-    try {
-      localStorage.setItem(storageKey('mastered-count'), String(masteredCount));
-    } catch (_) {}
+  async function saveRating(key, known) {
+    const owner = deckUid;
+    if (!owner) return null;
+    const level = currentLevel;
+    const { changeStudyData } = await accountModule();
+    return changeStudyData(owner, 'flashcards-' + level, previous => {
+      const learning = new Set(previous.learning || []);
+      const mastered = new Set(previous.mastered || []);
+      if (known) {
+        mastered.add(key);
+        learning.delete(key);
+      } else {
+        learning.add(key);
+        mastered.delete(key);
+      }
+      return { learning: [...learning], mastered: [...mastered] };
+    });
   }
 
   function buildSelector() {
@@ -229,17 +218,37 @@
   }
 
   async function loadLevel(level) {
+    const request = ++deckRequest;
     currentLevel = level;
+    deckUid = uid();
+    const owner = deckUid;
     const levelMeta = HSK_LEVELS.find(item => item.key === level) || HSK_LEVELS[0];
     currentDeckName = levelMeta.label;
-
+    sourceCards = [];
+    cards = [];
+    learning = new Set();
+    masteredCount = 0;
+    busy = false;
+    closeSavedPanel(false);
+    fcSavedList.replaceChildren();
+    fcComplete.classList.remove('show');
+    fcActive.style.display = '';
+    fcCard.classList.remove('card--learning', 'card--mastered', 'flipped');
+    isFlipped = false;
+    updateProgress();
     setLoadingState(true);
     updateSelector();
 
-    sourceCards = [...await loadHSKData(level)];
-    learning = readSavedLearning(level);
-    masteredCount = readMasteredCount(level);
-    getSavedCards();
+    const progress = owner ? accountModule().then(({ readStudyData }) => readStudyData(owner, 'flashcards-' + level))
+      .catch(() => {
+        if (request === deckRequest) window.CCFirebase?.showToast?.('Chưa tải được tiến độ Flashcard. Bạn có thể thử lại.');
+        return {};
+      }) : {};
+    const [nextCards, saved] = await Promise.all([loadHSKData(level), progress]);
+    if (request !== deckRequest || owner !== uid()) return;
+    sourceCards = [...nextCards];
+    learning = new Set(saved.learning || []);
+    masteredCount = (saved.mastered || []).length;
     setLoadingState(false);
     startRandomMode();
   }
@@ -290,12 +299,6 @@
   }
 
   function getSavedCards() {
-    const availableKeys = new Set(sourceCards.map(card => card.key));
-    const staleKeys = [...learning].filter(key => !availableKeys.has(key));
-    if (staleKeys.length) {
-      staleKeys.forEach(key => learning.delete(key));
-      saveLearning();
-    }
     return sourceCards.filter(card => learning.has(card.key));
   }
 
@@ -323,7 +326,7 @@
     if (!savedCards.length) {
       const empty = document.createElement('p');
       empty.className = 'fc-saved-empty';
-      empty.textContent = 'Chưa có từ nào được lưu. Hãy chọn “Chưa nhớ” sau khi lật thẻ.';
+      empty.textContent = deckUid ? 'Chưa có từ nào được lưu. Hãy chọn “Chưa nhớ” sau khi lật thẻ.' : 'Đăng nhập để lưu và ôn các từ chưa thuộc.';
       fcSavedList.appendChild(empty);
       updateModeControls();
       return;
@@ -521,45 +524,49 @@
     window.setTimeout(() => box.remove(), 1200);
   }
 
-  function handleLearning() {
-    if (!cards.length) return;
+  async function rateCard(known) {
+    const card = cards[currentIndex];
+    if (!card || busy || deckUid !== uid()) return;
     if (!isFlipped) { flipCard(true); return; }
-    const key = cards[currentIndex].key;
-    learning.add(key);
-    mastered.delete(key);
-    saveLearning();
-    renderSavedPanel();
-    fcCard.classList.add('card--learning');
-    setTimeout(() => {
-      fcCard.classList.remove('card--learning');
+    const request = deckRequest;
+    busy = true;
+    btnLearning.disabled = btnMastered.disabled = true;
+    try {
+      const saved = await saveRating(card.key, known);
+      if (request !== deckRequest) return;
+      if (saved) {
+        learning = new Set(saved.learning || []);
+        masteredCount = (saved.mastered || []).length;
+      } else if (!known) {
+        window.CCFirebase?.showToast?.('Đăng nhập để lưu từ chưa thuộc.');
+      } else if (!mastered.has(card.key)) {
+        masteredCount += 1;
+      }
+      if (known) {
+        mastered.add(card.key);
+        launchSideFireworks();
+        playFeedbackSound('success');
+      } else {
+        mastered.delete(card.key);
+      }
+      fcCard.classList.add(known ? 'card--mastered' : 'card--learning');
+      if (!fcSavedPanel.hidden) renderSavedPanel();
+      updateProgress();
+      await new Promise(resolve => setTimeout(resolve, 320));
+      if (request !== deckRequest || card !== cards[currentIndex]) return;
       if (currentIndex < cards.length - 1) { currentIndex++; updateCard(); }
       else showComplete();
-    }, 320);
-    updateProgress();
-  }
-
-  function handleMastered() {
-    if (!cards.length) return;
-    if (!isFlipped) { flipCard(true); return; }
-    const key = cards[currentIndex].key;
-    if (!mastered.has(key)) {
-      masteredCount += 1;
-      saveMasteredCount();
+    } catch {
+      if (request === deckRequest) window.CCFirebase?.showToast?.('Chưa lưu được kết quả. Vui lòng thử lại.', 'error');
+    } finally {
+      if (request === deckRequest) {
+        busy = false;
+        btnLearning.disabled = btnMastered.disabled = false;
+      }
     }
-    mastered.add(key);
-    learning.delete(key);
-    saveLearning();
-    renderSavedPanel();
-    fcCard.classList.add('card--mastered');
-    launchSideFireworks();
-    playFeedbackSound('success');
-    setTimeout(() => {
-      fcCard.classList.remove('card--mastered');
-      if (currentIndex < cards.length - 1) { currentIndex++; updateCard(); }
-      else showComplete();
-    }, 320);
-    updateProgress();
   }
+  const handleLearning = () => rateCard(false);
+  const handleMastered = () => rateCard(true);
 
   fcScene.addEventListener('click', () => flipCard());
   fcScene.addEventListener('keydown', e => {
@@ -617,6 +624,9 @@
 
   buildSelector();
   hydrateCounts();
+  window.addEventListener('cc-auth-state-changed', () => {
+    if (deckUid !== uid()) void loadLevel(currentLevel);
+  });
   loadLevel('hsk1');
 
 })();

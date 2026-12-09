@@ -4,10 +4,7 @@ import {
   showPlacementToast,
   placementLabels
 } from './hsk-placement-client.js';
-import {
-  getLocalPlacementResult,
-  getLocalPlacementSyncPayload
-} from './hsk-placement-runtime.js';
+
 
 const byId = (id) => document.getElementById(id);
 
@@ -84,13 +81,6 @@ function renderResult(result) {
 
 async function initialize() {
   const attemptId = new URLSearchParams(location.search).get('attemptId') || '';
-  const localPayload = getLocalPlacementResult(attemptId);
-  if (localPayload?.result) {
-    renderResult(localPayload.result);
-    void syncLocalResult(attemptId);
-    return;
-  }
-
   const user = await waitForPlacementAuth();
   if (!user) {
     byId('resultLoading').querySelector('h1').textContent = 'Chưa có kết quả';
@@ -111,19 +101,5 @@ async function initialize() {
   }
 }
 
-async function syncLocalResult(attemptId) {
-  try {
-    const user = await waitForPlacementAuth();
-    const payload = getLocalPlacementSyncPayload(attemptId);
-    if (!user || !payload) return;
-    await placementApi('complete', {
-      method: 'POST',
-      body: JSON.stringify(payload)
-    });
-    window.CCFirebase?.ensureUserData?.(user).catch(() => {});
-  } catch (error) {
-    console.warn('[hsk-placement] Kết quả đang được giữ trên thiết bị và sẽ đồng bộ lại sau.', error);
-  }
-}
 
 initialize();

@@ -31,7 +31,8 @@ export async function removeStudyAccountData(db, uid) {
   const batch = writeBatch(db);
   names.forEach(name => batch.delete(ref(db, uid, name)));
   const { removeCourseAccountData } = await import('./course-study-account.js?v=1');
-  await Promise.all([batch.commit(), removeCourseAccountData(db, uid)]);
+  const { deleteSiteStudyData } = await import('./account-study-data.js?v=1');
+  await Promise.all([deleteSiteStudyData(db, uid, batch), removeCourseAccountData(db, uid)]);
 }
 
 export function studyAccount(firebase, uid) {

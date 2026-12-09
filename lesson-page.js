@@ -17,6 +17,12 @@ import { SentenceStructure } from "./assets/js/sentence-structure.js";
 const params = new URLSearchParams(window.location.search);
 const level = (params.get("level") || "hsk1").toLowerCase();
 const lessonId = Number(params.get("lesson") || 1);
+const accountData = () => import('./assets/js/account-study-data.js?v=1');
+const writingDoc = 'writingProgress-' + level;
+let owner = null;
+let readyForWrites = false;
+let writeTimer;
+let bookmarkedWords = [];
 const resumeStep = Math.max(0, Number(params.get("step")) || 0);
 const app = document.getElementById("app");
 const sentenceStructure = new SentenceStructure({ level });
@@ -210,9 +216,28 @@ async function init() {
       return;
     }
 
+    owner = state.firebase?.auth.currentUser?.uid || null;
+    let stored;
+    if (owner) {
+      try {
+        const { readStudyData } = await accountData();
+        const [progress, marks] = await Promise.allSettled([
+          readStudyData(owner, writingDoc), readStudyData(owner, 'savedWords')
+        ]);
+        if (marks.status === 'fulfilled') bookmarkedWords = marks.value.words || [];
+        if (progress.status === 'rejected') throw progress.reason;
+        stored = progress.value.lessons?.[lessonId];
+        readyForWrites = true;
+      } catch {
+        window.CCFirebase?.showToast?.('Chưa tải được tiến độ luyện viết. Tải lại trang để thử đồng bộ.');
+      }
+    }
+    if (owner !== (state.firebase?.auth.currentUser?.uid || null)) return;
+    state.answered = new Set(stored?.answered || []);
+    state.revealed = new Set(stored?.revealed || []);
     const sentenceCount = getLessonSentences().length;
     const totalCards = state.lesson.vocabularies.length + sentenceCount;
-    const safeResumeStep = Math.min(resumeStep, Math.max(totalCards - 1, 0));
+    const safeResumeStep = Math.min(params.has("step") ? resumeStep : Math.max(0, Number(stored?.step) || 0), Math.max(totalCards - 1, 0));
     if (safeResumeStep >= state.lesson.vocabularies.length && sentenceCount > 0) {
       state.currentPhase = "sentence";
       state.currentIndex = safeResumeStep - state.lesson.vocabularies.length;
@@ -221,6 +246,11 @@ async function init() {
       state.currentIndex = safeResumeStep;
     }
 
+    if (params.has('step')) {
+      const address = new URL(location.href);
+      address.searchParams.delete('step');
+      history.replaceState(null, '', address);
+    }
     renderShell();
     bindEvents();
     prepareChineseVoice();
@@ -410,7 +440,51 @@ function bindEvents() {
   window.addEventListener("beforeunload", cancelSpeech);
 }
 
+function queueWritingProgress() {
+  if (!readyForWrites || !owner) return;
+  clearTimeout(writeTimer);
+  writeTimer = setTimeout(saveWritingProgress, 500);
+}
+
+async function saveWritingProgress() {
+  clearTimeout(writeTimer);
+  writeTimer = 0;
+  const uid = owner;
+  if (!readyForWrites || !uid || state.firebase?.auth.currentUser?.uid !== uid) return;
+  const step = getGlobalCardIndex();
+  const answered = [...state.answered];
+  const revealed = [...state.revealed];
+  try {
+    const { changeStudyData } = await accountData();
+    await changeStudyData(uid, writingDoc, previous => {
+      const lessons = previous.lessons || {};
+      const old = lessons[lessonId] || {};
+      return { lessons: { ...lessons, [lessonId]: {
+        step,
+        answered: [...new Set([...(old.answered || []), ...answered])],
+        revealed: [...new Set([...(old.revealed || []), ...revealed])]
+      } } };
+    });
+  } catch {
+    if (state.firebase?.auth.currentUser?.uid === uid) {
+      window.CCFirebase?.showToast?.('Chưa lưu được tiến độ luyện viết. Hãy kiểm tra kết nối.', 'error');
+    }
+  }
+}
+
+window.CCFlushLearningProgress = () => writeTimer ? saveWritingProgress() : undefined;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && writeTimer) void saveWritingProgress();
+});
+window.addEventListener('cc-auth-state-changed', () => {
+  if (!state.lesson || owner === (state.firebase?.auth.currentUser?.uid || null)) return;
+  clearTimeout(writeTimer);
+  app.replaceChildren();
+  location.reload();
+});
+
 function renderCurrentCard() {
+  queueWritingProgress();
   cancelSpeech();
 
   const item = getCurrentItem();
@@ -430,6 +504,7 @@ function renderCurrentCard() {
   const phaseLabel = isSentence ? "Luyện viết câu" : "Từ vựng";
   dispatchLearningEvent("cc:learning-progress", {
     kind: "writing",
+    accountUid: owner,
     current: globalIndex + 1,
     total,
     title: state.lesson.title || `Bài ${lessonId}`,
@@ -457,7 +532,7 @@ function renderCurrentCard() {
   }
   document.getElementById("instruction").textContent = getInstructionText(isSentence);
   renderAnswerMeter(item, isAnswered || isRevealed ? getExpectedAnswerValue(item) : "", isAnswered || isRevealed);
-  document.getElementById("saveBtn").disabled = isSentence;
+  renderBookmarkButton();
 
   const input = document.getElementById("answerInput");
   input.value = "";
@@ -518,6 +593,7 @@ function submitCurrentAnswer(input) {
     }
 
     state.answered.add(getCurrentCardKey());
+  queueWritingProgress();
     state.hasCompletedCurrentQuestion = true;
     input.classList.add("correct");
     input.classList.remove("wrong");
@@ -547,6 +623,7 @@ async function completeCurrentSentence(input, item) {
   state.isCompletingAnswer = true;
   state.hasCompletedCurrentQuestion = true;
   state.answered.add(cardKey);
+  queueWritingProgress();
 
   input.classList.add("correct");
   input.classList.remove("wrong");
@@ -641,6 +718,7 @@ function launchWritingCelebration() {
 
 function revealCurrentAnswer() {
   state.revealed.add(getCurrentCardKey());
+  queueWritingProgress();
   const item = getCurrentItem();
   renderMemory(item);
   renderAnswerMeter(item, getExpectedAnswerValue(item), true);
@@ -1025,22 +1103,7 @@ async function markLessonComplete() {
       earnedXp = result.lastXp;
       setFeedback(!earnedXp ? "Bài này đã được ghi nhận trước đó." : `Bạn đã hoàn thành bài học này. +${earnedXp} XP đã được lưu.`, "good");
     } else {
-      const localStats = JSON.parse(localStorage.getItem("cc_local_progress") || "{}");
-      const currentXp = Number(localStats.xp || 0);
-      const completedLessonIds = { ...(localStats.completedLessonIds || {}) };
-      const completedKey = `${level}-${lessonId}`;
-      const alreadyCompleted = Boolean(completedLessonIds[completedKey]);
-      completedLessonIds[completedKey] = true;
-      localStorage.setItem("cc_local_progress", JSON.stringify({
-        ...localStats,
-        xp: currentXp + (alreadyCompleted ? 0 : xpReward),
-        todayXp: Number(localStats.todayXp || 0) + (alreadyCompleted ? 0 : xpReward),
-        lastXp: alreadyCompleted ? 0 : xpReward,
-        completedLessons: Object.keys(completedLessonIds).length,
-        completedLessonIds
-      }));
-      earnedXp = alreadyCompleted ? 0 : xpReward;
-      setFeedback("Bạn đã hoàn thành bài học. Tiến độ tạm lưu trên máy, đăng nhập để đồng bộ.", "good");
+      setFeedback("Đã hoàn thành bài trong phiên này.", "good");
     }
     dispatchLearningEvent("cc:learning-reward", { xp: earnedXp, reason: "lesson-complete" });
   } catch (error) {
@@ -1062,6 +1125,16 @@ function getEstimatedCourseProgress() {
   return Math.min(100, Math.round((lessonId / totalLessons) * 100));
 }
 
+function renderBookmarkButton() {
+  const button = document.getElementById('saveBtn');
+  if (!button) return;
+  const word = state.currentPhase === 'vocabulary' ? getCurrentVocabulary() : null;
+  const marked = Boolean(word && owner && bookmarkedWords.some(entry => entry.level === level && entry.chinese === word.chinese));
+  button.disabled = !word;
+  button.setAttribute('aria-pressed', String(marked));
+  button.querySelector('span:last-child').textContent = marked ? 'Đã lưu' : 'Lưu';
+}
+
 async function saveCurrentWord() {
   if (state.currentPhase === "sentence") {
     setFeedback("Phần câu luyện viết không lưu vào danh sách từ.", "bad");
@@ -1072,24 +1145,33 @@ async function saveCurrentWord() {
   const firebase = window.CCFirebase;
 
   if (!firebase?.getCurrentUser()) {
+    window.CCSiteShell?.openLogin?.({ reason: 'Đăng nhập để lưu từ theo tài khoản.', returnUrl: location.href });
     setFeedback("Vui lòng đăng nhập để lưu từ theo tài khoản.", "bad");
     return;
   }
 
-  const savedData = await firebase.getUserData("savedWords", { words: [] });
-  const savedWords = Array.isArray(savedData?.words) ? savedData.words : [];
-  const exists = savedWords.some((item) => item.level === level && item.chinese === vocabulary.chinese);
-
-  if (!exists) {
-    savedWords.push({
-      level,
-      lessonId,
-      chinese: vocabulary.chinese,
-      pinyin: vocabulary.pinyin,
-      vietnamese: vocabulary.vietnamese
+  const uid = firebase.auth.currentUser?.uid;
+  try {
+    const { changeStudyData } = await accountData();
+    const marked = bookmarkedWords.some(entry => entry.level === level && entry.chinese === vocabulary.chinese);
+    const saved = await changeStudyData(uid, 'savedWords', previous => {
+      const words = Array.isArray(previous.words) ? previous.words : [];
+      const matches = item => item.level === level && item.chinese === vocabulary.chinese;
+      if (marked) return { ...previous, words: words.filter(item => !matches(item)) };
+      if (words.some(matches)) return null;
+      return { ...previous, words: [...words, {
+        level, lessonId, chinese: vocabulary.chinese,
+        pinyin: vocabulary.pinyin || '', vietnamese: vocabulary.vietnamese || ''
+      }] };
     });
-    await firebase.saveUserData("savedWords", { words: savedWords });
+    if (firebase.auth.currentUser?.uid === uid) bookmarkedWords = saved.words || [];
+  } catch {
+    if (firebase.auth.currentUser?.uid === uid) setFeedback('Chưa lưu được từ. Vui lòng thử lại.', 'bad');
+    return;
   }
+  if (firebase.auth.currentUser?.uid !== uid) return;
 
-  setFeedback("Đã lưu từ này.", "good");
+  renderBookmarkButton();
+  const marked = bookmarkedWords.some(entry => entry.level === level && entry.chinese === vocabulary.chinese);
+  setFeedback(marked ? "Đã lưu từ này." : "Đã bỏ dấu trang.", "good");
 }

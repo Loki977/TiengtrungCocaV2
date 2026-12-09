@@ -1,4 +1,4 @@
-import { startFinalQuiz, renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=cam-review-2';
+import { startFinalQuiz, renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=site-account-1';
 
 const $ = (selector) => document.querySelector(selector);
 const panel = $('#study-panel');
@@ -11,6 +11,7 @@ let legacy;
 let createAccount;
 let account;
 let accountPhase = 'checking';
+const guestLessons = new Map();
 const initialParams = new URLSearchParams(location.search);
 const requestedVolume = Number(initialParams.get('tap'));
 const camVolume = initialParams.get('bo') === 'cam' ? ([3,4,5].includes(requestedVolume) ? requestedVolume : 3) : null;
@@ -103,7 +104,10 @@ async function changeProgress(write) {
 
 async function loadAccount(user) {
   const session = user ? createAccount(window.CCFirebase, user.uid) : null;
-  if (account !== undefined) resetPracticeAccount();
+  if (account !== undefined) {
+    resetPracticeAccount();
+    guestLessons.clear();
+  }
   account = session;
   accountPhase = session ? 'loading' : 'guest';
   memory = emptyProgress();
@@ -152,8 +156,7 @@ function recordKey(id) { return (book || 'hsk6') + '-' + id; }
 function lessonRecord(id) {
   const key = recordKey(id);
   if (account) return memory.lessons?.[key] || {};
-  try { return JSON.parse(localStorage.getItem('cc-study-guest-' + key)) || {}; }
-  catch { return {}; }
+  return guestLessons.get(key) || {};
 }
 
 async function updateLessonRecord(change) {
@@ -163,14 +166,9 @@ async function updateLessonRecord(change) {
     announce('Đang kết nối tài khoản. Vui lòng thử lại sau ít giây.');
     return false;
   }
-  try {
-    localStorage.setItem('cc-study-guest-' + key, JSON.stringify(change(lessonRecord(current.lessonId))));
-    renderMilestones();
-    return true;
-  } catch {
-    announce('Trình duyệt chưa lưu được tiến độ. Hãy kiểm tra quyền lưu trữ rồi thử lại.');
-    return false;
-  }
+  guestLessons.set(key, change(lessonRecord(current.lessonId)));
+  renderMilestones();
+  return true;
 }
 
 const stepCount = record => [record.words, record.passage, record.result].filter(Boolean).length;

@@ -60,27 +60,37 @@ export async function createAuthAdapter(config) {
     });
   });
 
+  const requireSession = () => {
+    if (!user || shared.auth.currentUser?.uid !== user.uid) throw new Error('Phiên đăng nhập đã thay đổi.');
+  };
+
   return {
     status: user ? 'authenticated' : (authConfig.required ? 'unauthenticated' : 'guest'),
     user,
     async signOut() {
+      if (window.CCFirebase?.logout) return window.CCFirebase.logout();
       await signOut(shared.auth);
     },
     async syncResult(result) {
+      requireSession();
       if (!user || !shared.db) return { skipped: true };
-      const { doc, serverTimestamp, setDoc } = await import('https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js');
+      const { doc, serverTimestamp, runTransaction } = await import('https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js');
       const reference = doc(shared.db, 'users', user.uid, 'mockExamAttempts', result.attemptId);
-      await setDoc(reference, {
-        ...result,
-        details: [],
-        submittedAt: serverTimestamp()
-      }, { merge: false });
+      await runTransaction(shared.db, async transaction => {
+        requireSession();
+        const existing = await transaction.get(reference);
+        requireSession();
+        if (!existing.exists()) transaction.set(reference, {
+          ...result, details: [], submittedAt: serverTimestamp()
+        });
+      });
       return { synced: true };
     },
     async listResults() {
+      requireSession();
       if (!shared.db) return [];
-      const { collection, getDocs } = await import('https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js');
-      const snapshot = await getDocs(collection(shared.db, 'users', user.uid, 'mockExamAttempts'));
+      const { collection, getDocsFromServer } = await import('https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js');
+      const snapshot = await getDocsFromServer(collection(shared.db, 'users', user.uid, 'mockExamAttempts'));
       return snapshot.docs.map(item => {
         const value = item.data();
         const submittedAt = value.submittedAt?.toMillis?.()
@@ -90,6 +100,7 @@ export async function createAuthAdapter(config) {
       }).sort((a, b) => Number(b.submittedAt || 0) - Number(a.submittedAt || 0));
     },
     async deleteResult(attemptId) {
+      requireSession();
       const token = await user.getIdToken();
       const response = await fetch('./api/writing', {
         method: 'POST',
@@ -120,6 +131,7 @@ export async function createAuthAdapter(config) {
       return shared.vip?.openPurchase?.(user);
     },
     async submitWritingAttempt({ attemptId, testId, answers, mode = 'official', elapsedSeconds = 0 }) {
+      requireSession();
       const token = await user.getIdToken();
       const response = await fetch('./api/writing', {
         method: 'POST',
@@ -141,6 +153,7 @@ export async function createAuthAdapter(config) {
       return payload;
     },
     async listWritingSubmissions({ attemptId = '' } = {}) {
+      requireSession();
       const token = await user.getIdToken();
       const response = await fetch('./api/writing', {
         method: 'POST',
