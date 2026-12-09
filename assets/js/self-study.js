@@ -1,5 +1,5 @@
 import { makePassage } from './self-study-passage.mjs';
-import { startFinalQuiz, renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=reading-pinyin-1';
+import { startFinalQuiz, renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=exercise-ai-1';
 
 const $ = (selector) => document.querySelector(selector);
 const panel = $('#study-panel');
