@@ -1,4 +1,4 @@
-import { audioButton, escapeHtml as e, getGrammar, rateWord, simplify } from './self-study.js?v=lesson-load-2';
+import { audioButton, escapeHtml as e, getGrammar, rateWord, simplify } from './self-study.js?v=reading-pinyin-1';
 
 const modes = { quiz: 'Kiểm tra từ', write: 'Đặt câu', exercises: 'Bài tập theo bài' };
 let mode = 'quiz';
@@ -133,7 +133,7 @@ async function answerQuiz(input, ctx) {
   quiz.feedback = { correct, input };
   if (correct) quiz.correct++;
   else quiz.missed.push(word);
-  if (correct && ctx.autoAdvance) return nextQuestion(ctx);
+  if (correct) return nextQuestion(ctx);
   ctx.render();
   focus('[data-action="next-quiz"]');
 }

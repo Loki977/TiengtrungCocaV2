@@ -1,4 +1,5 @@
-import { startFinalQuiz, renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=lesson-load-2';
+import { makePassage } from './self-study-passage.mjs';
+import { startFinalQuiz, renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=reading-pinyin-1';
 
 const $ = (selector) => document.querySelector(selector);
 const panel = $('#study-panel');
@@ -38,7 +39,7 @@ let extraWords;
 function loadDetails(id) {
   if (camVolume) return;
   if (!lessonDetails.has(id)) {
-    const pending = getJson(studyData + 'lessons/' + id + '.json').then(({notes, details}) => {
+    const pending = getJson(studyData + 'lessons/' + id + '.json?v=reading-pinyin-1').then(({notes, details}) => {
       annotations[id] = notes;
       supplements[id] = details;
     }).catch(error => {
@@ -305,8 +306,11 @@ function makeLesson(raw) {
   const notes = annotations[raw.lessonId] || {};
   const details = supplements[raw.lessonId] || {};
   const passage = makePassage(raw.lessonText, details.passage);
-  if (details.readingAudio) {
-    passage.forEach((row, i) => { row.playbackRange = details.readingAudio.ranges[i]; });
+  if (!camVolume) {
+    passage.forEach((row, i) => {
+      row.pinyin = details.readingPinyin?.[i];
+      row.playbackRange = details.readingAudio?.ranges[i];
+    });
   }
   const sentences = passage.flatMap((row) => row.chinese.match(/[^。！？；]+[。！？；]?/gu) || []);
   const withNotes = (word) => {
@@ -323,7 +327,7 @@ function makeLesson(raw) {
     grammarNotes: raw.grammar || details.grammar || [],
     tasks: raw.exercises || details.exercises || [],
     passage,
-    viTitle: raw.viTitle || details.viTitle,
+    viTitle: raw.viTitle || details.viTitle || raw.title.split(' - ')[1],
     goal: details.goal || 'Học từ trong ngữ cảnh, nghe bài khóa và vận dụng qua bài tập.'
   };
 }
@@ -463,33 +467,6 @@ function stopAudio() {
   playingButton = null;
 }
 
-function makePassage(rows, annotations = []) {
-  const passage = [];
-  for (const [index, row] of rows.entries()) {
-    const note = annotations[index];
-    if (note?.skip || /^(?:[①-⑩]|[（(]?(?:分别改编|改编|选自|摘自|节选)|作者[：:])/u.test(row.chinese.trim()) || row.speaker === '编著') continue;
-    const original = cleanLine(row.chinese);
-    const body = note?.zh ?? (note?.replacements || []).reduce((content, [before, after]) => content.replaceAll(before, after), original);
-    const prefix = note?.prefix ?? (row.speaker && row.speaker !== 'Bài đọc' ? row.speaker + '：' : '');
-    const text = prefix + body;
-    if (!text) continue;
-    const vi = note?.vi ?? row.vietnamese;
-    const previous = note?.continueFromPrevious && passage.at(-1);
-    if (previous) {
-      previous.chinese += text;
-      previous.vietnamese += ' ' + vi;
-      previous.endPage = row.sourcePage;
-    } else {
-      passage.push({ chinese: text, pinyin: row.pinyin, playbackRange: row.playbackRange, vietnamese: vi, sourcePage: row.sourcePage, endPage: row.endPage || row.sourcePage });
-    }
-  }
-  return passage;
-}
-
-function cleanLine(text) {
-  return text.replace(/^.{0,40}?[（(]\d+\s*字[）)]\s*(?:\d{2}-1\s*)?/u, '').trim();
-}
-
 function readingAudio(text, playbackRange) {
   const filename = current.audioFile;
   if (!/^lesson-\d{2}-[a-f0-9]{12}\.mp3$/.test(filename || '')) return null;
@@ -603,7 +580,7 @@ function renderPassage() {
     ${current.viTitle ? `<p lang="vi" class="study-muted">${e(current.viTitle)}</p>` : ''}
     <div class="study-row">
     <button type="button" class="study-btn" data-action="all-audio" aria-pressed="false">${soundGlyph} Nghe cả bài</button>
-    ${camVolume ? `<button type="button" class="study-btn" data-action="pinyin" aria-pressed="${showPinyin}">Pinyin</button>` : ''}
+    ${current.passage.some(row => row.pinyin) ? `<button type="button" class="study-btn" data-action="pinyin" aria-pressed="${showPinyin}">Pinyin</button>` : ''}
     <button type="button" class="study-btn" data-action="translation" aria-pressed="${showTranslation}">Bản dịch</button></div></header>
     ${current.passage.map(readingLine).join('')}</article>`;
 }
@@ -762,7 +739,7 @@ function personalForm(id) {
   panel.querySelector('input').focus();
 }
 
-const practiceContext = () => ({ lesson: current, words: allWords(), lessonWords: lessonWords(), autoAdvance: Boolean(camVolume), finishFinal, open: openView, render });
+const practiceContext = () => ({ lesson: current, words: allWords(), lessonWords: lessonWords(), finishFinal, open: openView, render });
 
 function render() {
   if (index && !catalog.hidden) return renderCatalog();
