@@ -18,7 +18,14 @@ const DEFAULT_DAILY_LIMIT = 20;
 const MAX_INPUT_LENGTH = 1_500;
 const MOBILE_QUERY = '(max-width: 899px)';
 const SUGGESTIONS = ['Phân biệt 认识 và 知道', 'Giải thích ngữ pháp 把', '攒 ở bài Tự Học nào?', 'Cho mình 3 câu chào hỏi'];
-const mascotUrl = new URL('../images/brand/favicon-orange.png', import.meta.url).href;
+const mascotFolder = new URL('../images/brand/', import.meta.url);
+function mascotPicture() {
+  return `<picture class="cc-ai-mascot">
+    <source media="(prefers-reduced-motion: reduce)" srcset="${mascotFolder}coca-assistant-still.webp">
+    <source media="${MOBILE_QUERY}" srcset="${mascotFolder}coca-assistant-small.webp">
+    <img src="${mascotFolder}coca-assistant.webp" alt="" decoding="async">
+  </picture>`;
+}
 
 const state = {
   history: [],
@@ -225,7 +232,7 @@ function ensureStyles() {
   if (document.querySelector('link[data-cc-ai-chat-style]')) return;
   const link = document.createElement('link');
   link.rel = 'stylesheet';
-  link.href = new URL('../css/ai-chat.css?v=6', import.meta.url).href;
+  link.href = new URL('../css/ai-chat.css?v=mascot-1', import.meta.url).href;
   link.dataset.ccAiChatStyle = 'true';
   document.head.appendChild(link);
 }
@@ -645,12 +652,12 @@ function bindEvents() {
 function buildUi() {
   document.body.insertAdjacentHTML('beforeend', `
     <button class="cc-ai-chat-launcher" type="button" aria-label="Mở Trợ lý Coca" aria-expanded="false" aria-controls="ccAiChatPanel">
-      <img class="cc-ai-chat-launcher__mascot" src="${mascotUrl}" alt="" width="40" height="40" />
+      ${mascotPicture()}
       <span class="cc-ai-chat-launcher__badge" aria-hidden="true"></span>
     </button>
     <section class="cc-ai-chat" id="ccAiChatPanel" role="dialog" aria-modal="false" aria-labelledby="ccAiChatTitle" aria-hidden="true" hidden inert>
       <header class="cc-ai-chat__header">
-        <div class="cc-ai-chat__avatar" aria-hidden="true"><img src="${mascotUrl}" alt="" width="48" height="48" /></div>
+        <div class="cc-ai-chat__avatar" aria-hidden="true">${mascotPicture()}</div>
         <div class="cc-ai-chat__heading">
           <h2 id="ccAiChatTitle">Trợ lý Coca</h2>
           <p class="cc-ai-chat__status"><span class="cc-ai-chat__status-dot" aria-hidden="true"></span><span data-cc-ai-status>Coca đang nghe nè</span></p>
