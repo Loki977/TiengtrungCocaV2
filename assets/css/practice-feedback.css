@@ -41,3 +41,20 @@
 @media (prefers-reduced-motion: reduce) { .practice-reaction, .practice-reaction__streak { animation: none; } }
 
 .practice-reaction--holding { padding: 2px; border-radius: 15px; animation: none; }
+
+.practice-reaction__streak[data-tier="three"] { background: #ffe197; }
+.practice-reaction__streak[data-tier="five"] { background: #ffd5a4; color: #873516; }
+.practice-reaction__streak[data-tier="ten"] { background: #f4d5ff; color: #602773; }
+.practice-reaction--correct .practice-reaction__streak[data-tier]::after {
+  content: '✦'; position: absolute; top: -4px; right: 1px;
+  color: #a76a13; animation: practice-spark .55s ease-out both;
+}
+.practice-reaction__streak { position: relative; }
+@keyframes practice-spark {
+  from { opacity: 0; transform: translateY(6px) scale(.5); }
+  35% { opacity: 1; }
+  to { opacity: 0; transform: translateY(-6px) scale(1.25); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .practice-reaction--correct .practice-reaction__streak[data-tier]::after { animation: none; }
+}

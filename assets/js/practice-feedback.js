@@ -46,6 +46,7 @@
     if (kind === 'correct' && streak >= 2) {
       const badge = document.createElement('span');
       badge.className = 'practice-reaction__streak';
+      if (streak >= 3) badge.dataset.tier = streak >= 10 ? 'ten' : streak >= 5 ? 'five' : 'three';
       badge.append(sticker('streak'), 'Chuỗi ×' + streak);
       bubble.append(badge);
     }
