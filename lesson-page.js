@@ -404,7 +404,16 @@ function renderShell() {
   `;
 }
 
+function syncWritingKeyboard() {
+  const viewport = window.visualViewport;
+  const typing = document.activeElement?.id === "answerInput";
+  document.body.toggleAttribute("data-writing-keyboard", Boolean(typing && viewport && innerHeight - viewport.height > 100));
+}
+
 function bindEvents() {
+  window.visualViewport?.addEventListener("resize", syncWritingKeyboard);
+  document.addEventListener("focusin", syncWritingKeyboard);
+  document.addEventListener("focusout", () => requestAnimationFrame(syncWritingKeyboard));
   document.getElementById("answerInput").addEventListener("input", handleAnswerInput);
   document.getElementById("checkAnswerBtn").addEventListener("click", () => {
     const input = document.getElementById("answerInput");

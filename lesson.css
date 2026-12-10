@@ -36,7 +36,7 @@ button {
 .lesson-shell {
   width: min(1320px, calc(100% - 36px));
   margin: 0 auto;
-  padding: 22px 0 28px;
+  padding: 22px 0 calc(104px + env(safe-area-inset-bottom));
 }
 
 .topbar {
@@ -267,10 +267,6 @@ button {
   font-size: clamp(42px, 7vw, 82px);
   line-height: 1.05;
   font-weight: 950;
-}
-
-.lesson-shell.is-sentence {
-  padding-bottom: 32px;
 }
 
 .workspace.is-sentence {
@@ -686,7 +682,11 @@ button {
   --toolbar-text: #145137;
   --toolbar-border: #cddfd2;
   --toolbar-hover: #e7f1e8;
-  grid-column: 1 / -1;
+  position: fixed;
+  z-index: 70;
+  inset: auto 0 max(10px, env(safe-area-inset-bottom));
+  width: min(720px, calc(100% - 24px));
+  margin-inline: auto;
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
@@ -694,6 +694,7 @@ button {
   border: 1px solid var(--toolbar-border);
   border-radius: 16px;
   background: var(--toolbar-bg);
+  box-shadow: 0 -3px 16px #172b2118;
 }
 
 html.dark-mode .bottom-nav {
@@ -815,15 +816,6 @@ html.dark-mode .bottom-nav {
   .mode-switches {
     grid-column: 1 / -1;
     justify-content: center;
-  }
-
-  .bottom-nav {
-    width: min(760px, calc(100% - 28px));
-    gap: 16px;
-  }
-
-  .nav-btn {
-    flex-basis: 210px;
   }
 
   .workspace {
@@ -976,12 +968,16 @@ html.dark-mode .bottom-nav {
 }
 
 @media (max-width: 1020px) {
-  .lesson-shell, .lesson-shell.is-sentence { padding-bottom: max(28px, env(safe-area-inset-bottom)); }
+  .lesson-shell { padding-bottom: calc(82px + env(safe-area-inset-bottom)); }
   .workspace .bottom-nav {
-    position: static; transform: none; width: 100%; display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px;
-    padding: 5px; border-radius: 14px; box-shadow: none;
+    bottom: 0;
+    width: 100%;
+    gap: 3px;
+    padding: 3px max(8px, env(safe-area-inset-right)) calc(3px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    border-width: 1px 0 0;
+    border-radius: 0;
   }
+  .writing-lesson-page[data-writing-keyboard] .bottom-nav { display: none; }
   .bottom-nav .nav-btn {
     flex-direction: column; align-items: center; justify-content: center; gap: 3px;
     min-width: 0; min-height: 48px; padding: 4px 1px; border-width: 1px;
@@ -993,7 +989,6 @@ html.dark-mode .bottom-nav {
   .mode-switches .mode-icon { width: 26px; height: 26px; }
 }
 
-@media (min-width: 1021px) {
-  .workspace .bottom-nav { grid-row: 2; }
-  .workspace .memory-panel { grid-column: 2; grid-row: 1; }
+@media (max-width: 899px) {
+  .writing-lesson-page .cc-learning-hud { display: none; }
 }
