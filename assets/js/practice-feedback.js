@@ -35,11 +35,12 @@
     setStreak(0);
   }
 
-  function show(kind, text) {
+  function show(kind, text, combo = streak) {
     clear();
     bubble = document.createElement('aside');
     bubble.className = 'practice-reaction practice-reaction--' + kind;
     bubble.setAttribute('role', 'status');
+    if (combo >= 5) bubble.dataset.fire = combo >= 10 ? 'ten' : 'five';
     const label = document.createElement('strong');
     label.textContent = text;
     bubble.append(sticker(kind), label);
@@ -66,8 +67,9 @@
   });
   window.addEventListener('cc:learning-reward', ({ detail }) => {
     if (detail?.reason !== 'lesson-complete') return;
+    const finalStreak = streak;
     setStreak(0);
-    show('complete', 'Hết bài rùi, bro được của ló!!!');
+    show('complete', 'Hết bài rùi, bro được của ló!!!', finalStreak);
   });
   window.addEventListener('cc:practice-reset', reset);
   window.addEventListener('cc:learning-progress', ({ detail }) => {

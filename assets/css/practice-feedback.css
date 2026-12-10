@@ -58,3 +58,76 @@
 @media (prefers-reduced-motion: reduce) {
   .practice-reaction--correct .practice-reaction__streak[data-tier]::after { animation: none; }
 }
+
+/* The transparent GIF sits on the rim so the center stays readable. */
+.practice-reaction[data-fire] {
+  --fire-edge: 25px;
+  --fire-top: -10px;
+  --fire-halo: 15px;
+  isolation: isolate;
+  border-color: #ff9a3d;
+  color: #fff6df;
+  background: linear-gradient(135deg, #56201b, #27131d);
+  box-shadow: 0 0 0 1px #f8753659, 0 0 var(--fire-halo) #ff6626a6;
+}
+.practice-reaction[data-fire="ten"] {
+  --fire-edge: 36px;
+  --fire-top: -17px;
+  --fire-halo: 29px;
+  border-color: #ffd878;
+  background: linear-gradient(138deg, #611e17, #361323);
+  box-shadow: 0 0 0 2px #fc6f3d92, 0 0 var(--fire-halo) #ff522bc9, inset 0 0 15px #ab301e65;
+}
+.practice-reaction[data-fire]::before,
+.practice-reaction[data-fire]::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset-inline: -7px;
+  height: var(--fire-edge);
+  background: url('../images/practice/combo-fire.gif') center / 100% 100% no-repeat;
+  filter: drop-shadow(0 0 5px #ff833ca8);
+}
+.practice-reaction[data-fire]::before { top: var(--fire-top); transform: scaleX(-1); }
+.practice-reaction[data-fire]::after { bottom: var(--fire-top); }
+.practice-reaction[data-fire="ten"]::before,
+.practice-reaction[data-fire="ten"]::after {
+  inset-inline: -10px;
+  filter: saturate(1.2) drop-shadow(0 0 8px #ff531acd);
+}
+.practice-reaction[data-fire] .practice-reaction__streak {
+  color: #3d1e17;
+  background: #ffd084;
+}
+.practice-reaction[data-fire="ten"] .practice-reaction__streak { background: #fff0aa; }
+
+@media (min-width: 900px) {
+  .practice-reaction {
+    top: max(28px, env(safe-area-inset-top));
+    min-width: 250px;
+    justify-content: center;
+    gap: 14px;
+    padding: 9px 22px 9px 12px;
+    border-radius: 23px;
+    font-size: clamp(20px, 1.6vw, 27px);
+  }
+  .practice-reaction img { width: 84px; height: 84px; }
+  .practice-reaction__streak { gap: 7px; padding: 4px 13px 4px 6px; border-radius: 15px; }
+  .practice-reaction__streak img { width: 52px; height: 52px; }
+  .practice-reaction--holding { min-width: 0; padding: 4px; }
+  .practice-reaction--complete {
+    top: 42%;
+    min-width: min(460px, calc(100vw - 48px));
+    padding: 20px 35px 25px;
+    font-size: clamp(24px, 2.4vw, 34px);
+    text-wrap: balance;
+  }
+  .practice-reaction--complete img { width: auto; height: clamp(170px, 28vh, 275px); }
+  .practice-reaction[data-fire] { --fire-edge: 37px; --fire-top: -16px; }
+  .practice-reaction[data-fire="ten"] { --fire-edge: 57px; --fire-top: -25px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .practice-reaction[data-fire]::before,
+  .practice-reaction[data-fire]::after { content: none; background-image: none; }
+}
