@@ -1,4 +1,4 @@
-import { audioButton, escapeHtml as e, getGrammar, rateWord, simplify } from './self-study.js?v=cam12-2';
+import { audioButton, escapeHtml as e, getGrammar, rateWord, simplify } from './self-study.js?v=practice-stickers-1';
 
 const modes = { quiz: 'Kiểm tra từ', write: 'Đặt câu', exercises: 'Bài tập theo bài' };
 let mode = 'quiz';
@@ -8,6 +8,18 @@ let quiz;
 let exerciseAnswers = {};
 const drafts = new Map();
 const grades = new Map();
+const gradedItems = new Map();
+
+function reportGrade(key, input, correct) {
+  const previous = gradedItems.get(key);
+  if (previous?.input === input || (previous?.correct && correct)) return;
+  gradedItems.set(key, { input, correct });
+  reportAnswer(correct);
+}
+
+function reportAnswer(correct) {
+  window.dispatchEvent(new CustomEvent('cc:learning-answer', { detail: { correct } }));
+}
 let generation = 0;
 let pending = new Set();
 const han = /\p{Script=Han}/u;
@@ -18,6 +30,7 @@ export function resetPractice(tab = 'quiz', options = {}) {
   selected = options.selected || '';
   quiz = null;
   if (!options.selected && !options.group && arguments.length === 0) {
+    gradedItems.clear();
     exerciseAnswers = {};
     pending = new Set();
     generation++;
@@ -102,6 +115,7 @@ function meaningAnswers(meaning) {
 }
 
 function startQuiz(words, type, pool) {
+  window.dispatchEvent(new Event('cc:practice-reset'));
   quiz = { type, position: 0, correct: 0, missed: [], feedback: null, pool,
     items: words.map((word) => {
       const correctMeanings = new Set(meaningAnswers(word.meaning));
@@ -131,6 +145,7 @@ async function answerQuiz(input, ctx) {
   activeQuiz.saving = false;
   if (!saved || quiz !== activeQuiz) return;
   quiz.feedback = { correct, input };
+  reportAnswer(correct);
   if (correct) quiz.correct++;
   else quiz.missed.push(word);
   if (correct) return nextQuestion(ctx);
@@ -151,6 +166,7 @@ async function nextQuestion(ctx) {
     if (saved) {
       quiz = null;
       ctx.open('result');
+      window.dispatchEvent(new CustomEvent('cc:learning-reward', { detail: { reason: 'lesson-complete' } }));
     } else {
       ctx.render();
       focus('[data-action="next-quiz"]');
@@ -244,7 +260,11 @@ async function gradeSentence(form, ctx) {
     }
   }
   function gradesForRequest(result) {
-    if (request === generation && drafts.get(id)?.trim() === draft) grades.set(id, { draft, result });
+    if (request !== generation || drafts.get(id)?.trim() !== draft) return;
+    grades.set(id, { draft, result });
+    if (Number.isFinite(result.score) && mode === 'write' && selected === id && document.querySelector('#study-writing')) {
+      reportGrade('sentence-' + id, draft, result.score >= 8);
+    }
   }
 }
 
@@ -263,7 +283,7 @@ function derivedExercises(lesson) {
 }
 
 function renderExercises(lesson) {
-  return `<p class="study-muted">AI chấm từng câu dựa trên đề và nội dung bài học.</p>` +
+  return `<p class="study-muted">AI chấm theo đề và nội dung bài học. Bài tự luận đạt từ 8/10 được tính vào chuỗi.</p>` +
     derivedExercises(lesson).map((task, id) => {
       const state = exerciseAnswers[id];
       const disabled = state?.pending ? 'disabled' : '';
@@ -312,7 +332,7 @@ async function gradeExercise(form, lesson) {
   const hadFocus = form.contains(document.activeElement);
   updateExerciseForm(form, state);
   const exercise = {
-    type: task.type, question: task.question, options: task.options,
+    type: task.options ? 'multiple-choice' : task.type, question: task.question, options: task.options,
     reference: task.answer || task.sampleAnswer, guidance: task.explanation
   };
   if (task.type === 'open') {
@@ -328,6 +348,10 @@ async function gradeExercise(form, lesson) {
     if (exerciseAnswers[id] === state) {
       const visibleForm = document.getElementById(form.id);
       if (visibleForm) {
+        if (state.grade) {
+          const correct = task.options ? answer === task.answer : state.grade.score >= 8;
+          reportGrade('exercise-' + id, answer, correct);
+        }
         updateExerciseForm(visibleForm, state);
         if (visibleForm === form && hadFocus &&
           (document.activeElement === document.body || form.contains(document.activeElement))) {

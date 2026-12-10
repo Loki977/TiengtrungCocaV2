@@ -112,7 +112,7 @@ const hud = read('assets/js/learning-hud.js');
 const hudCss = read('assets/css/learning-hud.css');
 assert.match(hud, /visibilitychange/);
 assert.match(hud, /pagehide/);
-assert.match(hud, /cc:learning-answer/);
+assert.match(hud, /cc:practice-streak/);
 assert.match(hud, /cc:learning-reward/);
 assert.match(hud, /cc:learning-progress/);
 assert.match(hud, /formatDuration/);

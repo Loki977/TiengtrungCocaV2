@@ -358,8 +358,8 @@
     window.addEventListener('resize', clampSavedHudPosition);
     window.addEventListener('pagehide', destroy, { once: true });
 
-    window.addEventListener('cc:learning-answer', (event) => {
-      state.combo = event.detail?.correct ? state.combo + 1 : 0;
+    window.addEventListener('cc:practice-streak', (event) => {
+      state.combo = event.detail.count;
       render();
     });
     window.addEventListener('cc:learning-reward', (event) => {

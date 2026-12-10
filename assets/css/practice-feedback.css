@@ -1,0 +1,43 @@
+.practice-reaction {
+  position: fixed;
+  z-index: 3000;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 20px);
+  padding: 5px 14px 5px 6px;
+  border: 1px solid #c9e1d2;
+  border-radius: 18px;
+  background: #fffdf8;
+  color: #155636;
+  box-shadow: 0 5px 22px #27211724;
+  font: 700 15px/1.2 system-ui, sans-serif;
+  animation: practice-feedback-in .22s ease-out both;
+}
+.practice-reaction picture { display: block; flex-shrink: 0; }
+.practice-reaction img { display: block; width: 52px; height: 52px; object-fit: contain; border-radius: 12px; }
+.practice-reaction--wrong { color: #854422; border-color: #eed4c2; }
+.practice-reaction__streak {
+  display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px 2px 3px;
+  color: #744700; background: #fff0bb; border-radius: 12px; white-space: nowrap;
+  animation: practice-combo-pop .4s ease-out;
+}
+.practice-reaction__streak img { width: 34px; height: 34px; }
+.practice-reaction--complete {
+  top: 42%; flex-direction: column; width: max-content; text-align: center;
+  transform: translate(-50%, -50%); padding: 15px 20px;
+  font-size: clamp(17px, 2vw, 24px); border-color: #eed995;
+}
+.practice-reaction--complete img { width: auto; height: clamp(125px, 22vh, 200px); }
+@keyframes practice-feedback-in { from { opacity: 0; margin-top: -7px; } to { opacity: 1; margin-top: 0; } }
+@keyframes practice-combo-pop { 50% { transform: scale(1.1) rotate(-2deg); } }
+@media (max-width: 600px) { .practice-reaction img { width: 42px; height: 42px; } .practice-reaction__streak img { width: 28px; height: 28px; } .practice-reaction--complete img { width: auto; height: min(145px, 24vh); } }
+@media (prefers-reduced-motion: reduce) { .practice-reaction, .practice-reaction__streak { animation: none; } }
+
+.practice-reaction--holding { padding: 2px; border-radius: 15px; animation: none; }

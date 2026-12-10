@@ -1,6 +1,6 @@
 import { makePassage } from './self-study-passage.mjs';
 import { camVolumes, selectedCamVolume } from './self-study-volumes.js';
-import { startFinalQuiz, renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=cam12-2';
+import { startFinalQuiz, renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=practice-stickers-1';
 
 const $ = (selector) => document.querySelector(selector);
 const panel = $('#study-panel');
@@ -360,6 +360,7 @@ async function start() {
 async function loadLesson(id) {
   const entry = index.find((item) => item.lessonId === id);
   if (!entry) return;
+  window.dispatchEvent(new Event('cc:practice-reset'));
   const request = ++loadRequest;
   stopAudio();
   current = null;

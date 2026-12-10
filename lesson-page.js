@@ -607,7 +607,7 @@ function submitCurrentAnswer(input) {
     renderMemory(item);
     setNextButtonState(false);
     playSuccessSound();
-    launchWritingCelebration();
+
     dispatchLearningEvent("cc:learning-answer", { correct: true, phase: state.currentPhase });
     advanceTimer = setTimeout(goNext, 450);
     return;
@@ -615,7 +615,7 @@ function submitCurrentAnswer(input) {
 
   input.classList.add("wrong");
   input.classList.remove("correct");
-  showWrongAnswerReaction();
+
   playFeedbackSound("sad");
   setFeedback("Chưa đúng, thử lại nhé.", "bad");
   renderAnswerMeter(item, input.value, true);
@@ -640,7 +640,7 @@ async function completeCurrentSentence(input, item) {
   setNextButtonState(true, "Đang đọc đáp án...");
 
   playSuccessSound();
-  launchWritingCelebration();
+
   dispatchLearningEvent("cc:learning-answer", { correct: true, phase: state.currentPhase });
   state.isReadingAnswer = true;
   await speakChineseAndWait(item.chinese);
@@ -690,36 +690,6 @@ function playFeedbackSound(kind = "success") {
 
 function playSuccessSound() {
   playFeedbackSound("success");
-}
-
-function showWrongAnswerReaction() {
-  const reaction = document.createElement("span");
-  reaction.className = "writing-wrong-reaction";
-  reaction.textContent = "😢";
-  reaction.setAttribute("aria-hidden", "true");
-  document.body.appendChild(reaction);
-  window.setTimeout(() => reaction.remove(), 850);
-}
-
-function launchWritingCelebration() {
-  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-
-  document.querySelector(".writing-celebration")?.remove();
-  const celebration = document.createElement("div");
-  celebration.className = "writing-celebration";
-  celebration.setAttribute("aria-hidden", "true");
-  const count = window.matchMedia?.("(max-width: 768px)").matches ? 18 : 30;
-
-  celebration.innerHTML = Array.from({ length: count }, (_, index) => {
-    const side = index % 2 ? "right" : "left";
-    const rise = 30 + (index * 17) % 58;
-    const drift = 16 + (index * 13) % 34;
-    const delay = (index % 6) * 35;
-    const horizontalOffset = side === "left" ? drift : -drift;
-    return `<i class="writing-confetti writing-confetti--${side}" style="--x:${horizontalOffset}vw;--y:-${rise}vh;--delay:${delay}ms;--hue:${(index * 47) % 360}"></i>`;
-  }).join("");
-  document.body.appendChild(celebration);
-  window.setTimeout(() => celebration.remove(), 2600);
 }
 
 function revealCurrentAnswer() {

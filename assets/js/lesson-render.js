@@ -1092,36 +1092,6 @@
     } catch (_) {}
   }
 
-  function launchCourseFireworks() {
-    document.querySelector('.gt-answer-fireworks')?.remove();
-    const box = document.createElement('div');
-    box.className = 'gt-answer-fireworks';
-    box.setAttribute('aria-hidden', 'true');
-    [8, 92].forEach((startX, side) => {
-      for (let index = 0; index < 20; index += 1) {
-        const particle = document.createElement('i');
-        particle.className = 'gt-answer-firework';
-        particle.style.setProperty('--start-x', `${startX}vw`);
-        particle.style.setProperty('--travel-x', `${(side === 0 ? 1 : -1) * (20 + Math.random() * 150)}px`);
-        particle.style.setProperty('--travel-y', `-${80 + Math.random() * 150}px`);
-        particle.style.setProperty('--hue', Math.floor(Math.random() * 360));
-        particle.style.animationDelay = `${Math.random() * 90}ms`;
-        box.appendChild(particle);
-      }
-    });
-    document.body.appendChild(box);
-    window.setTimeout(() => box.remove(), 1200);
-  }
-
-  function showCourseWrongAnswer() {
-    const reaction = document.createElement('span');
-    reaction.className = 'gt-wrong-reaction';
-    reaction.textContent = '😢';
-    reaction.setAttribute('aria-hidden', 'true');
-    document.body.appendChild(reaction);
-    window.setTimeout(() => reaction.remove(), 850);
-  }
-
   function closeReadingLookup() {
     const lookup = document.querySelector('[data-reading-lookup]');
     if (!lookup) return;
@@ -1290,11 +1260,11 @@
         });
         if (btn.dataset.value !== btn.dataset.answer) {
           btn.classList.add('wrong');
-          showCourseWrongAnswer();
+
           playCourseFeedbackSound('sad');
           dispatchLearningEvent('cc:learning-answer', lesson, { correct: false, source: 'multiple-choice' });
         } else {
-          launchCourseFireworks();
+
           playCourseFeedbackSound('success');
           dispatchLearningEvent('cc:learning-answer', lesson, { correct: true, source: 'multiple-choice' });
         }
@@ -1318,13 +1288,15 @@
 
         if (userAnswer === correctAnswer) {
           feedback.classList.add('correct');
-          launchCourseFireworks();
+
           playCourseFeedbackSound('success');
+          input.disabled = true;
+          e.target.disabled = true;
           feedback.textContent = 'Chính xác!';
           dispatchLearningEvent('cc:learning-answer', lesson, { correct: true, source: 'text-answer' });
         } else {
           feedback.classList.add('wrong');
-          showCourseWrongAnswer();
+
           playCourseFeedbackSound('sad');
           feedback.innerHTML = `Chưa đúng. Đáp án gợi ý: <b>${escapeHtml(input.dataset.answer)}</b>${input.dataset.answerPinyin ? `<span class="gt-exercise-pinyin">${escapeHtml(input.dataset.answerPinyin)}</span>` : ''}`;
           dispatchLearningEvent('cc:learning-answer', lesson, { correct: false, source: 'text-answer' });

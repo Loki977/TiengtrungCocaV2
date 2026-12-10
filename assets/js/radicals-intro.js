@@ -188,6 +188,7 @@
   }
 
   function resetPractice() {
+    window.dispatchEvent(new Event("cc:practice-reset"));
     correctQuestions.clear();
     questions.forEach((question) => {
       question.classList.remove("is-correct");
@@ -235,6 +236,7 @@
   }
 
   function showCompletedState() {
+    dispatchLearningEvent("cc:learning-reward", { reason: "lesson-complete" });
     const message = document.getElementById("completionMessage");
     const button = document.getElementById("completeFoundation");
     message.hidden = false;
