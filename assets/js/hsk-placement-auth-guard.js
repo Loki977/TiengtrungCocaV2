@@ -14,10 +14,9 @@ function ensureGate() {
   gate.setAttribute('role', 'status');
   gate.setAttribute('aria-live', 'polite');
   gate.innerHTML = `
-    <div class="placement-auth-gate__spinner" aria-hidden="true"></div>
-    <span class="placement-eyebrow">Xác thực tài khoản</span>
-    <h1>Đang kiểm tra phiên đăng nhập</h1>
-    <p>Trang Test HSK chỉ mở sau khi Firebase Auth hoàn tất khôi phục phiên.</p>
+    <cc-data-loading role="status"><span>Now Loading</span></cc-data-loading>
+    <h1 hidden></h1>
+    <p hidden></p>
     <button class="placement-primary-button placement-hidden" type="button" data-placement-login>Đăng nhập để tiếp tục</button>
   `;
   document.body.insertBefore(gate, document.getElementById('placementApp'));
@@ -35,7 +34,9 @@ function showSignedOutGate() {
   document.documentElement.classList.remove('placement-auth-pending');
   document.documentElement.classList.add('placement-auth-required');
   document.body.removeAttribute('aria-busy');
-  host.querySelector('.placement-auth-gate__spinner').hidden = true;
+  host.querySelector('cc-data-loading').hidden = true;
+  host.querySelector('h1').hidden = false;
+  host.querySelector('p').hidden = false;
   host.querySelector('h1').textContent = 'Đăng nhập để làm Test trình độ HSK';
   host.querySelector('p').textContent = 'Kết quả được gắn với đúng tài khoản và tiếp tục đồng bộ sau khi bạn đăng nhập.';
   host.querySelector('[data-placement-login]').classList.remove('placement-hidden');
@@ -59,7 +60,7 @@ async function startFeature(user) {
 async function resolveAuth() {
   ensureGate();
   document.body.setAttribute('aria-busy', 'true');
-  if (!window.CCFirebase) await import('./firebase-auth.js?v=site-account-1');
+  if (!window.CCFirebase) await import('./firebase-auth.js?v=account-loading-1');
   const detail = await (window.CCFirebase?.authReady || window.authReady);
   const user = detail?.user || window.CCFirebase?.getCurrentUser?.();
   if (user) {
@@ -87,7 +88,9 @@ resolveAuth().catch((error) => {
   document.documentElement.classList.remove('placement-auth-pending');
   document.documentElement.classList.add('placement-auth-required');
   document.body.removeAttribute('aria-busy');
-  host.querySelector('.placement-auth-gate__spinner').hidden = true;
+  host.querySelector('cc-data-loading').hidden = true;
+  host.querySelector('h1').hidden = false;
+  host.querySelector('p').hidden = false;
   host.querySelector('h1').textContent = 'Không kiểm tra được phiên đăng nhập';
   host.querySelector('p').textContent = 'Vui lòng kiểm tra kết nối rồi tải lại trang.';
   host.querySelector('[data-placement-login]').classList.remove('placement-hidden');

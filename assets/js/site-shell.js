@@ -282,10 +282,11 @@
         </div>
 
         <div class="cc-shell__account" aria-live="polite" aria-busy="true">
+          <cc-data-loading role="status"><span>Now Loading</span></cc-data-loading>
           <span class="cc-shell__avatar" data-cc-shell-avatar>CC</span>
           <span class="cc-shell__user-copy">
-            <strong data-cc-shell-name>Đang kiểm tra phiên…</strong>
-            <small data-cc-shell-email>Vui lòng chờ</small>
+            <strong data-cc-shell-name></strong>
+            <small data-cc-shell-email></small>
             <span class="cc-shell__user-metrics">
               <span>EXP <b data-cc-shell-xp>0</b></span>
               <span>Xu <b data-cc-shell-coins>0</b></span>
@@ -312,9 +313,9 @@
         </nav>
 
         <div class="cc-shell__footer">
-          <button class="cc-shell__link cc-shell__auth" type="button" data-cc-shell-auth disabled>
+          <button class="cc-shell__link cc-shell__auth" type="button" data-cc-shell-auth data-state="loading" disabled>
             ${svg('auth')}
-            <span class="cc-shell__footer-copy">Đang kiểm tra…</span>
+            <span class="cc-shell__footer-copy"></span>
           </button>
         </div>
         ${settingsMarkup()}
@@ -706,7 +707,7 @@
     if (!document.querySelector('script[src*="facebook-login.js"]')) {
       const script = document.createElement('script');
       script.type = 'module';
-      script.src = new URL('./facebook-login.js?v=auth-unified-1', scriptUrl).href;
+      script.src = new URL('./facebook-login.js?v=account-loading-1', scriptUrl).href;
       document.body.appendChild(script);
     }
   }
@@ -795,13 +796,11 @@
     const adminLink = shell.querySelector('[data-cc-admin-link]');
 
     account.setAttribute('aria-busy', String(!authResolved));
+    account.querySelector('cc-data-loading').hidden = authResolved;
     authButton.disabled = !authResolved;
     renderAvatar(avatar, currentUser);
 
     if (!authResolved) {
-      userName.textContent = 'Đang kiểm tra phiên…';
-      email.textContent = 'Vui lòng chờ';
-      authCopy.textContent = 'Đang kiểm tra…';
       authButton.dataset.state = 'loading';
     } else if (currentUser) {
       userName.textContent = currentUser.displayName || 'Học viên Cam & Coca';

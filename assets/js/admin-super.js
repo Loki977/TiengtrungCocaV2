@@ -184,11 +184,12 @@ onAuthStateChanged(auth, async user => {
   cleanupListeners();
   if(!user){
     state.session = { role:'user', cms:false, viewUsers:false, viewAnalytics:false, manageUsers:false, manageRoles:false, manageSensitiveFields:false };
+    $('#loginMsg').replaceChildren();
     $('#loginScreen').classList.remove('hidden');
     $('#app').classList.add('hidden');
     return;
   }
-  $('#loginMsg').textContent = 'Đang xác minh quyền quản trị…';
+  $('#loginMsg').innerHTML = '<cc-data-loading role="status"><span>Now Loading</span></cc-data-loading>';
   let compatibilityMode = false;
   const localSession = IS_LOCAL_CMS ? await compatibleSession(user).catch(() => null) : null;
   if (localSession) {
@@ -568,7 +569,7 @@ async function loadUsers({ reset=false, search } = {}){
   const pager = state.usersPager;
   if (reset) Object.assign(pager, { currentToken:'', nextToken:'', previousTokens:[], page:1 });
   pager.search = String(search ?? pager.search ?? '').trim();
-  $('#usersTable').innerHTML = '<div class="table-state">Đang tải người dùng…</div>';
+  $('#usersTable').innerHTML = '<cc-data-loading role="status"><span>Now Loading</span></cc-data-loading>';
   try {
     await runSingle('load-users', async () => {
       const response = await callListAuthUsers({
@@ -827,7 +828,7 @@ async function loadAuthUsers({ reset=false, search } = {}){
   const pager = state.authPager;
   if (reset) Object.assign(pager, { currentToken:'', nextToken:'', previousTokens:[], page:1 });
   pager.search = String(search ?? pager.search ?? '').trim();
-  $('#authUsersTable').innerHTML = '<div class="table-state">Đang tải tài khoản Firebase Auth…</div>';
+  $('#authUsersTable').innerHTML = '<cc-data-loading role="status"><span>Now Loading</span></cc-data-loading>';
   try{
     await runSingle('load-auth-users', async () => {
       const res = await callListAuthUsers({

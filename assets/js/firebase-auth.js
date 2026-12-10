@@ -617,28 +617,26 @@ function closeModal() {
 }
 
 
-function showAuthLoading(message = "Đang xác thực tài khoản...") {
-  const inlineStatus = document.getElementById("authInitializingStatus");
-  if (inlineStatus) {
-    inlineStatus.textContent = message;
-    if (!cachedDisplayUser && !currentUser) document.getElementById("authInitializing")?.removeAttribute("hidden");
+const accountLoadingScopes = new Set();
+
+function setAccountLoading(scope, busy) {
+  if (busy) accountLoadingScopes.add(scope);
+  else accountLoadingScopes.delete(scope);
+  const existing = document.getElementById("ccAuthLoading");
+  if (!accountLoadingScopes.size) {
+    existing?.remove();
     return;
   }
-  let el = document.getElementById("ccAuthLoading");
-  if (!el) {
-    el = document.createElement("div");
-    el.id = "ccAuthLoading";
-    el.style.cssText = "position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:rgba(255,253,249,.86);backdrop-filter:blur(6px);";
-    el.innerHTML = `<div id="ccAuthLoadingBox" style="background:#fff;border-radius:18px;padding:18px 22px;box-shadow:0 16px 45px rgba(0,0,0,.18);font-family:Poppins,Arial,sans-serif;font-weight:700;color:#2d2d2d;text-align:center;max-width:320px">🍊<br><span></span></div>`;
-    document.body.appendChild(el);
-  }
-  const msg = el.querySelector("span");
-  if (msg) msg.textContent = message;
+  if (existing) return;
+  const overlay = document.createElement("div");
+  overlay.id = "ccAuthLoading";
+  overlay.addEventListener("touchmove", event => event.preventDefault(), { passive: false });
+  overlay.innerHTML = '<cc-data-loading role="status"><span>Now Loading</span></cc-data-loading>';
+  document.body.append(overlay);
 }
 
-function hideAuthLoading() {
-  document.getElementById("ccAuthLoading")?.remove();
-}
+function showAuthLoading() { setAccountLoading("firebase", true); }
+function hideAuthLoading() { setAccountLoading("firebase", false); }
 
 const GOOGLE_OAUTH_PENDING_KEY = "cc_google_oauth_pending";
 const GOOGLE_OAUTH_PENDING_TTL_MS = 10 * 60 * 1000;
@@ -901,7 +899,7 @@ async function completeGoogleLogin(user, context = {}) {
     || !hasValidUidCache;
 
   setAuthStatus("loading-user-data");
-  if (shouldShowFullPageLoading) showAuthLoading("Đang tải dữ liệu tài khoản...");
+  if (shouldShowFullPageLoading) showAuthLoading();
 
   currentStats = normalizeStats(cachedStats || DEFAULT_STATS);
   writeCachedUser(user);
@@ -1057,7 +1055,7 @@ async function startGoogleRedirect(returnUrl, source = "redirect") {
     );
   }
   setAuthStatus("signing-in");
-  showAuthLoading("Đang chuyển tới Google...");
+  showAuthLoading();
   renderAuthDebugPanel({ step: `start-${source}`, redirectResult: "pending" });
   return signInWithRedirect(auth, provider);
 }
@@ -1087,6 +1085,7 @@ async function signInGoogle() {
   }
 
   setAuthStatus("signing-in");
+  showAuthLoading();
   try {
     const result = await signInWithPopup(auth, provider);
     await completeGoogleLoginOnce(result.user, {
@@ -1094,6 +1093,7 @@ async function signInGoogle() {
       navigate: true,
       returnUrl
     });
+    hideAuthLoading();
     return result;
   } catch (error) {
     const canFallbackToRedirect = [
@@ -1749,7 +1749,8 @@ function readInput(...ids) {
 }
 
 function setFormBusy(form, busy) {
-  form?.querySelectorAll("button,input,select").forEach((el) => { el.disabled = Boolean(busy); });
+  setAccountLoading(form.id, busy);
+  form.querySelectorAll("button,input,select").forEach((el) => { el.disabled = Boolean(busy); });
 }
 
 function bindAuthControls() {
@@ -1899,6 +1900,7 @@ window.CCFirebase = {
     syncCard: syncVipCard
   }),
   isAuthReady: () => authReady,
+  setAccountLoading,
   authInitialization: authInitializationPromise,
   authReady: authReadyPromise,
   getAuthStatus: () => authStatus,
@@ -1970,7 +1972,7 @@ async function initializeAuthFlow() {
   }
 
   const pending = readPendingGoogleLoginState();
-  if (pending) showAuthLoading("Đang khôi phục đăng nhập Google...");
+  if (pending) showAuthLoading();
   setAuthStatus("checking-redirect");
   registerAuthObserver();
 

@@ -1,6 +1,6 @@
 import { makePassage } from './self-study-passage.mjs';
 import { camVolumes, selectedCamVolume } from './self-study-volumes.js';
-import { startFinalQuiz, renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=now-loading-1';
+import { startFinalQuiz, renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=account-loading-1';
 
 const $ = (selector) => document.querySelector(selector);
 const panel = $('#study-panel');
@@ -80,6 +80,8 @@ export const simplify = (value) => String(value ?? '').normalize('NFD').replace(
   .toLowerCase().replace(/đ/g, 'd').replace(/[\p{P}\s]/gu, '');
 const e = escapeHtml;
 
+const accountLoading = () => accountPhase === 'checking' || accountPhase === 'loading';
+
 function accountStatus() {
   if (accountPhase === 'ready') return 'Sổ từ và tiến độ được lưu trong tài khoản của bạn.';
   if (accountPhase === 'checking') return 'Đang kiểm tra tài khoản…';
@@ -99,7 +101,9 @@ function accountControls() {
 }
 
 function updateAccountStatus() {
-  $('#study-account-status').textContent = accountStatus();
+  const status = $('#study-account-status');
+  if (accountLoading()) status.innerHTML = '<cc-data-loading role="status"><span>Now Loading</span></cc-data-loading>';
+  else status.textContent = accountStatus();
   $('#study-account-controls').innerHTML = accountControls();
 }
 
@@ -426,7 +430,7 @@ export async function rateWord(word, remembered) {
 function renderProgress() {
   renderMilestones();
   const learned = current.words.filter((word) => memory.marks[word.id]?.streak > 0).length;
-  $('#study-progress-text').textContent = accountPhase === 'ready' ? `${learned}/${current.words.length} từ đã nhớ` : accountStatus();
+  $('#study-progress-text').textContent = accountLoading() ? '' : accountPhase === 'ready' ? `${learned}/${current.words.length} từ đã nhớ` : accountStatus();
   $('#study-progress').hidden = accountPhase !== 'ready';
   $('#study-due').hidden = accountPhase !== 'ready';
   const meter = $('#study-progress');
@@ -545,7 +549,8 @@ function updateWordResults() {
 function renderWords() {
   const title = { words:'Từ mới', extra:'Từ mở rộng', saved:'Sổ từ của tôi', due:'Từ đến hạn ôn' }[view];
   if (['saved','due'].includes(view) && accountPhase !== 'ready') {
-    panel.innerHTML = heading(title) + `<section class="study-card study-stack"><p>${e(accountStatus())}</p><div>${accountControls()}</div></section>`;
+    panel.innerHTML = accountLoading() ? '<cc-data-loading role="status"><span>Now Loading</span></cc-data-loading>'
+      : heading(title) + `<section class="study-card study-stack"><p>${e(accountStatus())}</p><div>${accountControls()}</div></section>`;
     return;
   }
   const group = getGroup();

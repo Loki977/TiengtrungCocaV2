@@ -33,21 +33,6 @@
       padding: calc(var(--header-h) + 32px) 16px 48px; background: var(--bg);
     }
     .auth-initializing[hidden] { display: none; }
-    .auth-initializing__card {
-      width: min(440px, 100%); padding: 28px; border: 1px solid var(--border);
-      border-radius: var(--r-xl); background: var(--bg-card); box-shadow: var(--shadow-sm);
-    }
-    .auth-initializing__line {
-      height: 14px; margin-top: 14px; border-radius: var(--r-full);
-      background: linear-gradient(90deg, var(--bg-section), var(--border), var(--bg-section));
-      background-size: 200% 100%; animation: authSkeleton 1.2s ease-in-out infinite;
-    }
-    .auth-initializing__line:first-child { width: 58%; height: 22px; margin-top: 0; }
-    .auth-initializing__line:nth-child(2) { width: 86%; }
-    .auth-initializing__line:nth-child(3) { width: 72%; }
-    .auth-initializing__status { margin: 20px 0 0; color: var(--text-muted); font-size: .84rem; }
-    @keyframes authSkeleton { 50% { background-position: 100% 0; } }
-    @media (prefers-reduced-motion: reduce) { .auth-initializing__line { animation: none; } }
     .auth-container {
       width: 100%; max-width: 460px;
     }
@@ -681,6 +666,7 @@
   <link rel="stylesheet" href="assets/css/app-shell.css?v=auth-unified-1" />
   <script src="assets/js/dark-mode.js"></script>
   <link rel="stylesheet" href="assets/css/learning-tree.css?v=orchard2">
+  <link rel="stylesheet" href="assets/css/data-loading.css?v=account-loading-1">
 </head>
 <body>
   <!-- Dark mode apply before paint -->
@@ -744,13 +730,8 @@
   </div>
 
   <!-- ========== AUTH PAGE (logged-out) ========== -->
-  <div class="auth-initializing" id="authInitializing" role="status" aria-live="polite">
-    <div class="auth-initializing__card">
-      <div class="auth-initializing__line"></div>
-      <div class="auth-initializing__line"></div>
-      <div class="auth-initializing__line"></div>
-      <p class="auth-initializing__status" id="authInitializingStatus">Đang kiểm tra phiên đăng nhập...</p>
-    </div>
+  <div class="auth-initializing" id="authInitializing">
+    <cc-data-loading role="status"><span>Now Loading</span></cc-data-loading>
   </div>
 
   <div class="auth-page" id="authPage">
@@ -1766,12 +1747,12 @@
   })();
   </script>
 
-  <script src="assets/js/site-shell.js?v=mobile-window-1"></script>
+  <script src="assets/js/site-shell.js?v=account-loading-1"></script>
   <script type="module" src="assets/js/learning-tree.js?v=orchard2"></script>
   <script src="assets/js/hsk-learning-access.js?v=site-account-1"></script>
   <script src="assets/js/profile-hsk-level.js"></script>
-  <script type="module" src="assets/js/firebase-auth.js?v=site-account-1"></script>
-  <script type="module" src="assets/js/facebook-login.js?v=auth-unified-1"></script>
+  <script type="module" src="assets/js/firebase-auth.js?v=account-loading-1"></script>
+  <script type="module" src="assets/js/facebook-login.js?v=account-loading-1"></script>
   <script type="module" src="assets/js/access-logger.js"></script>
 </body>
 </html>

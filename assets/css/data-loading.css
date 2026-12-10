@@ -54,3 +54,45 @@ cc-data-loading[hidden] { display: none; }
 
 #placementApp[data-loading-question] > :not(cc-data-loading) { display: none; }
 cc-data-loading.audio-manifest-loading { padding: 12px; background: transparent; text-align: left; }
+
+#ccAuthLoading {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: grid;
+  place-items: center;
+  background: #fffdf9;
+}
+html.dark-mode #ccAuthLoading { background: #182922; }
+body:has(#ccAuthLoading) #authInitializing { visibility: hidden; }
+#ccAuthLoading cc-data-loading::before, #authInitializing cc-data-loading::before {
+  width: clamp(110px, 24vw, 150px);
+  height: clamp(110px, 24vw, 150px);
+}
+
+.cc-shell__account[aria-busy="true"] > :not(cc-data-loading),
+.cc-shell__footer [data-cc-shell-auth][data-state="loading"] { display: none; }
+
+.cc-shell__account cc-data-loading, .study-footer cc-data-loading, #study-timer cc-data-loading {
+  min-height: 0;
+  padding: 4px 0;
+  row-gap: 4px;
+  column-gap: 4px;
+  grid-template-columns: 11px minmax(0, max-content);
+  font-size: .7rem;
+}
+.cc-shell__account cc-data-loading::before, .study-footer cc-data-loading::before, #study-timer cc-data-loading::before {
+  width: 45px;
+  height: 45px;
+}
+.cc-shell__account cc-data-loading::after, .study-footer cc-data-loading::after, #study-timer cc-data-loading::after {
+  width: 10px;
+  height: 10px;
+}
+#study-timer[data-loading-time] > :not(cc-data-loading) { display: none; }
+#study-timer:not([data-loading-time]) cc-data-loading { display: none; }
+
+body:has(#authInitializing:not([hidden])) .cc-shell__account[aria-busy="true"],
+#study-lesson-page:has(#study-panel > cc-data-loading) #study-account-status:has(cc-data-loading) {
+  display: none;
+}

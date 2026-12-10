@@ -529,7 +529,7 @@
         return;
       }
 
-      detailWrap.innerHTML = '<p style="padding:24px;text-align:center">Đang xác minh quyền truy cập...</p>';
+      detailWrap.innerHTML = '<cc-data-loading role="status"><span>Now Loading</span></cc-data-loading>';
 
       const settingsReady = await requireFreshLearningSettings();
       if (request !== detailRequest) return;

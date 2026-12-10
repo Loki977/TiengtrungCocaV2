@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="assets/css/admin-super.css?v=xp1" />
   <link rel="stylesheet" href="assets/css/dark-mode.css?v=2" />
   <script src="assets/js/dark-mode.js"></script>
+  <link rel="stylesheet" href="assets/css/data-loading.css?v=account-loading-1">
 </head>
 <body>
   <a href="profile.html" class="admin-back-btn">← Quay về Profile</a>
@@ -64,7 +65,7 @@
       </section>
 
       <section id="tab-users" class="tab-panel hidden">
-        <div class="panel"><h2>👥 Quản lý người dùng</h2><div class="toolbar"><input id="userSearch" class="input" placeholder="Tìm email/tên/UID"><select id="userSort" class="input"><option value="xp">XP cao nhất</option><option value="newest">Mới cập nhật</option><option value="email">Email A-Z</option></select><button id="exportUsers" class="btn">Tải JSON</button><button id="usersPrev" class="btn" disabled>← Trang trước</button><button id="usersNext" class="btn" disabled>Trang sau →</button><span id="usersPageStatus" class="save-status">Chưa tải</span></div><div id="usersTable"><div class="muted">Đang tải người dùng…</div></div></div>
+        <div class="panel"><h2>👥 Quản lý người dùng</h2><div class="toolbar"><input id="userSearch" class="input" placeholder="Tìm email/tên/UID"><select id="userSort" class="input"><option value="xp">XP cao nhất</option><option value="newest">Mới cập nhật</option><option value="email">Email A-Z</option></select><button id="exportUsers" class="btn">Tải JSON</button><button id="usersPrev" class="btn" disabled>← Trang trước</button><button id="usersNext" class="btn" disabled>Trang sau →</button><span id="usersPageStatus" class="save-status">Chưa tải</span></div><div id="usersTable"><cc-data-loading role="status"><span>Now Loading</span></cc-data-loading></div></div>
       </section>
 
 
@@ -295,7 +296,7 @@
     </form>
   </dialog>
   <div id="toast" class="toast"></div>
-  <script type="module" src="assets/js/firebase-auth.js?v=site-account-1"></script>
-  <script type="module" src="assets/js/admin-super.js?v=xp2"></script>
+  <script type="module" src="assets/js/firebase-auth.js?v=account-loading-1"></script>
+  <script type="module" src="assets/js/admin-super.js?v=account-loading-1"></script>
 </body>
 </html>

@@ -78,6 +78,7 @@ async function signInWithFacebook() {
   try {
     const shared = await getSharedAuth();
     const { auth } = shared;
+    shared.setAccountLoading?.("facebook", true);
 
     if (isMobileDevice()) {
       if (!canRedirect(shared)) {
@@ -85,8 +86,7 @@ async function signInWithFacebook() {
         error.code = "auth/operation-not-supported-in-this-environment";
         throw error;
       }
-      showStatus("Đang chuyển tới Facebook...", "info");
-      return signInWithRedirect(auth, facebookProvider);
+      return await signInWithRedirect(auth, facebookProvider);
     }
 
     try {
@@ -96,13 +96,13 @@ async function signInWithFacebook() {
       const canFallbackToRedirect = error?.code === "auth/popup-blocked"
         || error?.code === "auth/operation-not-supported-in-this-environment";
       if (!canFallbackToRedirect || !canRedirect(shared)) throw error;
-      showStatus("Đang chuyển tới Facebook...", "info");
       return signInWithRedirect(auth, facebookProvider);
     }
   } catch (error) {
     console.error("[facebook-login] Sign-in failed", error);
     showStatus(getMessage(error), "error");
   } finally {
+    window.CCFirebase?.setAccountLoading?.("facebook", false);
     loginInProgress = false;
     setBusy(false);
   }

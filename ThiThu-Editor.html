@@ -8,9 +8,10 @@
   <link rel="stylesheet" href="./assets/css/thi-thu.css">
   <link rel="stylesheet" href="./assets/css/dark-mode.css?v=2">
   <script src="./assets/js/dark-mode.js"></script>
+  <link rel="stylesheet" href="assets/css/data-loading.css?v=account-loading-1">
 </head>
 <body>
-  <div id="editorAuthStatus" class="editor-auth-status" role="status">Đang xác minh quyền quản trị…</div>
+  <div id="editorAuthStatus" class="editor-auth-status" role="status"><cc-data-loading role="status"><span>Now Loading</span></cc-data-loading></div>
   <div class="page-shell">
     <header class="topbar">
       <a class="brand" href="./ThiThu.html">
@@ -48,7 +49,7 @@
       </section>
     </main>
   </div>
-  <script type="module" src="./assets/js/firebase-auth.js?v=site-account-1"></script>
+  <script type="module" src="./assets/js/firebase-auth.js?v=account-loading-1"></script>
   <script type="module" src="./assets/js/thi-thu/editor-auth.js"></script>
 </body>
 </html>

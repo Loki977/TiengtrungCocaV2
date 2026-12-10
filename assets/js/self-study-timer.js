@@ -31,8 +31,9 @@ function display() {
   if (!current) return;
   const total = current.savedMs + current.pendingMs + current.sendingMs;
   value.textContent = formatTime(total);
+  status.parentElement.toggleAttribute('data-loading-time', Boolean(current.uid && !current.loaded));
   if (!current.uid) status.textContent = 'Đăng nhập để lưu';
-  else if (!current.loaded) status.textContent = 'Đang tải thời gian';
+  else if (!current.loaded) status.textContent = '';
   else if (current.error) status.textContent = 'Đang chờ đồng bộ';
   else status.textContent = document.visibilityState === 'visible' ? 'Đang tính' : 'Đã tạm dừng';
 }
