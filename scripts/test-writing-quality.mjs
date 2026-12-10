@@ -348,7 +348,12 @@ const inputHandlerEnd = lessonPageSource.indexOf("\nfunction submitCurrentAnswer
 const inputHandlerSource = lessonPageSource.slice(inputHandlerStart, inputHandlerEnd);
 assert.ok(inputHandlerStart >= 0 && inputHandlerEnd > inputHandlerStart, "Phải tìm thấy handler nhập đáp án");
 assert.equal(inputHandlerSource.includes("submitCurrentAnswer("), false, "Gõ đúng không được tự chấm");
-assert.match(lessonPageSource, /Bấm “Kết quả” để chấm đáp án/, "Enter phải yêu cầu bấm Kết quả");
+assert.match(lessonPageSource, /submitCurrentAnswer\(event.currentTarget\)/, "Enter phải chấm trực tiếp");
+const { getWritingAnswerSegments, areWritingSentenceTranslationsEquivalent } = await import("../lesson-engine.js");
+assert.ok(getWritingAnswerSegments("我们需要区分事实和观点。", "我们需要区分", "zh").filter(state => state === "typing").length > 1);
+assert.deepEqual(getWritingAnswerSegments("wǒ xǐhuan xuéxí", "woxihuan", "pinyin"), ["typing", "typing", "pending"]);
+assert.equal(areWritingSentenceTranslationsEquivalent("Tôi thích đánh cờ tướng", { chinese: "我喜欢下象棋。", vietnamese: "Tôi thích chơi cờ tướng." }), true);
+assert.equal(areWritingSentenceTranslationsEquivalent("Tôi thích chơi cờ vua", { chinese: "我喜欢下象棋。", vietnamese: "Tôi thích chơi cờ tướng." }), false);
 assert.match(lessonPageSource, /const TTS_NORMAL_RATE = 0\.754/, "Tốc độ nghe thường phải tăng 30%");
 assert.match(lessonPageSource, /const TTS_SLOW_RATE = 0\.35/, "Tốc độ chậm phải giảm thêm khoảng 40%");
 assert.match(lessonPageSource, /new SentenceStructure\(\{ level \}\)/, "Cấu trúc câu phải dùng component chung");

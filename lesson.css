@@ -36,7 +36,7 @@ button {
 .lesson-shell {
   width: min(1320px, calc(100% - 36px));
   margin: 0 auto;
-  padding: 22px 0 104px;
+  padding: 22px 0 28px;
 }
 
 .topbar {
@@ -270,7 +270,7 @@ button {
 }
 
 .lesson-shell.is-sentence {
-  padding-bottom: 380px;
+  padding-bottom: 32px;
 }
 
 .workspace.is-sentence {
@@ -475,8 +475,8 @@ button {
 
 .writing-token-progress {
   display: grid;
-  grid-template-columns: repeat(var(--token-count, 1), minmax(18px, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(var(--token-count, 1), minmax(0, 1fr));
+  gap: clamp(1px, .55vw, 6px);
   width: min(520px, 100%);
   margin: 14px auto 0;
 }
@@ -682,103 +682,53 @@ button {
 }
 
 .bottom-nav {
-  position: fixed;
-  left: 50%;
-  bottom: 22px;
-  z-index: 20;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 24px;
-  width: min(1320px, calc(100% - 32px));
-  padding: 22px;
-  border: 1px solid rgba(247, 180, 0, 0.2);
-  border-radius: 30px;
-  background: rgba(255, 255, 255, 0.9);
-  box-shadow: 0 22px 54px rgba(39, 62, 92, 0.18);
-  transform: translateX(-50%);
-  backdrop-filter: blur(14px);
+  --toolbar-bg: #fbfdf8;
+  --toolbar-text: #145137;
+  --toolbar-border: #cddfd2;
+  --toolbar-hover: #e7f1e8;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--toolbar-border);
+  border-radius: 16px;
+  background: var(--toolbar-bg);
+}
+
+html.dark-mode .bottom-nav {
+  --toolbar-bg: #192b24;
+  --toolbar-text: #d1efda;
+  --toolbar-border: #41584a;
+  --toolbar-hover: #294538;
 }
 
 .nav-btn {
-  --btn-bg: #f5efff;
-  --btn-border: #8b5cf6;
-  --btn-text: #6d38d4;
   display: inline-flex;
-  flex: 0 0 180px;
+  min-width: 0;
+  min-height: 46px;
   align-items: center;
-  justify-content: flex-start;
-  gap: 14px;
-  min-height: 74px;
-  padding: 15px 18px;
-  border: 2px solid color-mix(in srgb, var(--btn-border) 50%, white);
-  border-radius: 22px;
-  color: var(--btn-text);
-  background: var(--btn-bg);
-  box-shadow: 0 12px 24px color-mix(in srgb, var(--btn-border) 15%, transparent);
-  font-size: 18px;
-  font-weight: 950;
-  transition: transform 150ms ease, box-shadow 150ms ease, filter 150ms ease, border-color 150ms ease;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 6px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  color: var(--toolbar-text);
+  background: transparent;
+  font-size: .93rem;
+  font-weight: 750;
 }
 
-.nav-btn:hover {
-  transform: translateY(-4px);
-  filter: brightness(1.03);
-  border-color: var(--btn-border);
-  box-shadow: 0 18px 34px color-mix(in srgb, var(--btn-border) 20%, transparent);
-}
-
-.nav-btn--listen {
-  --btn-bg: #edf6ff;
-  --btn-border: #2785ff;
-  --btn-text: #075ec7;
-}
-
-.nav-btn--slow {
-  --btn-bg: #ecfbf8;
-  --btn-border: #20bca5;
-  --btn-text: #087c70;
-}
-
-.nav-btn--save {
-  --btn-bg: #fff8df;
-  --btn-border: #f7b400;
-  --btn-text: #bf6a00;
-}
-
-.nav-btn--answer {
-  --btn-bg: #fff0f2;
-  --btn-border: #f4484d;
-  --btn-text: #c92f3d;
-}
-
-.nav-btn--next {
-  --btn-bg: #eefbf2;
-  --btn-border: #39b86c;
-  --btn-text: #168449;
-}
-
-.nav-btn.primary,
-.nav-btn:active {
-  border-color: var(--btn-border);
-  box-shadow: 0 18px 36px color-mix(in srgb, var(--btn-border) 22%, transparent), inset 0 0 0 2px rgba(255, 255, 255, 0.72);
-}
-
-.nav-icon {
-  display: grid;
-  flex: 0 0 auto;
-  width: 44px;
-  height: 44px;
-  place-items: center;
-  border-radius: 16px;
-  color: #fff;
-  background: var(--btn-border);
-  box-shadow: 0 8px 16px color-mix(in srgb, var(--btn-border) 22%, transparent);
-}
+.nav-btn:hover { background: var(--toolbar-hover); }
+.nav-btn:focus-visible { outline: 2px solid #398a63; outline-offset: 2px; }
+.nav-btn[aria-pressed="true"] { background: var(--toolbar-hover); border-color: var(--toolbar-border); }
+.bottom-nav .nav-btn.primary { color: white; background: #145137; }
+.bottom-nav .nav-btn.primary:hover { background: #1f6847; }
+.nav-icon { display: grid; place-items: center; flex-shrink: 0; }
 
 .nav-icon svg {
-  width: 27px;
-  height: 27px;
+  width: 20px;
+  height: 20px;
   stroke: currentColor;
   stroke-width: 2.5;
   stroke-linecap: round;
@@ -1041,4 +991,9 @@ button {
   .bottom-nav .nav-icon svg { width: 16px; height: 16px; }
   .mode-switches .mode-switch { min-height: 44px; padding: 5px 9px; font-size: 13px; }
   .mode-switches .mode-icon { width: 26px; height: 26px; }
+}
+
+@media (min-width: 1021px) {
+  .workspace .bottom-nav { grid-row: 2; }
+  .workspace .memory-panel { grid-column: 2; grid-row: 1; }
 }

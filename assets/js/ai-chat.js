@@ -232,7 +232,7 @@ function ensureStyles() {
   if (document.querySelector('link[data-cc-ai-chat-style]')) return;
   const link = document.createElement('link');
   link.rel = 'stylesheet';
-  link.href = new URL('../css/ai-chat.css?v=mascot-1', import.meta.url).href;
+  link.href = new URL('../css/ai-chat.css?v=mobile-window-1', import.meta.url).href;
   link.dataset.ccAiChatStyle = 'true';
   document.head.appendChild(link);
 }
@@ -361,6 +361,16 @@ function syncLauncherOffset() {
   launcher.classList.toggle('has-global-fabs', Boolean(document.querySelector('.cc-home-fabs')));
 }
 
+function fitChatViewport() {
+  if (panel.hidden || !matchMedia(MOBILE_QUERY).matches) return;
+  const viewport = window.visualViewport;
+  if (!viewport) return;
+  panel.style.setProperty('--cc-ai-visible-height', Math.round(viewport.height) + 'px');
+  panel.style.setProperty('--cc-ai-viewport-bottom', Math.max(0, Math.round(innerHeight - viewport.height - viewport.offsetTop)) + 'px');
+  panel.toggleAttribute('data-short-viewport', viewport.height < 460);
+  scrollMessages();
+}
+
 function openPanel() {
   if (!panel.hidden) return;
   state.lastFocused = document.activeElement;
@@ -370,7 +380,9 @@ function openPanel() {
   panel.setAttribute('aria-modal', String(matchMedia(MOBILE_QUERY).matches));
   launcher.setAttribute('aria-expanded', 'true');
   document.body.classList.add('cc-ai-chat-open');
-  input.focus();
+  fitChatViewport();
+  if (matchMedia(MOBILE_QUERY).matches) closeButton.focus({ preventScroll: true });
+  else input.focus();
   scrollMessages();
   setStatus('Coca chuẩn bị xíu…', 'Dữ liệu học tập chỉ tải khi bạn mở trợ lý');
   loadLocalKnowledge()
@@ -609,6 +621,9 @@ function trapMobileFocus(event) {
 
 function bindEvents() {
   launcher.addEventListener('click', openPanel);
+  window.visualViewport?.addEventListener('resize', fitChatViewport);
+  window.visualViewport?.addEventListener('scroll', fitChatViewport);
+  window.addEventListener('resize', fitChatViewport);
   closeButton.addEventListener('click', closePanel);
   stopButton.addEventListener('click', () => stopStreaming('user'));
   clearButton.addEventListener('click', () => {
@@ -621,7 +636,7 @@ function bindEvents() {
   sendButton.addEventListener('click', () => handleMessage(input.value));
   input.addEventListener('input', autoResizeInput);
   input.addEventListener('keydown', (event) => {
-    if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+    if (event.key !== 'Enter' || event.shiftKey || event.isComposing || event.keyCode === 229) return;
     event.preventDefault();
     handleMessage(input.value);
   });

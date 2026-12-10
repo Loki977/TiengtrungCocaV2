@@ -21,6 +21,69 @@ const WRITING_VIETNAMESE_GLOSS_CORRECTIONS = new Map([
   ["百分之", "phần trăm"]
 ]);
 
+// Keep the published Chinese and its audio together. Correct the Vietnamese
+// prompt here so both exercise directions use the same wording.
+const WRITING_SENTENCE_TRANSLATIONS = new Map([
+  ["现在是三点。", ["Bây giờ là ba giờ.", "Bây giờ là 3 giờ.", "Hiện tại là ba giờ."]],
+  ["我有一个钱包。", ["Tôi có một chiếc ví.", "Tôi có một cái ví.", "Tôi có một cái ví tiền."]],
+  ["这个苹果很甜。", ["Quả táo này rất ngọt.", "Trái táo này rất ngọt."]],
+  ["我的工作很忙。", ["Tôi rất bận với công việc.", "Công việc của tôi rất bận."]],
+  ["我在学汉语。", ["Tôi đang học tiếng Trung.", "Tôi đang học tiếng Hán.", "Tôi đang học tiếng Hoa."]],
+  ["我喜欢下象棋。", ["Tôi thích chơi cờ tướng.", "Tôi thích đánh cờ tướng."]],
+  ["我被大家称为“老李”。", ["Mọi người gọi tôi là Lão Lý.", "Tôi được mọi người gọi là Lão Lý."]],
+  ["他的演讲发挥了最好的水平。", ["Trong bài phát biểu, anh ấy đã thể hiện tốt nhất khả năng của mình."]],
+  ["他的对象是一个演员。", ["Người yêu của anh ấy là một diễn viên."]],
+  ["早上地铁上非常拥挤。", ["Buổi sáng trên tàu điện ngầm rất đông đúc.", "Buổi sáng tàu điện ngầm rất chật chội."]],
+  ["这道菜是我们家常的做法。", ["Đây là cách nhà chúng tôi thường nấu món này."]],
+  ["他们进行了一场口头辩论。", ["Họ đã có một cuộc tranh luận trực tiếp bằng lời."]],
+  ["这个问题本身很复杂。", ["Bản thân vấn đề này đã rất phức tạp.", "Bản thân vấn đề này rất phức tạp."]],
+  ["我的压力很大。", ["Tôi chịu rất nhiều áp lực.", "Tôi rất căng thẳng.", "Áp lực của tôi rất lớn."]],
+  ["提高效率是我们的目标。", ["Nâng cao hiệu quả là mục tiêu của chúng tôi.", "Mục tiêu của chúng tôi là nâng cao hiệu quả."]],
+]);
+
+export function areWritingSentenceTranslationsEquivalent(value, item) {
+  const alternatives = WRITING_SENTENCE_TRANSLATIONS.get(item.chinese.trim()) || [];
+  return [item.vietnamese, ...alternatives].some(answer => areAnswersExactlyEquivalent(value, answer, "vi"));
+}
+
+const WRITING_CHINESE_VARIANTS = new Map([
+  ["我坐出租车。", [["我打车。", "wǒ dǎchē"], ["我坐计程车。", "wǒ zuò jìchéngchē"]]],
+  ["我在学汉语。", [["我在学中文。", "wǒ zài xué Zhōngwén"], ["我正在学汉语。", "wǒ zhèngzài xué Hànyǔ"], ["我正在学中文。", "wǒ zhèngzài xué Zhōngwén"]]],
+  ["现在是三点。", [["现在三点。", "xiànzài sān diǎn"]]],
+  ["明天见。", [["明天再见。", "míngtiān zàijiàn"]]],
+  ["我喜欢下象棋。", [["我喜欢下中国象棋。", "wǒ xǐhuan xià Zhōngguó xiàngqí"]]],
+]);
+
+export function areWritingChineseSentencesEquivalent(value, item, language) {
+  const index = language === "zh" ? 0 : 1;
+  const variants = WRITING_CHINESE_VARIANTS.get(item.chinese.trim()) || [];
+  const target = language === "zh" ? item.chinese : item.pinyin;
+  return areAnswersExactlyEquivalent(value, target, language)
+    || variants.some(variant => areAnswersExactlyEquivalent(value, variant[index], language));
+}
+
+export function getWritingAnswerSegments(expected, input, language, reveal = false) {
+  const normalize = language === "pinyin" ? normalizePinyin
+    : language === "zh" ? normalizeAnswer : normalizeVietnameseStrict;
+  const parts = language === "zh"
+    ? typeof Intl.Segmenter === "function"
+      ? [...new Intl.Segmenter("zh", { granularity: "word" }).segment(expected)].map(({segment}) => segment)
+      : Array.from(expected)
+    : expected.trim().split(/\s+/u);
+  const tokens = parts.map(normalize).filter(Boolean);
+  const actual = normalize(input);
+  const words = language === "vi" ? actual.split(/\s+/u) : null;
+  let offset = 0;
+  return tokens.map((token, index) => {
+    const fragment = words ? words[index] : actual.slice(offset, offset + token.length);
+    offset += token.length;
+    if (!fragment) return "pending";
+    if (!reveal) return "typing";
+    if (fragment === token) return "correct";
+    return token.startsWith(fragment) ? "typing" : "wrong";
+  });
+}
+
 export function loadWritingAnnotations() {
   if (!writingAnnotationsPromise) {
     writingAnnotationsPromise = fetch("assets/data/writing/annotations.json")
@@ -171,7 +234,7 @@ export function normalizePinyin(value) {
 }
 
 export function normalizeAnswer(value) {
-  return String(value || "")
+  return String(value || "").normalize("NFKC")
     .replace(/[，。！？；：、,.!?;:()[\]{}"“”‘’]/g, "")
     .replace(/\s+/g, "")
     .toLowerCase()
@@ -269,7 +332,8 @@ export function normalizeWritingLessonContent(content = {}, fallback = {}) {
     ? source.sentences.map((item, index) => ({
         chinese: String(item?.chinese || item?.hanzi || "").trim(),
         pinyin: String(item?.pinyin || "").trim(),
-        vietnamese: capitalizeVietnameseLines(item?.vietnamese || item?.translation || item?.meaning || ""),
+        vietnamese: capitalizeVietnameseLines(WRITING_SENTENCE_TRANSLATIONS.get(String(item?.chinese || item?.hanzi || "").trim())?.[0]
+          || item?.vietnamese || item?.translation || item?.meaning || ""),
         answerTokens: Array.isArray(item?.answerTokens) ? item.answerTokens : null,
         components: Array.isArray(item?.components) ? item.components : null,
         audio: String(item?.audio || "").trim(),
@@ -299,7 +363,8 @@ function normalizeVocabulary(item) {
     ? item.examples.map((example, sourceIndex) => ({
       chinese: example.hanzi || example.chinese || "",
       pinyin: example.pinyin || "",
-      vietnamese: capitalizeVietnameseLines(example.translation || example.meaning_vi || example.meaning || ""),
+      vietnamese: capitalizeVietnameseLines(WRITING_SENTENCE_TRANSLATIONS.get(String(example.hanzi || example.chinese || "").trim())?.[0]
+        || example.translation || example.meaning_vi || example.meaning || ""),
       audio: String(example.audio || example.audioPath || "").trim(),
       answerTokens: Array.isArray(example.answerTokens) ? example.answerTokens : null,
       components: Array.isArray(example.components) ? example.components : null,

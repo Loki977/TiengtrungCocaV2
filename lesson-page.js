@@ -3,6 +3,9 @@ import { doc, getDocFromServer } from "https://www.gstatic.com/firebasejs/12.0.0
 import {
   annotateWritingLesson,
   areAnswersExactlyEquivalent,
+  areWritingSentenceTranslationsEquivalent,
+  areWritingChineseSentencesEquivalent,
+  getWritingAnswerSegments,
   areVocabularyVietnameseAnswersEquivalent,
   formatVocabularyVietnamesePrompt,
   getLessonContent,
@@ -10,7 +13,7 @@ import {
   normalizeAnswer,
   normalizePinyin,
   normalizeWritingLessonContent
-} from "./lesson-engine.js?v=2";
+} from "./lesson-engine.js?v=writing-input-1";
 import { getLessonConfig } from "./lesson-config.js";
 import { SentenceStructure } from "./assets/js/sentence-structure.js";
 
@@ -341,7 +344,7 @@ function renderShell() {
             <p class="instruction" id="instruction">Nhìn tiếng Việt, gõ pinyin hoặc chữ Hán.</p>
             <h2 class="prompt-word" id="promptWord"></h2>
             <div class="sentence-reveal" id="sentenceReveal" hidden></div>
-            <input class="answer-input" id="answerInput" autocomplete="off" spellcheck="false" />
+            <input class="answer-input" id="answerInput" enterkeyhint="done" autocomplete="off" spellcheck="false" />
             <div class="writing-token-progress" id="answerMeter" aria-label="Tiến độ theo từng từ"></div>
             <button class="check-answer-btn" id="checkAnswerBtn" type="button">Kết quả</button>
             <div class="feedback" id="feedback" aria-live="polite"></div>
@@ -416,8 +419,7 @@ function bindEvents() {
   document.getElementById("answerInput").addEventListener("keydown", (event) => {
     if (event.key !== "Enter" || event.isComposing || event.keyCode === 229) return;
     event.preventDefault();
-    document.getElementById("checkAnswerBtn")?.focus();
-    setFeedback("Bấm “Kết quả” để chấm đáp án.");
+    if (!event.repeat) submitCurrentAnswer(event.currentTarget);
   });
 
   document.getElementById("prevBtn").addEventListener("click", goPrev);
@@ -832,11 +834,12 @@ function isCorrectAnswer(value, item) {
     // "lớn, to". Keep sentence, Chinese and pinyin answers exact.
     return state.currentPhase === "vocabulary"
       ? areVocabularyVietnameseAnswersEquivalent(value, item.vietnamese)
-      : areAnswersExactlyEquivalent(value, item.vietnamese, "vi");
+      : areWritingSentenceTranslationsEquivalent(value, item);
   }
 
-  return areAnswersExactlyEquivalent(value, item.chinese, "zh")
-    || areAnswersExactlyEquivalent(value, item.pinyin, "pinyin");
+  const language = /\p{Script=Han}/u.test(value) ? "zh" : "pinyin";
+  if (state.currentPhase === "sentence") return areWritingChineseSentencesEquivalent(value, item, language);
+  return areAnswersExactlyEquivalent(value, language === "zh" ? item.chinese : item.pinyin, language);
 }
 
 function getExpectedAnswerValue(item) {
@@ -847,58 +850,11 @@ function getExpectedAnswerValue(item) {
   return normalizePinyin(item.pinyin) || normalizeAnswer(item.chinese);
 }
 
-function getAnswerTokens(item) {
-  const sourceTokens = Array.isArray(item?.answerTokens) ? item.answerTokens : null;
-
-  if (sourceTokens?.length) {
-    return sourceTokens
-      .map((token) => typeof token === "string" ? token : token?.answer || token?.pinyin || token?.hanzi || "")
-      .map((token) => normalizeToken(token))
-      .filter(Boolean);
-  }
-
-  const source = state.mode === "cn-to-vi" ? item?.vietnamese : item?.pinyin;
-  const tokens = String(source || "")
-    .trim()
-    .split(/\s+/)
-    .map((token) => normalizeToken(token))
-    .filter(Boolean);
-
-  // Chinese text without a supplied token structure remains one unit, never split by character.
-  return tokens.length ? tokens : [normalizeToken(item?.chinese)].filter(Boolean);
-}
-
-function normalizeToken(value) {
-  const text = String(value || "").replace(/[，。！？；：、,.!?;:()[\]{}"“”]/g, "").trim();
-  return state.mode === "cn-to-vi" ? normalizeAnswer(text) : normalizePinyin(text);
-}
-
-function getInputTokens(value) {
-  return String(value || "")
-    .trim()
-    .split(/\s+/)
-    .map((token) => normalizeToken(token))
-    .filter(Boolean);
-}
-
-function getTokenStates(item, inputValue, revealResult = false) {
-  const expectedTokens = getAnswerTokens(item);
-  const inputTokens = getInputTokens(inputValue);
-
-  if (!revealResult) {
-    return expectedTokens.map((_, index) => inputTokens[index] ? "typing" : "pending");
-  }
-
-  if (isCorrectAnswer(inputValue, item)) {
-    return expectedTokens.map(() => "correct");
-  }
-
-  return expectedTokens.map((expected, index) => {
-    const entered = inputTokens[index];
-    if (!entered) return "pending";
-    if (entered === expected) return "correct";
-    return expected.startsWith(entered) ? "typing" : "wrong";
-  });
+function getTokenStates(item, input, reveal = false) {
+  const language = state.mode === "cn-to-vi" ? "vi" : /\p{Script=Han}/u.test(input) ? "zh" : "pinyin";
+  const expected = { vi: item.vietnamese, zh: item.chinese, pinyin: item.pinyin }[language] || item.chinese;
+  const states = getWritingAnswerSegments(expected, input, language, reveal);
+  return reveal && isCorrectAnswer(input, item) ? states.map(() => "correct") : states;
 }
 
 function renderAnswerMeter(item, inputValue = "", revealResult = false) {
