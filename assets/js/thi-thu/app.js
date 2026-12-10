@@ -61,6 +61,7 @@ function showOnly(target) {
   [els.loadingView, els.homeView, els.introView, els.examView, els.resultView].forEach(view => {
     view.hidden = view !== target;
   });
+  document.body.classList.toggle('exam-session-active', target === els.examView);
   closeAnswerSheet();
   if (target !== els.examView) audioController.stop();
   window.scrollTo({ top: 0, behavior: 'instant' });
@@ -102,21 +103,26 @@ function renderLevelCards() {
     const selected = level === state.selectedLevel;
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = `level-card${selected ? ' is-selected' : ''}`;
+    button.className = 'learning-card';
     button.dataset.level = level;
+    button.dataset.tone = levelNumber <= 3 ? 'yellow' : levelNumber === 4 ? 'orange' : 'red';
     button.setAttribute('aria-pressed', String(selected));
     button.setAttribute('aria-label', `${level}, ${examTotal} đề thi${selected ? ', đang chọn' : ''}`);
     button.innerHTML = `
-      <span class="level-card__top">
-        <strong>${level}</strong>
-        <span class="level-card__check" aria-hidden="true">✓</span>
+      <span class="learning-card__head">
+        <strong class="learning-card__id">${level}</strong>
+        <span class="learning-card__count">${examTotal} đề thi</span>
       </span>
-      <span class="level-card__chinese">${chineseLevels[levelNumber - 1]}</span>
-      <span class="level-card__count">${examTotal} đề thi</span>`;
+      <span class="learning-card__foot">
+        <span class="learning-card__title" lang="zh-CN">${chineseLevels[levelNumber - 1]}</span>
+        <span class="learning-card__indicator" aria-hidden="true">✓</span>
+      </span>`;
     button.addEventListener('click', () => {
       state.selectedLevel = level;
+      const restoreFocus = document.activeElement === button;
       renderLevelCards();
       renderExamCards();
+      if (restoreFocus) els.levelCards.children[levelNumber - 1].focus({ preventScroll: true });
     });
     els.levelCards.append(button);
   }

@@ -164,7 +164,7 @@ body{
 }
 .page-hero__wave,.profile-hero__wave,.deck-banner::after{display:none!important;}
 .hsk-section,.fc-main,.profile-tabs-section{background:transparent!important;}
-.hsk-tabs-wrap,.deck-selector,.profile-tabs{
+.deck-selector,.profile-tabs{
   display:flex;
   align-items:center;
   justify-content:center;
@@ -179,7 +179,7 @@ body{
   backdrop-filter:blur(14px);
   overflow-x:auto;
 }
-.hsk-tab,.deck-btn,.profile-tab{
+.deck-btn,.profile-tab{
   min-width:auto!important;
   border:0!important;
   border-radius:999px!important;
@@ -192,9 +192,8 @@ body{
   font-weight:800!important;
   white-space:nowrap;
 }
-.hsk-tab__name{display:none!important;}
-.hsk-tab:hover,.deck-btn:hover,.profile-tab:hover{transform:none!important;background:rgba(16,35,74,.06)!important;color:var(--navy)!important;}
-.hsk-tab.active,.deck-btn.active,.profile-tab.active{
+.deck-btn:hover,.profile-tab:hover{transform:none!important;background:rgba(16,35,74,.06)!important;color:var(--navy)!important;}
+.deck-btn.active,.profile-tab.active{
   color:#fff!important;
   background:var(--navy)!important;
   border-color:var(--navy)!important;
@@ -204,7 +203,7 @@ body{
   background:rgba(255,255,255,.72)!important;
   box-shadow:0 18px 42px rgba(39,62,92,.12)!important;
 }
-.lesson-item,.fc-card__face{
+.fc-card__face{
   border:1px solid rgba(247,180,0,.36)!important;
   background:linear-gradient(138deg,rgba(255,255,255,.98) 0%,rgba(255,251,235,.92) 46%,rgba(255,239,184,.56) 100%)!important;
   box-shadow:0 18px 42px rgba(39,62,92,.12)!important;
@@ -219,7 +218,7 @@ body{
 .fc-card__back .fc-back__pinyin{color:rgba(255,255,255,.9)!important;}
 .fc-card__back .fc-back__ex-vi,
 .fc-card__back .fc-back__flip-hint{color:rgba(255,255,255,.82)!important;}
-.lesson-item:hover,.fc-scene:hover .fc-card{filter:drop-shadow(0 24px 50px rgba(39,62,92,.17));}
+.fc-scene:hover .fc-card{filter:drop-shadow(0 24px 50px rgba(39,62,92,.17));}
 .spirit-pet-card{
   color:var(--navy)!important;
   border:1px solid rgba(16,35,74,.08)!important;
@@ -246,6 +245,6 @@ body{
 }
 @media (max-width:640px){
   .page-hero .container,.profile-hero__inner{width:calc(100% - 32px);}
-  .hsk-tabs-wrap,.deck-selector,.profile-tabs{justify-content:flex-start;width:100%;}
+  .deck-selector,.profile-tabs{justify-content:flex-start;width:100%;}
   .deck-banner__title{transform:translateY(-12px);}
 }

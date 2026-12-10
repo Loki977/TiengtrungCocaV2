@@ -8,25 +8,37 @@
   <link rel="icon" href="assets/images/brand/favicon-orange.png">
   <link rel="stylesheet" href="assets/css/style.css">
   <link rel="stylesheet" href="assets/css/app-shell.css?v=mobile-menu-right-1">
-  <link rel="stylesheet" href="assets/css/self-study.css?v=mobile-menu-right-1">
+  <link rel="stylesheet" href="assets/css/self-study.css?v=learning-catalog-1">
   <script src="assets/js/dark-mode.js"></script>
   <link rel="stylesheet" href="assets/css/practice-feedback.css?v=purple-fire-3">
   <script defer src="assets/js/practice-feedback.js?v=fire-combo-1"></script>
   <link rel="stylesheet" href="assets/css/data-loading.css?v=account-loading-1">
+  <link rel="stylesheet" href="assets/css/learning-catalog.css?v=1">
 </head>
-<body class="cc-shell-menu-right">
-  <main class="study" id="self-study">
-    <header class="study-bar" data-cc-shell-mobile-toggle-target>
-      <a href="index.html" class="study-home"><img src="assets/images/brand/favicon-orange.png" alt=""> Cam &amp; Coca</a>
-      <div class="study-bar__title">Tự Học <span lang="zh-CN">自学</span></div>
-      <a href="vocabulary.html" class="study-library">Tàng Thư Các ↗</a>
-    </header>
+<body class="learning-page study-learning cc-shell-menu-right">
+  <header class="learning-topbar" data-cc-shell-mobile-toggle-target>
+    <a class="cc-site-brand" href="index.html" aria-label="Tiếng Trung Cam &amp; Coca – Trang chủ">
+      <span class="cc-site-brand__mark">
+        <img class="cc-site-brand__logo" src="assets/images/brand/site-logo.webp" alt="" width="46" height="46" />
+      </span>
+      <span class="cc-site-brand__name"><span class="learning-brand-prefix">Tiếng Trung</span>Cam &amp; Coca</span>
+    </a>
+    <a class="study-library" href="vocabulary.html">Tàng Thư Các ↗</a>
+  </header>
+  <main class="study learning-content" id="self-study">
+    <section class="learning-hero study-catalog-hero" id="study-catalog-hero" aria-labelledby="study-catalog-title">
+      <div class="learning-hero__copy">
+        <h1 id="study-catalog-title">Tự học tiếng Trung</h1>
+        <p>Chọn giáo trình để học từ mới, nghe bài khóa và luyện tập theo từng bài.</p>
+        <div id="study-continue" hidden></div>
+      </div>
+    </section>
     <nav class="study-series" aria-label="Chọn giáo trình">
       <a href="tu-hoc.html" data-study-series="hsk">HSK 6 · Tập 2</a>
       <a href="tu-hoc.html?bo=cam" data-study-series="cam">Giáo trình của Cam</a>
     </nav>
     <div class="study-volumes" id="study-volumes" hidden></div>
-    <section id="study-catalog" aria-label="Lộ trình bài học"><cc-data-loading role="status"><span>Now Loading</span></cc-data-loading></section>
+    <section class="learning-selection" id="study-catalog" aria-label="Lộ trình bài học"><cc-data-loading role="status"><span>Now Loading</span></cc-data-loading></section>
     <div id="study-lesson-page" hidden>
     <a class="study-back" id="study-back" href="tu-hoc.html">← Mục lục bài học</a>
     <section class="study-hero" aria-labelledby="study-title">
@@ -91,6 +103,6 @@
   <script type="module" src="assets/js/firebase-auth.js?v=account-loading-1"></script>
   <script type="module" src="assets/js/facebook-login.js?v=account-loading-1"></script>
   <script type="module" src="assets/js/self-study-timer.js?v=account-loading-1"></script>
-  <script type="module" src="assets/js/self-study.js?v=account-loading-1"></script>
+  <script type="module" src="assets/js/self-study.js?v=learning-catalog-1"></script>
 </body>
 </html>

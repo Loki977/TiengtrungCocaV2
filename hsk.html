@@ -12,44 +12,9 @@
   <link rel="stylesheet" href="assets/css/responsive.css?v=mobile-fit-1" />
   <link rel="stylesheet" href="assets/css/giaotrinhhsk.css" />
   <style>
-    /* ── Page Hero ── */
-    .page-hero {
-      background: linear-gradient(145deg, #FF7A00 0%, #FF9A33 60%, #FFB366 100%);
-      padding: calc(var(--header-h) + 56px) 0 56px;
-      position: relative; overflow: hidden;
-      text-align: center; color: #fff;
-    }
-    .page-hero::before {
-      content: ''; position: absolute; inset: 0;
-      background: radial-gradient(ellipse 70% 80% at 30% 50%, rgba(255,255,255,.1) 0%, transparent 60%);
-      pointer-events: none;
-    }
-    .page-hero h1 { color: #fff; font-size: clamp(1.8rem, 4vw, 2.8rem); margin-bottom: 12px; }
-    .page-hero p  { color: rgba(255,255,255,.88); font-size: 1rem; max-width: 560px; margin-inline: auto; }
-    .page-hero__wave { line-height: 0; margin-bottom: -2px; }
-    .page-hero__wave svg { width: 100%; height: 60px; display: block; }
-
-    /* ── HSK Tabs ── */
-    .hsk-section { background: var(--bg); padding-block: 56px; }
-    .hsk-tabs-wrap {
-      display: flex; gap: 8px; justify-content: center;
-      flex-wrap: wrap; margin-bottom: 40px;
-    }
-    .hsk-tab {
-      display: flex; flex-direction: column; align-items: center; gap: 4px;
-      padding: 12px 20px; border-radius: var(--r-lg);
-      border: 2px solid var(--border); background: var(--bg-card);
-      cursor: pointer; font-family: 'Baloo 2', cursive; font-weight: 700;
-      transition: all var(--t-base); min-width: 96px; position: relative;
-    }
-    .hsk-tab:hover { border-color: var(--orange); transform: translateY(-2px); }
-    .hsk-tab.active { background: var(--orange); border-color: var(--orange); color: #fff; box-shadow: var(--shadow-orange); }
-    .hsk-tab__level { font-size: 1.05rem; }
-    .hsk-tab__name  { font-size: .7rem; opacity: .85; font-family: 'Poppins', sans-serif; font-weight: 500; }
-    .hsk-tab__dot   { position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; }
-    .hsk-tab__dot--done   { background: var(--green); }
-    .hsk-tab__dot--active { background: var(--orange); }
-    .hsk-tab.active .hsk-tab__dot--active { background: #fff; }
+    html:not(.dark-mode) body.course-learning { background: var(--learning-canvas) !important; }
+    #tabPanels { margin-top: 16px; }
+    #lessonDetail { scroll-margin-top: calc(var(--learning-bar-height) + 12px + env(safe-area-inset-top)); }
 
     /* ── Tab Panel ── */
     .tab-panel { display: none; animation: fadeUp .3s ease; }
@@ -59,7 +24,7 @@
     /* ── Panel Header ── */
     .panel-header {
       display: flex; align-items: flex-start; justify-content: space-between;
-      gap: 24px; margin-bottom: 32px; padding: 28px 32px;
+      gap: 14px; margin-bottom: 16px; padding: 16px;
       background: var(--bg-card); border-radius: var(--r-lg); border: 1px solid var(--border); flex-wrap: wrap;
     }
     .panel-header__info h2 { font-size: 1.4rem; margin-bottom: 6px; }
@@ -72,22 +37,16 @@
     .ph-bar__fill { height: 100%; border-radius: var(--r-full); background: linear-gradient(90deg, var(--orange), var(--orange-light)); transition: width .8s; }
 
     /* ── Lesson List: đồng bộ style với HSK Luyện viết ── */
-    .lesson-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+    .lesson-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
     .lesson-chapter { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; font-family: 'Baloo 2', cursive; font-weight: 800; font-size: 1rem; color: var(--text-muted); margin: 4px 0 2px; }
     .lesson-chapter::before, .lesson-chapter::after { content: ''; flex: 1; height: 1px; background: var(--border); }
     .lesson-item {
-      position: relative; display: grid; grid-template-columns: 64px minmax(0, 1fr) 34px;
-      gap: 18px; align-items: center; min-height: 154px; padding: 22px 24px;
-      border: 1px solid rgba(255, 194, 26, .38); border-radius: 20px;
-      background: linear-gradient(138deg, rgba(255,255,255,.98) 0%, rgba(255,253,245,.97) 52%, rgba(255,244,202,.58) 100%);
-      box-shadow: 0 14px 34px rgba(39,62,92,.10); overflow: hidden;
-      transition: transform 170ms ease, border-color 170ms ease, box-shadow 170ms ease;
+      display: grid; grid-template-columns: 42px minmax(0, 1fr) auto;
+      gap: 6px 10px; align-items: center; min-height: 104px; padding: 12px;
+      border: 1px solid var(--learning-border); border-radius: 15px;
+      background: var(--learning-surface); box-shadow: var(--learning-shadow);
+      transition: border-color 170ms ease, box-shadow 170ms ease;
       text-decoration: none; color: inherit;
-    }
-    .lesson-item::before {
-      content: ''; position: absolute; inset: auto -22px -52px -22px; height: 96px;
-      background: radial-gradient(ellipse at 18% 90%, rgba(255,255,255,.88) 0 20%, transparent 21%), radial-gradient(ellipse at 52% 92%, rgba(255,255,255,.72) 0 18%, transparent 19%), radial-gradient(ellipse at 82% 90%, rgba(255,255,255,.82) 0 22%, transparent 23%), linear-gradient(135deg, transparent 0 28%, rgba(247,180,0,.08) 29% 42%, transparent 43%);
-      opacity: .76; pointer-events: none;
     }
     .lesson-item.clickable-lesson { cursor: pointer; }
     .lesson-item:hover { transform: translateY(-3px); border-color: rgba(247,180,0,.68); box-shadow: 0 21px 42px rgba(39,62,92,.15); }
@@ -106,22 +65,22 @@
     .lesson-item.foundation-lesson--radicals .lesson-item__icon { background: linear-gradient(135deg, #7152c8, #a889ea); box-shadow: inset 0 0 0 7px rgba(244,238,255,.6), 0 10px 20px rgba(113,82,200,.22); }
     .lesson-item.foundation-lesson--radicals .lesson-item__num { color: #5d3cac; background: rgba(113,82,200,.13); }
     .lesson-item.foundation-lesson--radicals .lesson-item__chevron { color: #7152c8; }
-    .lesson-item__icon { position: relative; z-index: 1; display: grid; width: 58px; height: 58px; place-items: center; border-radius: 999px; color: #fff; background: linear-gradient(135deg, var(--yellow), #ff9f1a); box-shadow: inset 0 0 0 7px rgba(255,249,229,.48), 0 10px 20px rgba(247,180,0,.22); font-size: 1.35rem; font-weight: 900; }
+    .lesson-item__icon { grid-column: 1; display: grid; width: 40px; height: 40px; place-items: center; border-radius: 10px; color: #805512; background: #fff0ca; font-size: 1.1rem; font-weight: 800; }
     .lesson-item.completed .lesson-item__icon { background: linear-gradient(135deg, var(--green), #6bd85c); }
-    .lesson-item__info { position: relative; z-index: 1; min-width: 0; }
-    .lesson-item__num { display: inline-flex; align-items: center; justify-content: center; margin-bottom: 9px; padding: 7px 11px; border-radius: 999px; color: #bf6a00; background: rgba(255,194,26,.14); font-size: 13px; font-weight: 950; letter-spacing: 0; text-transform: none; }
+    .lesson-item__info { grid-column: 2; min-width: 0; }
+    .lesson-item__num { display: inline-flex; align-items: center; margin-bottom: 4px; padding: 3px 6px; border-radius: 6px; color: #805512; background: #fff0ca; font-size: .75rem; font-weight: 800; }
     .lesson-item.completed .lesson-item__num { color: var(--green-dark); background: var(--green-light); }
-    .lesson-item__title { margin: 0; color: var(--charcoal); font-family: 'Baloo 2', cursive; font-size: clamp(20px, 2.2vw, 25px); line-height: 1.22; font-weight: 950; }
-    .lesson-item__desc { margin: 5px 0 0; color: var(--text-muted); font-size: 14px; line-height: 1.45; font-weight: 650; }
-    .lesson-item__bar-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+    .lesson-item__title { margin: 0; color: var(--learning-ink); font-size: 1rem; line-height: 1.25; font-weight: 800; }
+    .lesson-item__desc { margin: 3px 0 0; color: var(--learning-muted); font-size: .8125rem; line-height: 1.4; }
+    .lesson-item__bar-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
     .lesson-item__bar { flex: 1 1 120px; height: 7px; background: rgba(255,255,255,.82); border-radius: var(--r-full); overflow: hidden; }
     .lesson-item__bar-fill { height: 100%; border-radius: var(--r-full); background: linear-gradient(90deg, var(--orange), var(--yellow)); }
     .lesson-item.completed .lesson-item__bar-fill { background: linear-gradient(90deg, var(--green), #82e06f); }
     .lesson-item__bar-pct { font-size: 12px; font-weight: 900; color: var(--text-muted); }
-    .lesson-item__action { position: relative; z-index: 1; justify-self: end; display: flex; align-items: center; gap: 10px; }
+    .lesson-item__action { grid-column: 3; justify-self: end; }
     .lesson-item__xp { display: inline-flex; align-items: center; padding: 7px 10px; border-radius: 999px; color: var(--text-muted); background: rgba(255,255,255,.72); font-size: 13px; font-weight: 850; white-space: nowrap; }
-    .lesson-item__chevron { color: var(--orange); font-size: 56px; line-height: 1; font-weight: 700; }
-    .lesson-status { position: absolute; top: 14px; right: 16px; z-index: 2; font-size: 12px; font-weight: 900; padding: 6px 10px; border-radius: var(--r-full); }
+    .lesson-item__chevron { color: var(--orange); font-size: 27px; line-height: 1; font-weight: 700; }
+    .lesson-status { grid-column: 2 / -1; justify-self: end; font-size: .75rem; font-weight: 750; padding: 3px 6px; border-radius: 6px; }
     .lesson-status--done { background: var(--green-light); color: var(--green-dark); }
     .lesson-status--active { background: var(--orange-xlight); color: var(--orange-dark); }
     .lesson-status--locked { background: var(--border); color: var(--text-light); }
@@ -340,10 +299,15 @@
         border-radius: 17px;
       }
       .lesson-list { grid-template-columns: 1fr; }
-      .lesson-item { grid-template-columns: 52px minmax(0, 1fr) 24px; gap: 12px; min-height: 150px; padding: 19px 18px; }
-      .lesson-item__action { justify-self: end; }
+      .lesson-item {
+      display: grid; grid-template-columns: 42px minmax(0, 1fr) auto;
+      gap: 6px 10px; align-items: center; min-height: 104px; padding: 12px;
+      border: 1px solid var(--learning-border); border-radius: 15px;
+      background: var(--learning-surface); box-shadow: var(--learning-shadow);
+      transition: border-color 170ms ease, box-shadow 170ms ease;
+      text-decoration: none; color: inherit;
+    }
       .lesson-item__xp { display: none; }
-      .lesson-item__chevron { font-size: 42px; }
       .panel-header { flex-direction: column; }
       .detail-hero { flex-direction: column; }
       .detail-hero__meta { margin-left: 0; }
@@ -354,47 +318,48 @@
       .detail-tabs-row { flex-wrap: wrap; }
     }
   </style>
-  <link rel="stylesheet" href="assets/css/hsk-writing-sync.css" />
+  <link rel="stylesheet" href="assets/css/hsk-writing-sync.css?v=learning-catalog-1" />
   <link rel="stylesheet" href="assets/css/dark-mode.css?v=2" />
-  <link rel="stylesheet" href="assets/css/app-shell.css?v=auth-unified-1" />
+  <link rel="stylesheet" href="assets/css/app-shell.css?v=mobile-menu-right-1" />
   <link rel="stylesheet" href="assets/css/hsk-hero-scene.css?v=2" />
   <link rel="stylesheet" href="assets/css/hero-slogan.css" />
   <script src="assets/js/dark-mode.js"></script>
   <link rel="stylesheet" href="assets/css/practice-feedback.css?v=purple-fire-3">
   <script defer src="assets/js/practice-feedback.js?v=fire-combo-1"></script>
   <link rel="stylesheet" href="assets/css/data-loading.css?v=account-loading-1">
+  <link rel="stylesheet" href="assets/css/learning-catalog.css?v=1">
 </head>
-<body>
+<body class="learning-page course-learning cc-shell-menu-right">
   <!-- ========== HEADER ========== -->
-  <header class="header" id="header">
-    <div class="container header__inner">
-      <a href="index.html" class="logo">
-        <span class="logo__icon">HSK</span>
-        <span class="logo__text">Tiếng Trung Cam &amp; Coca</span>
-      </a>
-      <nav class="nav" id="mainNav">
-        <a href="hsk.html" class="nav__link active">Khóa học</a>
-        <a href="hsk-writing.html" class="nav__link">Luyện viết</a>
-        <a href="flashcard.html" class="nav__link">Flashcard</a>
-        <a href="vocabulary.html" class="nav__link">Tàng Thư Các</a>
-      </nav>
-      <div class="header__actions">
-        <div class="streak-badge" title="Streak 7 ngày">
-          <span class="streak-badge__icon">🔥</span>
-          <span class="streak-badge__count" data-progress="streak">0</span>
-        </div>
-        <button class="btn btn--outline" id="loginBtn">Đăng nhập</button>
+  <header class="learning-topbar" id="header" data-cc-shell-mobile-toggle-target>
+    <a class="cc-site-brand" href="index.html" aria-label="Tiếng Trung Cam &amp; Coca – Trang chủ">
+      <span class="cc-site-brand__mark">
+        <img class="cc-site-brand__logo" src="assets/images/brand/site-logo.webp" alt="" width="46" height="46" />
+      </span>
+      <span class="cc-site-brand__name"><span class="learning-brand-prefix">Tiếng Trung</span>Cam &amp; Coca</span>
+    </a>
+    <nav class="nav" id="mainNav">
+      <a href="hsk.html" class="nav__link active" aria-current="page">Khóa học</a>
+      <a href="hsk-writing.html" class="nav__link">Luyện viết</a>
+      <a href="flashcard.html" class="nav__link">Flashcard</a>
+      <a href="vocabulary.html" class="nav__link">Tàng Thư Các</a>
+    </nav>
+    <div class="header__actions">
+      <div class="streak-badge" title="Streak 7 ngày">
+        <span class="streak-badge__icon">🔥</span>
+        <span class="streak-badge__count" data-progress="streak">0</span>
       </div>
-      <button class="hamburger" id="hamburger" aria-label="Menu">
-        <span></span><span></span><span></span>
-      </button>
+      <button class="btn btn--outline" id="loginBtn">Đăng nhập</button>
     </div>
+    <button class="hamburger" id="hamburger" aria-label="Menu">
+      <span></span><span></span><span></span>
+    </button>
   </header>
 
   <!-- Mobile Nav -->
   <div class="mobile-nav" id="mobileNav">
     <div class="mobile-nav__inner">
-      <a href="hsk.html" class="nav__link active">Khóa học</a>
+      <a href="hsk.html" class="nav__link active" aria-current="page">Khóa học</a>
       <a href="hsk-writing.html" class="nav__link">Luyện viết</a>
       <a href="flashcard.html" class="nav__link">Flashcard</a>
       <a href="vocabulary.html" class="nav__link">Tàng Thư Các</a>
@@ -403,78 +368,86 @@
     </div>
   </div>
 
-  <main>
-    <!-- Page Hero -->
-    <section class="page-hero">
-      <div class="container">
-        <div class="hsk-hero-scene" id="hskHeroScene" aria-hidden="true">
-          <span class="hsk-hero-cloud hsk-hero-cloud--one"></span>
-          <span class="hsk-hero-cloud hsk-hero-cloud--two"></span>
-          <div class="hsk-hero-mouse">
-            <img src="assets/images/hsk-hero/mouse-student.png" alt="" width="403" height="480" decoding="async" />
-          </div>
-          <div class="hsk-hero-writing cc-hero-slogan" data-hero-slogan data-mouse=".hsk-hero-mouse" data-cat=".hsk-hero-cat">
-            <span class="cc-hero-slogan__line" data-slogan-line="mouse" lang="zh-CN">汉语太难了</span>
-            <span class="cc-hero-slogan__line" data-slogan-line="cat" lang="zh-CN">世上无难事，只怕有心人。</span>
-            <span class="cc-hero-slogan__bubble cc-hero-slogan__bubble--one" aria-hidden="true"></span>
-            <span class="cc-hero-slogan__bubble cc-hero-slogan__bubble--two" aria-hidden="true"></span>
-          </div>
-          <div class="hsk-hero-cat">
-            <img src="assets/images/hsk-hero/cat-teacher.png" alt="" width="423" height="480" decoding="async" />
-          </div>
-        </div>
-        <div class="hsk-hero-copy">
-          <span class="badge badge--white">📚 Chương trình học</span>
-          <h1>Khóa học HSK</h1>
-          <p>Hệ thống bài học có cấu trúc rõ ràng theo tiêu chuẩn quốc tế HSK mới nhất</p>
-        </div>
+  <main class="learning-content">
+    <section class="learning-hero" aria-labelledby="courseTitle">
+      <div class="learning-hero__copy">
+        <h1 id="courseTitle">Khóa học HSK</h1>
+        <p>Học theo lộ trình, từ kiến thức nền tảng đến bài học và luyện tập của từng cấp HSK.</p>
       </div>
-      <div class="page-hero__wave">
-        <svg viewBox="0 0 1440 60" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M0,30 C360,60 1080,0 1440,30 L1440,60 L0,60 Z" fill="#FFFDF9" />
-        </svg>
+      <div class="hsk-hero-scene learning-scene" id="hskHeroScene" aria-hidden="true">
+        <span class="hsk-hero-cloud hsk-hero-cloud--one"></span>
+        <span class="hsk-hero-cloud hsk-hero-cloud--two"></span>
+        <div class="hsk-hero-mouse learning-scene__mouse">
+          <img src="assets/images/hsk-hero/mouse-student.png" alt="" width="403" height="480" decoding="async" />
+        </div>
+        <div class="hsk-hero-writing learning-scene__slogan cc-hero-slogan" data-hero-slogan data-mouse=".hsk-hero-mouse" data-cat=".hsk-hero-cat">
+          <span class="cc-hero-slogan__line" data-slogan-line="mouse" lang="zh-CN">汉语太难了</span>
+          <span class="cc-hero-slogan__line" data-slogan-line="cat" lang="zh-CN">世上无难事，只怕有心人。</span>
+          <span class="cc-hero-slogan__bubble cc-hero-slogan__bubble--one" aria-hidden="true"></span>
+          <span class="cc-hero-slogan__bubble cc-hero-slogan__bubble--two" aria-hidden="true"></span>
+        </div>
+        <div class="hsk-hero-cat learning-scene__cat">
+          <img src="assets/images/hsk-hero/cat-teacher.png" alt="" width="423" height="480" decoding="async" />
+        </div>
       </div>
     </section>
 
     <!-- HSK Tabs & Lessons -->
     <section class="hsk-section">
-      <div class="container">
-        <!-- Tab Buttons -->
-        <div class="hsk-tabs-wrap" role="tablist">
-          <button class="hsk-tab active" role="tab" data-tab="1" aria-selected="true">
-            <span class="hsk-tab__dot hsk-tab__dot--done"></span>
-            <span class="hsk-tab__level">HSK 1</span>
-            <span class="hsk-tab__name">Sơ Cấp</span>
+      <div class="learning-selection">
+        <div class="learning-selection__heading">
+          <h2 id="courseLevelsTitle">Chọn cấp độ</h2>
+          <p>6 cấp độ</p>
+        </div>
+        <div class="learning-selection__grid" role="tablist" aria-labelledby="courseLevelsTitle">
+          <button class="hsk-tab learning-card active" type="button" role="tab" data-tab="1" data-tone="yellow" aria-selected="true" aria-controls="tabPanels">
+            <span class="learning-card__head">
+              <span class="learning-card__id">HSK 1</span>
+              <span class="learning-card__indicator" aria-hidden="true">✓</span>
+            </span>
+            <span class="learning-card__title">Sơ cấp</span>
           </button>
-          <button class="hsk-tab" role="tab" data-tab="2">
-            <span class="hsk-tab__dot hsk-tab__dot--active"></span>
-            <span class="hsk-tab__level">HSK 2</span>
-            <span class="hsk-tab__name">Sơ Cấp +</span>
+          <button class="hsk-tab learning-card" type="button" role="tab" data-tab="2" data-tone="yellow" aria-selected="false" aria-controls="tabPanels">
+            <span class="learning-card__head">
+              <span class="learning-card__id">HSK 2</span>
+              <span class="learning-card__indicator" aria-hidden="true">✓</span>
+            </span>
+            <span class="learning-card__title">Sơ cấp +</span>
           </button>
-          <button class="hsk-tab" role="tab" data-tab="3">
-            <span class="hsk-tab__level">HSK 3</span>
-            <span class="hsk-tab__name">Trung Cấp</span>
+          <button class="hsk-tab learning-card" type="button" role="tab" data-tab="3" data-tone="yellow" aria-selected="false" aria-controls="tabPanels">
+            <span class="learning-card__head">
+              <span class="learning-card__id">HSK 3</span>
+              <span class="learning-card__indicator" aria-hidden="true">✓</span>
+            </span>
+            <span class="learning-card__title">Trung cấp</span>
           </button>
-          <button class="hsk-tab" role="tab" data-tab="4">
-            <span class="hsk-tab__level">HSK 4</span>
-            <span class="hsk-tab__name">Trung Cấp +</span>
+          <button class="hsk-tab learning-card" type="button" role="tab" data-tab="4" data-tone="orange" aria-selected="false" aria-controls="tabPanels">
+            <span class="learning-card__head">
+              <span class="learning-card__id">HSK 4</span>
+              <span class="learning-card__indicator" aria-hidden="true">✓</span>
+            </span>
+            <span class="learning-card__title">Trung cấp +</span>
           </button>
-          <button class="hsk-tab" role="tab" data-tab="5">
-            <span class="hsk-tab__level">HSK 5</span>
-            <span class="hsk-tab__name">Nâng Cao</span>
+          <button class="hsk-tab learning-card" type="button" role="tab" data-tab="5" data-tone="red" aria-selected="false" aria-controls="tabPanels">
+            <span class="learning-card__head">
+              <span class="learning-card__id">HSK 5</span>
+              <span class="learning-card__indicator" aria-hidden="true">✓</span>
+            </span>
+            <span class="learning-card__title">Nâng cao</span>
           </button>
-          <button class="hsk-tab" role="tab" data-tab="6">
-            <span class="hsk-tab__level">HSK 6</span>
-            <span class="hsk-tab__name">Thành Thạo</span>
+          <button class="hsk-tab learning-card" type="button" role="tab" data-tab="6" data-tone="red" aria-selected="false" aria-controls="tabPanels">
+            <span class="learning-card__head">
+              <span class="learning-card__id">HSK 6</span>
+              <span class="learning-card__indicator" aria-hidden="true">✓</span>
+            </span>
+            <span class="learning-card__title">Thành thạo</span>
           </button>
         </div>
-
-        <!-- Course panel (lesson list) — rendered by hsk.js?v=13 -->
-        <div id="tabPanels"></div>
-
-        <!-- Lesson detail panel — populated by hsk.js?v=13 when a lesson is clicked -->
-        <div id="lessonDetail" style="display:none"></div>
       </div>
+
+      <div id="tabPanels"></div>
+
+      <div id="lessonDetail" style="display:none"></div>
     </section>
   </main>
 

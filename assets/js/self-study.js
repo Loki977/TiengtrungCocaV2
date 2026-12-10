@@ -218,19 +218,28 @@ function renderCatalog() {
     const record = records[i];
     const steps = stepCount(record);
     const title = supplements[item.lessonId]?.viTitle || item.viTitle || item.title?.split(' - ')[1];
-    return `<li><a class="study-path-card" href="${e(destination(item.lessonId, record))}" data-state="${steps === 3 ? 'done' : steps ? 'active' : 'new'}">
-      <span class="study-node">${item.lessonId}</span><div class="study-path-body">
-      <span class="study-path-meta">Bài ${item.lessonId} · ${steps === 3 ? 'Đã hoàn thành' : steps ? 'Đang học' : 'Chưa học'}</span>
-      <strong lang="zh-CN">${e(supplements[item.lessonId]?.hanzi || item.chineseTitle)}</strong>
-      ${title ? `<span>${e(title)}</span>` : ''}
-      <progress aria-label="Tiến độ bài ${item.lessonId}" value="${steps}" max="3"></progress>
-      <small>${steps}/3 phần${record.result ? ' · ' + examScore(record.result) + '/100 điểm' : ''}</small></div>
-      <span aria-hidden="true">›</span></a></li>`;
+    return `<li><a class="learning-card" href="${e(destination(item.lessonId, record))}" data-tone="${steps === 3 ? 'green' : steps ? 'orange' : 'yellow'}">
+      <div class="learning-card__head">
+        <span class="learning-card__id">Bài ${item.lessonId}</span>
+        <span class="learning-card__count">${steps}/3 phần</span>
+      </div>
+      <div class="learning-card__copy">
+        <h3 class="learning-card__title" lang="zh-CN">${e(supplements[item.lessonId]?.hanzi || item.chineseTitle)}</h3>
+        ${title ? `<p class="learning-card__desc">${e(title)}</p>` : ''}
+        <progress aria-label="Tiến độ bài ${item.lessonId}" value="${steps}" max="3"></progress>
+      </div>
+      <div class="learning-card__foot">
+        <span class="learning-card__status">${record.result ? `${examScore(record.result)}/100 điểm` : steps ? 'Đang học' : 'Chưa học'}</span>
+        <span class="learning-card__arrow" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M5 12h14m-6-6 6 6-6 6" /></svg></span>
+      </div>
+    </a></li>`;
   }).join('');
-  catalog.innerHTML = `<header class="study-path-head"><div><p class="study-path-meta">${camVolume ? 'Giáo trình của Cam' : 'Tự học HSK'}</p>
-    <h1>${camVolume ? 'Hán ngữ ' + camVolume : 'HSK 6 · Tập 2'}</h1><p>${done}/${index.length} bài đã hoàn thành</p></div>
-    ${continuing ? `<a class="study-btn study-btn--primary" href="${e(destination(continuing.lessonId, lessonRecord(continuing.lessonId)))}">Vào bài ${continuing.lessonId} →</a>` : ''}</header>
-    <h2 class="study-path-title">Mục lục bài học</h2><ol class="study-path-list">${cards}</ol>`;
+  const resume = $('#study-continue');
+  resume.hidden = !continuing;
+  resume.innerHTML = continuing ? `<a class="study-btn study-btn--primary" href="${e(destination(continuing.lessonId, lessonRecord(continuing.lessonId)))}">Vào bài ${continuing.lessonId} →</a>` : '';
+  catalog.innerHTML = `<header class="learning-selection__heading">
+    <h2>Mục lục bài học</h2><p>${done}/${index.length} bài đã hoàn thành</p>
+    </header><ol class="learning-selection__grid">${cards}</ol>`;
 }
 
 function renderMilestones() {
@@ -345,6 +354,7 @@ async function start() {
   const linked = selectedLesson;
   if (!index.some(item => item.lessonId === linked)) return renderCatalog();
   catalog.hidden = true;
+  $('#study-catalog-hero').hidden = true;
   $('#study-back').href = lessonUrl();
   $('[data-catalog-link]').href = lessonUrl();
   $('#study-lesson-page').hidden = false;

@@ -10,17 +10,17 @@
   <link rel="stylesheet" href="assets/css/writing-hero-scene.css" />
   <link rel="stylesheet" href="assets/css/hero-slogan.css" />
   <link rel="stylesheet" href="assets/css/data-loading.css?v=account-loading-1" />
-  <link rel="stylesheet" href="assets/css/hsk-writing.css?v=1" />
+  <link rel="stylesheet" href="assets/css/learning-catalog.css?v=1" />
   <script src="assets/js/dark-mode.js"></script>
 </head>
-<body class="writing-page cc-shell-menu-right">
+<body class="learning-page writing-page cc-shell-menu-right">
   <main class="page">
-    <header class="topbar writing-topbar" data-cc-shell-mobile-toggle-target>
+    <header class="topbar learning-topbar" data-cc-shell-mobile-toggle-target>
       <a class="cc-site-brand" href="index.html" aria-label="Tiếng Trung Cam &amp; Coca – Trang chủ">
         <span class="cc-site-brand__mark">
           <img class="cc-site-brand__logo" src="assets/images/brand/site-logo.webp" alt="" width="46" height="46" />
         </span>
-        <span class="cc-site-brand__name"><span class="writing-brand-prefix">Tiếng Trung</span>Cam &amp; Coca</span>
+        <span class="cc-site-brand__name"><span class="learning-brand-prefix">Tiếng Trung</span>Cam &amp; Coca</span>
       </a>
       <nav class="nav" aria-label="Điều hướng chính">
         <a href="hsk.html">Khóa học</a>
@@ -30,18 +30,18 @@
       </nav>
     </header>
 
-    <div class="writing-content">
-      <section class="writing-intro" aria-labelledby="pageTitle">
-        <div class="writing-intro__copy">
+    <div class="learning-content">
+      <section class="learning-hero" aria-labelledby="pageTitle">
+        <div class="learning-hero__copy">
           <h1 id="pageTitle">Luyện viết cao thủ</h1>
           <p>Rèn nét, ghi nhớ từ vựng và luyện viết tiếng Trung từ HSK 1 đến HSK 6.</p>
         </div>
 
-        <div class="writing-hero-scene" id="writingHeroScene" aria-hidden="true">
+        <div class="writing-hero-scene learning-scene" id="writingHeroScene" aria-hidden="true">
           <span class="writing-hero-cloud writing-hero-cloud--one"></span>
           <span class="writing-hero-cloud writing-hero-cloud--two"></span>
 
-          <div class="writing-hero-mouse">
+          <div class="writing-hero-mouse learning-scene__mouse">
             <img src="assets/images/writing-hero/mouse-desk.png" alt="" width="542" height="600" decoding="async" />
             <span class="writing-hero-bubble" lang="zh-CN">今天一定学会！</span>
           </div>
@@ -53,14 +53,14 @@
             <span class="writing-hero-glyph writing-hero-glyph--de">的</span>
           </div>
 
-          <div class="writing-hero-slogan cc-hero-slogan" data-hero-slogan data-mouse=".writing-hero-mouse" data-cat=".writing-hero-cat">
+          <div class="writing-hero-slogan learning-scene__slogan cc-hero-slogan" data-hero-slogan data-mouse=".writing-hero-mouse" data-cat=".writing-hero-cat">
             <span class="cc-hero-slogan__line" data-slogan-line="mouse" lang="zh-CN">中文虐我千百遍，</span>
             <span class="cc-hero-slogan__line" data-slogan-line="cat" lang="zh-CN">我待中文如初恋。</span>
             <span class="cc-hero-slogan__bubble cc-hero-slogan__bubble--one" aria-hidden="true"></span>
             <span class="cc-hero-slogan__bubble cc-hero-slogan__bubble--two" aria-hidden="true"></span>
           </div>
 
-          <div class="writing-hero-cat">
+          <div class="writing-hero-cat learning-scene__cat">
             <span class="writing-hero-board" lang="zh-CN">没救了。</span>
             <img src="assets/images/writing-hero/cat-teacher.png" alt="" width="554" height="600" decoding="async" />
             <span class="writing-hero-tap" lang="zh-CN">啪！</span>
@@ -71,12 +71,12 @@
         </div>
       </section>
 
-      <section class="writing-levels" aria-labelledby="levelsTitle">
-        <div class="writing-levels__heading">
+      <section class="learning-selection" aria-labelledby="levelsTitle">
+        <div class="learning-selection__heading">
           <h2 id="levelsTitle">Chọn cấp độ</h2>
           <p id="levelsSummary"></p>
         </div>
-        <div class="writing-levels__grid" id="levelsGrid"></div>
+        <div class="learning-selection__grid" id="levelsGrid"></div>
       </section>
     </div>
   </main>
@@ -144,18 +144,18 @@
     document.getElementById("levelsSummary").textContent = levels.length + " cấp độ · " + lessonCount + " bài";
 
     grid.innerHTML = levels.map((level) => `
-      <a class="writing-level" data-tone="${level.tone}" href="${level.href}">
-        <div class="writing-level__head">
-          <h3 class="writing-level__id">${level.hsk}</h3>
-          <span class="writing-level__count">${level.lessons} bài</span>
+      <a class="learning-card" data-tone="${level.tone}" href="${level.href}">
+        <div class="learning-card__head">
+          <h3 class="learning-card__id">${level.hsk}</h3>
+          <span class="learning-card__count">${level.lessons} bài</span>
         </div>
-        <div class="writing-level__copy">
-          <p class="writing-level__title">${level.title}</p>
-          <p class="writing-level__desc">${level.description}</p>
+        <div class="learning-card__copy">
+          <p class="learning-card__title">${level.title}</p>
+          <p class="learning-card__desc">${level.description}</p>
         </div>
-        <div class="writing-level__foot">
-          <span class="writing-level__status">${level.status}</span>
-          <span class="writing-level__arrow" aria-hidden="true">
+        <div class="learning-card__foot">
+          <span class="learning-card__status">${level.status}</span>
+          <span class="learning-card__arrow" aria-hidden="true">
             <svg viewBox="0 0 24 24" focusable="false">
               <path d="M5 12h14m-6-6 6 6-6 6" />
             </svg>

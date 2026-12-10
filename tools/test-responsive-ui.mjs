@@ -191,7 +191,12 @@ assert.match(read('assets/css/dark-mode.css'), /html\.dark-mode \.level-btn\.act
 assert.match(read('ThiThu.html'), /cc-site-brand__logo/, 'Placement test entry must use the shared website logo');
 assert.match(read('ThiThu.html'), /id="levelCards"[\s\S]*role="group"/, 'Mock exam entry must expose the six-level card selector as an accessible group');
 assert.match(read('assets/js/thi-thu/app.js'), /for \(let levelNumber = 1; levelNumber <= 6;/, 'Mock exam level selector must render HSK 1 through HSK 6');
-assert.match(read('assets/css/thi-thu.css'), /@media \(max-width:\s*480px\)[\s\S]*\.level-card-grid\s*\{[\s\S]*repeat\(2, minmax\(0, 1fr\)\)/, 'Mock exam level cards must remain readable without horizontal overflow on mobile');
+const catalogCss = read('assets/css/learning-catalog.css');
+for (const page of ['hsk-writing.html', 'tu-hoc.html', 'hsk.html', 'ThiThu.html']) {
+  assert.match(read(page), /learning-catalog\.css/, `${page} must load the shared catalog styles`);
+  assert.match(read(page), /class="[^"]*learning-topbar[^"]*"[^>]*data-cc-shell-mobile-toggle-target/, `${page} must mount the mobile menu beside the site brand`);
+}
+assert.match(catalogCss, /\.learning-selection__grid\s*\{[^}]*repeat\(2, minmax\(0, 1fr\)\)/, 'Learning cards must use two mobile columns');
 assert.match(read('profile.html'), /background-attachment:\s*fixed\s*!important/, 'Profile desktop background must size against the viewport');
 
 console.log('responsive UI integration tests passed');
