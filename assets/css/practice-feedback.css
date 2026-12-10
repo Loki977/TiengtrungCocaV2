@@ -98,7 +98,13 @@
   background-repeat: round no-repeat;
   filter: drop-shadow(0 0 6px #d939ffc0);
 }
-.practice-reaction[data-fire="ten"]::before { transform: none; }
+.practice-reaction[data-fire="ten"]::before {
+  inset-inline: -1px;
+  /* Fill past the GIF's transparent side margins and clip at the frame edges. */
+  background-size: 121% 100%;
+  background-repeat: no-repeat;
+  transform: none;
+}
 .practice-reaction[data-fire="ten"]::after {
   bottom: -12px;
   height: calc(var(--fire-edge) * .5);
