@@ -130,41 +130,11 @@ html[data-theme="dark"] .study {
 /* Keep the lesson itself as the only scrollable surface while reading on a phone. */
 .study-dock, .study-sheet:not([open]) { display: none; }
 @media (max-width: 899px) {
-  body.cc-shell-ready:has(#self-study) {
-    padding-top: calc(6px + env(safe-area-inset-top, 0px));
-  }
-
   body.cc-shell-ready main.study { padding-top: 0; }
-
   .study-bar {
     padding-left: env(safe-area-inset-left, 0px);
     padding-right: env(safe-area-inset-right, 0px);
   }
-
-  .study-bar > .cc-shell-mobile-toggle {
-    position: relative;
-    inset: auto;
-    background: var(--cc-shell-surface-strong);
-  }
-
-  body:has(#self-study) > .cc-shell {
-    inset: 0 0 0 auto;
-    border-right: 0;
-    border-left: 1px solid var(--cc-shell-border);
-  }
-
-  body:has(#self-study) > .cc-shell:not(.is-expanded) {
-    transform: translateX(104%);
-  }
-
-  body:has(#self-study) .cc-shell__inner {
-    padding-top: calc(12px + env(safe-area-inset-top, 0px));
-    padding-right: calc(10px + env(safe-area-inset-right, 0px));
-  }
-
-  body:has(#self-study) .cc-shell__top { justify-content: space-between; }
-  body:has(#self-study) .cc-shell__menu { order: 1; }
-  .study-bar > .cc-shell-mobile-toggle[aria-expanded="true"] { visibility: hidden; }
 
   .study-grid { grid-template-columns: minmax(0,1fr); gap: 14px; }
   .study-sidebar { position: static; max-block-size: none; overflow: visible; margin: 0; padding: 0; }
