@@ -71,12 +71,12 @@
   box-shadow: 0 0 0 1px #f8753659, 0 0 var(--fire-halo) #ff6626a6;
 }
 .practice-reaction[data-fire="ten"] {
-  --fire-edge: 36px;
-  --fire-top: -17px;
-  --fire-halo: 29px;
-  border-color: #ffd878;
-  background: linear-gradient(138deg, #611e17, #361323);
-  box-shadow: 0 0 0 2px #fc6f3d92, 0 0 var(--fire-halo) #ff522bc9, inset 0 0 15px #ab301e65;
+  --fire-edge: 38px;
+  --fire-top: -27px;
+  border-color: #f394ff;
+  color: #fff4ff;
+  background: linear-gradient(145deg, #3e1759, #230d34);
+  box-shadow: 0 0 0 1px #f068ff, 0 0 25px #b420f099, inset 0 0 14px #bf45fa40;
 }
 .practice-reaction[data-fire]::before,
 .practice-reaction[data-fire]::after {
@@ -92,14 +92,28 @@
 .practice-reaction[data-fire]::after { bottom: var(--fire-top); }
 .practice-reaction[data-fire="ten"]::before,
 .practice-reaction[data-fire="ten"]::after {
-  inset-inline: -10px;
-  filter: saturate(1.2) drop-shadow(0 0 8px #ff531acd);
+  inset-inline: -5px;
+  background-image: url('../images/practice/combo-fire-ten.gif');
+  background-size: calc(var(--fire-edge) * 1.75) 100%;
+  background-repeat: round no-repeat;
+  filter: drop-shadow(0 0 6px #d939ffc0);
 }
+.practice-reaction[data-fire="ten"]::before { transform: none; }
+.practice-reaction[data-fire="ten"]::after {
+  bottom: -12px;
+  height: calc(var(--fire-edge) * .5);
+  background-size: calc(var(--fire-edge) * 1.1) 100%;
+  transform: scaleY(-1);
+}
+.practice-reaction[data-fire="ten"]:not(.practice-reaction--complete) { top: max(32px, env(safe-area-inset-top)); }
 .practice-reaction[data-fire] .practice-reaction__streak {
   color: #3d1e17;
   background: #ffd084;
 }
-.practice-reaction[data-fire="ten"] .practice-reaction__streak { background: #fff0aa; }
+.practice-reaction[data-fire="ten"] .practice-reaction__streak {
+  color: #3c1757;
+  background: #f1d2ff;
+}
 
 @media (min-width: 900px) {
   .practice-reaction {
@@ -124,7 +138,9 @@
   }
   .practice-reaction--complete img { width: auto; height: clamp(170px, 28vh, 275px); }
   .practice-reaction[data-fire] { --fire-edge: 37px; --fire-top: -16px; }
-  .practice-reaction[data-fire="ten"] { --fire-edge: 57px; --fire-top: -25px; }
+  .practice-reaction[data-fire="ten"] { --fire-edge: 62px; --fire-top: -46px; }
+  .practice-reaction[data-fire="ten"]:not(.practice-reaction--complete) { top: max(54px, env(safe-area-inset-top)); }
+  .practice-reaction[data-fire="ten"]::after { bottom: -20px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
