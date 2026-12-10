@@ -10,8 +10,9 @@
   <link rel="stylesheet" href="assets/css/app-shell.css?v=mobile-menu-right-1">
   <link rel="stylesheet" href="assets/css/self-study.css?v=mobile-menu-right-1">
   <script src="assets/js/dark-mode.js"></script>
-  <link rel="stylesheet" href="assets/css/practice-feedback.css?v=purple-fire-2">
+  <link rel="stylesheet" href="assets/css/practice-feedback.css?v=purple-fire-3">
   <script defer src="assets/js/practice-feedback.js?v=fire-combo-1"></script>
+  <link rel="stylesheet" href="assets/css/data-loading.css">
 </head>
 <body class="cc-shell-menu-right">
   <main class="study" id="self-study">
@@ -25,14 +26,14 @@
       <a href="tu-hoc.html?bo=cam" data-study-series="cam">Giáo trình của Cam</a>
     </nav>
     <div class="study-volumes" id="study-volumes" hidden></div>
-    <section id="study-catalog" aria-label="Lộ trình bài học"><p role="status">Đang tải mục lục…</p></section>
+    <section id="study-catalog" aria-label="Lộ trình bài học"><cc-data-loading role="status"><span>Now Loading</span></cc-data-loading></section>
     <div id="study-lesson-page" hidden>
     <a class="study-back" id="study-back" href="tu-hoc.html">← Mục lục bài học</a>
     <section class="study-hero" aria-labelledby="study-title">
       <div class="study-hero__body">
         <p class="study-hero__meta" id="study-meta">TỰ HỌC TIẾNG TRUNG</p>
         <h1 id="study-title">Không gian Tự Học</h1>
-        <p id="study-goal">Đang tải bài học…</p>
+        <p id="study-goal"></p>
         <div class="study-hero__actions">
           <button class="study-btn study-btn--primary" type="button" data-go="quiz" disabled>Bắt đầu ôn từ <span aria-hidden="true">→</span></button>
         </div>
@@ -69,7 +70,7 @@
         </section>
       </aside>
       <section class="study-main" id="study-panel" aria-label="Khu vực học" tabindex="-1">
-        <p>Đang tải nội dung bài học…</p>
+        <cc-data-loading role="status"><span>Now Loading</span></cc-data-loading>
       </section>
     </div>
     <nav class="study-dock" aria-label="Điều hướng nhanh trong bài">
@@ -90,6 +91,6 @@
   <script type="module" src="assets/js/firebase-auth.js?v=site-account-1"></script>
   <script type="module" src="assets/js/facebook-login.js?v=auth-unified-1"></script>
   <script type="module" src="assets/js/self-study-timer.js?v=cam12-1"></script>
-  <script type="module" src="assets/js/self-study.js?v=practice-stickers-1"></script>
+  <script type="module" src="assets/js/self-study.js?v=now-loading-1"></script>
 </body>
 </html>

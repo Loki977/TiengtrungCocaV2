@@ -1,0 +1,56 @@
+cc-data-loading {
+  display: grid;
+  grid-template-columns: 18px auto;
+  align-items: center;
+  justify-content: center;
+  column-gap: 8px;
+  row-gap: 7px;
+  width: 100%;
+  min-height: 146px;
+  padding: 12px;
+  box-sizing: border-box;
+  color: #226348;
+  font: 750 16px/1.25 system-ui, sans-serif;
+  text-align: left;
+}
+
+html.dark-mode cc-data-loading { color: #a4dec0; }
+
+cc-data-loading::before {
+  content: "";
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: 106px;
+  height: 106px;
+  background: url("../images/brand/coca-now-loading.webp") center / contain no-repeat;
+}
+
+cc-data-loading::after {
+  content: "";
+  grid-area: 2 / 1;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: cc-data-loading-spin .8s linear infinite;
+}
+
+cc-data-loading > span { grid-area: 2 / 2; }
+
+@keyframes cc-data-loading-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  cc-data-loading::before { background-image: url("../images/brand/coca-now-loading-still.webp"); }
+  cc-data-loading::after { animation: none; }
+}
+
+cc-data-loading[hidden] { display: none; }
+#fcScene { position: relative; }
+#fcScene cc-data-loading { position: absolute; inset: 0; align-content: center; }
+
+.cover:has(cc-data-loading:not([hidden])) > :not(cc-data-loading) { display: none; }
+
+#placementApp[data-loading-question] > :not(cc-data-loading) { display: none; }
+cc-data-loading.audio-manifest-loading { padding: 12px; background: transparent; text-align: left; }

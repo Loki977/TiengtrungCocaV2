@@ -30,6 +30,9 @@ function showScreen(id) {
 
 function setBusy(value) {
   state.busy = value;
+  const app = byId('placementApp');
+  app.toggleAttribute('data-loading-question', value);
+  app.querySelector('cc-data-loading').hidden = !value;
   ['startButton', 'resumeButton', 'submitButton', 'startDeferredButton'].forEach((id) => {
     const button = byId(id);
     if (button) button.disabled = value;

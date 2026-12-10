@@ -135,7 +135,7 @@ function blockLesson(message, { showVip = false, firebase = null } = {}) {
 
 async function verifyLessonAccessBeforeLoad() {
   app.className = "loading";
-  app.textContent = "Đang xác minh quyền truy cập...";
+  app.innerHTML = '<cc-data-loading role="status"><span>Now Loading</span></cc-data-loading>';
   const firebase = await waitForSharedFirebase();
   state.firebase = firebase;
   await firebase.authReady;

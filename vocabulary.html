@@ -320,6 +320,8 @@
   <link rel="stylesheet" href="assets/css/tang-thu-cac.css?v=7" />
   <link rel="stylesheet" href="assets/css/dark-mode.css?v=2" />
   <link rel="stylesheet" href="assets/css/app-shell.css?v=auth-unified-1" />
+  <link rel="stylesheet" href="assets/css/data-loading.css">
+  <style>.vocab-main[data-dictionary-loading] > :not(cc-data-loading) { display: none; }</style>
 </head>
 <body>
   <!-- ========== HEADER ========== -->
@@ -598,7 +600,7 @@
           <div class="library-browser">
             <aside class="library-list-card">
               <div class="library-list-head"><strong>Danh sách ngữ pháp</strong><span id="grammarListCount">0 mục</span></div>
-              <div class="library-list" id="grammarLibraryList"><div class="library-loading">Đang tải dữ liệu…</div></div>
+              <div class="library-list" id="grammarLibraryList"><cc-data-loading role="status"><span>Now Loading</span></cc-data-loading></div>
             </aside>
             <article class="library-detail-card" id="grammarLibraryDetail">
               <div class="library-detail-empty"><div><div class="library-detail-empty__icon">🧩</div><h3>Chọn một cấu trúc</h3><p>Thông tin chi tiết sẽ hiển thị tại đây.</p></div></div>
@@ -643,7 +645,7 @@
           <div class="library-browser">
             <aside class="library-list-card">
               <div class="library-list-head"><strong>Danh sách thành ngữ</strong><span id="idiomsListCount">0 mục</span></div>
-              <div class="library-list" id="idiomsLibraryList"><div class="library-loading">Đang tải dữ liệu…</div></div>
+              <div class="library-list" id="idiomsLibraryList"><cc-data-loading role="status"><span>Now Loading</span></cc-data-loading></div>
             </aside>
             <article class="library-detail-card" id="idiomsLibraryDetail">
               <div class="library-detail-empty"><div><div class="library-detail-empty__icon">🀄</div><h3>Chọn một thành ngữ</h3><p>Đại ý và cách dùng sẽ hiển thị tại đây.</p></div></div>
@@ -733,7 +735,7 @@
               <small id="radicalsPageSummary">Tự động sắp xếp theo kích thước màn hình</small>
             </div>
             <div class="radicals-library-grid" id="radicalsLibraryList">
-              <div class="library-loading">Đang tải dữ liệu…</div>
+              <cc-data-loading role="status"><span>Now Loading</span></cc-data-loading>
             </div>
             <nav class="radicals-pagination" id="radicalsPagination" aria-label="Phân trang bộ thủ"></nav>
           </section>
@@ -962,17 +964,22 @@
 
       const panel = document.querySelector('[data-archive-panel="dictionary"]');
       const searchInput = document.getElementById("searchInput");
+      const results = panel?.querySelector('.vocab-main');
+      results?.insertAdjacentHTML('afterbegin', '<cc-data-loading role="status"><span>Now Loading</span></cc-data-loading>');
+      results?.setAttribute('data-dictionary-loading', '');
       panel?.setAttribute("aria-busy", "true");
       if (searchInput) {
         searchInput.disabled = true;
         searchInput.dataset.readyPlaceholder = searchInput.placeholder;
-        searchInput.placeholder = "Đang tải dữ liệu từ điển…";
+        searchInput.placeholder = "";
       }
 
       dictionaryLoadPromise = loadDictionary().then((complete) => {
         if (!complete) dictionaryLoadPromise = null;
       }).finally(() => {
         panel?.removeAttribute("aria-busy");
+        results?.removeAttribute('data-dictionary-loading');
+        results?.querySelector('cc-data-loading')?.remove();
         if (searchInput) {
           searchInput.disabled = false;
           searchInput.placeholder = searchInput.dataset.readyPlaceholder || "Nhập chữ Hán, Pinyin hoặc nghĩa tiếng Việt...";
@@ -1362,7 +1369,7 @@
   })();
   </script>
   <script src="assets/js/speech-service.js?v=5"></script>
-  <script src="assets/js/tang-thu-cac.js?v=7"></script>
+  <script src="assets/js/tang-thu-cac.js?v=now-loading-1"></script>
   <script type="module" src="assets/js/firebase-auth.js?v=site-account-1"></script>
   <script type="module" src="assets/js/facebook-login.js?v=auth-unified-1"></script>
   <script type="module" src="assets/js/access-logger.js"></script>

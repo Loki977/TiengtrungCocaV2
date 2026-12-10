@@ -90,27 +90,14 @@
 }
 .practice-reaction[data-fire]::before { top: var(--fire-top); transform: scaleX(-1); }
 .practice-reaction[data-fire]::after { bottom: var(--fire-top); }
-.practice-reaction[data-fire="ten"]::before,
-.practice-reaction[data-fire="ten"]::after {
-  inset-inline: -5px;
-  background-image: url('../images/practice/combo-fire-ten.gif');
-  background-size: calc(var(--fire-edge) * 1.75) 100%;
-  background-repeat: round no-repeat;
-  filter: drop-shadow(0 0 6px #d939ffc0);
-}
 .practice-reaction[data-fire="ten"]::before {
   inset-inline: -1px;
   /* Fill past the GIF's transparent side margins and clip at the frame edges. */
-  background-size: 121% 100%;
-  background-repeat: no-repeat;
+  background: url('../images/practice/combo-fire-ten.gif') center / 121% 100% no-repeat;
+  filter: drop-shadow(0 0 6px #d939ffc0);
   transform: none;
 }
-.practice-reaction[data-fire="ten"]::after {
-  bottom: -12px;
-  height: calc(var(--fire-edge) * .5);
-  background-size: calc(var(--fire-edge) * 1.1) 100%;
-  transform: scaleY(-1);
-}
+.practice-reaction[data-fire="ten"]::after { content: none; background-image: none; }
 .practice-reaction[data-fire="ten"]:not(.practice-reaction--complete) { top: max(32px, env(safe-area-inset-top)); }
 .practice-reaction[data-fire] .practice-reaction__streak {
   color: #3d1e17;
@@ -146,7 +133,6 @@
   .practice-reaction[data-fire] { --fire-edge: 37px; --fire-top: -16px; }
   .practice-reaction[data-fire="ten"] { --fire-edge: 62px; --fire-top: -46px; }
   .practice-reaction[data-fire="ten"]:not(.practice-reaction--complete) { top: max(54px, env(safe-area-inset-top)); }
-  .practice-reaction[data-fire="ten"]::after { bottom: -20px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

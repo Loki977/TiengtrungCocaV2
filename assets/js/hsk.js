@@ -370,7 +370,7 @@
     window.__currentLessonData = null;
     panelsWrap.style.display = 'none';
     detailWrap.style.display = 'block';
-    detailWrap.innerHTML = '<p role="status" style="padding:24px;text-align:center">Đang tải bài học...</p>';
+    detailWrap.innerHTML = '<cc-data-loading role="status"><span>Now Loading</span></cc-data-loading>';
     await renderLessonDetail(lessonId, request, reuseProgress);
     if (scroll && request === detailRequest) detailWrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -380,13 +380,17 @@
     if (!d) return;
 
     currentLevel = `hsk${num}`;
+    const requestedLevel = currentLevel;
+    panelsWrap.innerHTML = '<cc-data-loading role="status"><span>Now Loading</span></cc-data-loading>';
 
     let lessonIndex = [];
     try {
       await loadAdminLearningSettings();
-      lessonIndex = await loadLessonIndex(currentLevel);
+      lessonIndex = await loadLessonIndex(requestedLevel);
+      if (requestedLevel !== currentLevel) return;
       currentLessonsIndex = lessonIndex;
     } catch (err) {
+      if (requestedLevel !== currentLevel) return;
       currentLessonsIndex = [];
       console.warn(err);
     }
@@ -541,7 +545,6 @@
       }
 
       // Chỉ tải JSON/static lesson sau khi quyền học theo lộ trình đã được xác minh.
-      detailWrap.innerHTML = '<p style="padding:24px;text-align:center">Đang tải bài học...</p>';
       const override = await loadLessonOverride(level, lessonId);
       const lesson = override?.content || await loadLessonJson(level, currentItem.file);
       if (request !== detailRequest) return;

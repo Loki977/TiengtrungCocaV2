@@ -235,8 +235,8 @@
     collection.loading = true;
     const list = $(`#${type}LibraryList`);
     const detail = $(`#${type}LibraryDetail`);
-    if (list) list.innerHTML = '<div class="library-loading">Đang tải dữ liệu…</div>';
-    if (detail) detail.innerHTML = '<div class="library-loading">Đang chuẩn bị nội dung…</div>';
+    if (list) list.innerHTML = '<cc-data-loading role="status"><span>Now Loading</span></cc-data-loading>';
+    if (detail) detail.replaceChildren();
 
     try {
       const response = await fetch(DATA_FILES[type], { cache: "force-cache" });

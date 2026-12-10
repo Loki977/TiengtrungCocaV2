@@ -18,6 +18,8 @@ window.addEventListener('cc-auth-state-changed', () => {
   els.game.classList.remove('active');
   els.result.classList.remove('active');
   els.setup.classList.add('active');
+  els.begin.disabled = false;
+  $('#challengeLoader').hidden = true;
   renderLevels();
 });
 const els={setup:$('#setup'),game:$('#game'),result:$('#result'),grid:$('#levelGrid'),begin:$('#beginBtn'),timer:$('#timer'),lives:$('#lives'),fill:$('#progressFill'),count:$('#questionCount'),difficulty:$('#difficulty'),chinese:$('#chinese'),answer:$('#answer'),submit:$('#submitBtn'),speak:$('#speakBtn'),feedback:$('#feedback'),retry:$('#retryBtn')};
@@ -28,7 +30,38 @@ function normalize(s){return String(s||'').toLowerCase().normalize('NFD').replac
 function tokens(s){return new Set(normalize(s).split(' ').filter(x=>x.length>1))}
 function similarity(a,b){const A=tokens(a),B=tokens(b);if(!A.size||!B.size)return 0;let hit=0;A.forEach(x=>{if(B.has(x))hit++});return (2*hit)/(A.size+B.size)}
 function isCorrect(input,q){const a=normalize(input),b=normalize(q.answer);if(!a)return false;if(a===b)return true;const keyWords=(q.answer.match(/[A-Za-zÀ-ỹĐđ]+/g)||[]).filter(w=>w.length>=4);const keyHit=keyWords.length?keyWords.filter(w=>a.includes(normalize(w))).length/keyWords.length:0;const ease=state.level<=3?BEGINNER_EASE_FACTOR:1;return similarity(a,b)>=.72*ease||(similarity(a,b)>=.58*ease&&keyHit>=.65*ease)}
-async function begin(){const request=++requestId;activeOwner=challengeOwner();try{const r=await fetch(`assets/data/translation-challenge/hsk${state.level}.json`);if(!r.ok)throw new Error('Không tải được dữ liệu');const questions=shuffle(await r.json()).slice(0,10);if(request!==requestId)return;window.dispatchEvent(new Event('cc:practice-reset'));state.questions=questions;Object.assign(state,{index:0,lives:3,correct:0,wrong:0,time:300,locked:false,sessionId:`${Date.now()}-${Math.random().toString(36).slice(2,10)}`});els.setup.classList.remove('active');els.result.classList.remove('active');els.game.classList.add('active');startTimer();renderQuestion()}catch(e){alert('Không thể bắt đầu thử thách. '+e.message)}}
+async function begin() {
+  if (els.begin.disabled) return;
+  const request = ++requestId;
+  activeOwner = challengeOwner();
+  const loader = $('#challengeLoader');
+  els.begin.disabled = true;
+  els.setup.classList.remove('active');
+  loader.hidden = false;
+  try {
+    const response = await fetch(`assets/data/translation-challenge/hsk${state.level}.json`);
+    if (!response.ok) throw new Error('Không tải được dữ liệu');
+    const questions = shuffle(await response.json()).slice(0, 10);
+    if (request !== requestId) return;
+    window.dispatchEvent(new Event('cc:practice-reset'));
+    state.questions = questions;
+    Object.assign(state, { index: 0, lives: 3, correct: 0, wrong: 0, time: 300, locked: false,
+      sessionId: Date.now() + '-' + Math.random().toString(36).slice(2, 10) });
+    els.result.classList.remove('active');
+    els.game.classList.add('active');
+    startTimer();
+    renderQuestion();
+  } catch (error) {
+    if (request === requestId) alert('Không thể bắt đầu thử thách. ' + error.message);
+  } finally {
+    if (request === requestId) {
+      els.begin.disabled = false;
+      loader.hidden = true;
+      if (!els.game.classList.contains('active')) els.setup.classList.add('active');
+    }
+  }
+}
+
 function renderQuestion(){const q=state.questions[state.index];state.locked=false;els.submit.disabled=false;els.answer.disabled=false;els.answer.value='';els.answer.focus();els.feedback.className='feedback';els.count.textContent=`Câu ${state.index+1}/10`;const shownDifficulty=Math.max(1,Math.round((q.difficulty||1)*(state.level<=3?BEGINNER_EASE_FACTOR:1)));els.difficulty.textContent='Độ khó '+'★'.repeat(shownDifficulty);els.chinese.textContent=q.chinese;els.fill.style.width=`${state.index*10}%`;els.lives.textContent='❤️'.repeat(state.lives)+'🖤'.repeat(3-state.lives)}
 function speak(){const q=state.questions[state.index];if(q)window.CCAudio?.speak({text:q.chinese,mode:'sentence',rate:.78,lang:'zh-CN'}).catch(()=>{})}
 function submit(){if(state.locked||activeOwner!==challengeOwner())return;const request=requestId;const q=state.questions[state.index];const input=els.answer.value.trim();if(!input){els.answer.focus();return}state.locked=true;els.submit.disabled=true;els.answer.disabled=true;const ok=isCorrect(input,q);window.dispatchEvent(new CustomEvent('cc:learning-answer',{detail:{correct:ok}}));if(ok){state.correct++;els.feedback.className='feedback show correct';els.feedback.innerHTML=`✅ Chính xác!<br><strong>${q.answer}</strong>`}else{state.wrong++;state.lives--;els.lives.textContent='❤️'.repeat(state.lives)+'🖤'.repeat(3-state.lives);els.feedback.className='feedback show wrong';els.feedback.innerHTML=`❌ Chưa đúng. Đáp án tham khảo:<br><strong>${q.answer}</strong>`}setTimeout(()=>{if(request!==requestId||!els.game.classList.contains('active'))return;if(state.lives<=0)return finish(false,'Bạn đã hết 3 mạng.');state.index++;if(state.index>=10)return finish(true,'Bạn đã dịch đúng đủ 10 câu!');renderQuestion()},ok?1800:2300)}

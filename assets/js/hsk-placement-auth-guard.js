@@ -1,7 +1,7 @@
 const pageType = document.body?.dataset.placementPage || 'test';
 const targetModule = pageType === 'result'
   ? './hsk-placement-result.js?v=site-account-1'
-  : './hsk-placement.js?v=site-account-1';
+  : './hsk-placement.js?v=now-loading-1';
 
 let featureStarted = false;
 let featureUid;

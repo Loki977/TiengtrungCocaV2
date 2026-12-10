@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="./assets/css/dark-mode.css?v=2">
   <link rel="stylesheet" href="./assets/css/app-shell.css?v=auth-unified-1">
   <script src="./assets/js/dark-mode.js"></script>
+  <link rel="stylesheet" href="assets/css/data-loading.css">
 </head>
 <body>
   <a class="skip-link" href="#mainContent">Bỏ qua điều hướng</a>
@@ -39,8 +40,7 @@
 
     <main id="mainContent" class="main">
       <section id="loadingView" class="panel loading-panel" aria-live="polite">
-        <div class="spinner" aria-hidden="true"></div>
-        <p>Đang chuẩn bị phòng thi…</p>
+        <cc-data-loading role="status"><span>Now Loading</span></cc-data-loading>
       </section>
 
       <section id="homeView" hidden>

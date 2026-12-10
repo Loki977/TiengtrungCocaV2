@@ -232,6 +232,8 @@ function controls() {
   ui.cover.hidden = playing;
   ui.cover.classList.toggle('opening', phase === 'ready');
   ui.start.disabled = phase === 'loading';
+  ui.cover.querySelector('cc-data-loading').hidden = phase !== 'loading';
+  ui.cover.querySelector('.cover-card').hidden = phase === 'loading';
 }
 
 function cover(title, copy, action) {
@@ -789,7 +791,6 @@ async function start() {
   if (phase === 'loading' || phase === 'playing') return;
   phase = 'loading';
   ui.answer.value = '';
-  cover('Đang tải từ vựng', 'Đang mở ngân hàng HSK của Cam&Coca.', 'Đang tải…');
   controls();
   try {
     const level = Number(ui.level.value);

@@ -1,6 +1,6 @@
 import { makePassage } from './self-study-passage.mjs';
 import { camVolumes, selectedCamVolume } from './self-study-volumes.js';
-import { startFinalQuiz, renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=practice-stickers-1';
+import { startFinalQuiz, renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=now-loading-1';
 
 const $ = (selector) => document.querySelector(selector);
 const panel = $('#study-panel');
@@ -365,7 +365,7 @@ async function loadLesson(id) {
   stopAudio();
   current = null;
   $('[data-go="quiz"]').disabled = true;
-  panel.innerHTML = '<p class="study-card" role="status">Đang tải bài học…</p>';
+  panel.innerHTML = '<cc-data-loading role="status"><span>Now Loading</span></cc-data-loading>';
   try {
     if (!cache.has(id)) {
       const [raw] = await Promise.all([getJson(root + entry.file), loadDetails(id)]);
@@ -603,7 +603,7 @@ export async function getGrammar(sentence = '') {
 }
 
 async function renderGrammar() {
-  panel.innerHTML = heading('Ngữ pháp', 'Cấu trúc trong bài và đối chiếu Tàng Thư Các.') + '<p class="study-muted">Đang tải cấu trúc…</p>';
+  panel.innerHTML = '<cc-data-loading role="status"><span>Now Loading</span></cc-data-loading>';
   const lesson = current;
   const items = await getGrammar();
   if (current !== lesson || view !== 'grammar') return;

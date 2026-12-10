@@ -15,8 +15,9 @@
   <link rel="stylesheet" href="assets/css/dark-mode.css?v=2" />
   <link rel="stylesheet" href="assets/css/app-shell.css?v=auth-unified-1" />
   <script src="assets/js/dark-mode.js"></script>
-  <link rel="stylesheet" href="assets/css/practice-feedback.css?v=purple-fire-2">
+  <link rel="stylesheet" href="assets/css/practice-feedback.css?v=purple-fire-3">
   <script defer src="assets/js/practice-feedback.js?v=fire-combo-1"></script>
+  <link rel="stylesheet" href="assets/css/data-loading.css">
 </head>
 <body class="pinyin-intro-page">
   <header class="header" id="header">
@@ -88,13 +89,13 @@
         <article class="pinyin-card pinyin-sound-section">
           <div class="sound-section-head"><div><span class="sound-section-badge">声母 · shēngmǔ</span><h3>Thanh mẫu</h3><p>Thanh mẫu là âm mở đầu. Hãy nghe thanh mẫu trong một <b>âm tiết thật</b>, thay vì đọc tên chữ cái Latinh. Ví dụ: <b>b</b> được nghe qua <b>bō 波</b>, không đọc thành “bi”.</p></div><button class="audio-btn" data-audio-id="comparison-bpmf" aria-label="Nghe mẫu nhóm b p m f">🔊 Nghe nhóm mẫu</button></div>
           <div class="pronunciation-notes"><span><b>Không bật hơi mạnh</b> b · d · g · j · zh · z</span><span><b>Bật hơi rõ</b> p · t · k · q · ch · c</span><span><b>Nghe vị trí lưỡi</b> j/q/x · zh/ch/sh/r · z/c/s</span></div>
-          <div class="pinyin-unit-grid" id="initialGrid" aria-label="21 thanh mẫu với âm tiết mẫu"><div class="audio-manifest-loading" role="status" aria-live="polite">Đang chuẩn bị audio thanh mẫu…</div></div>
+          <div class="pinyin-unit-grid" id="initialGrid" aria-label="21 thanh mẫu với âm tiết mẫu"><cc-data-loading class="audio-manifest-loading" role="status"><span>Now Loading</span></cc-data-loading></div>
         </article>
 
         <article class="pinyin-card pinyin-sound-section">
           <div class="sound-section-head"><div><span class="sound-section-badge">韵母 · yùnmǔ</span><h3>Vận mẫu</h3><p>Vận mẫu là phần âm đứng sau thanh mẫu và là nơi mang thanh điệu. Một số vận mẫu khi đứng đầu âm tiết được viết thêm <b>y</b> hoặc <b>w</b>; thẻ bên dưới dùng từ Hán thật để bạn nghe đúng âm Mandarin.</p></div><button class="audio-btn" data-audio-id="comparison-finals-basic" aria-label="Nghe sáu vận mẫu cơ bản">🔊 Nghe nhóm cơ bản</button></div>
           <div class="final-family"><span>Đơn: a · o · e · i · u · ü</span><span>Kép: ai · ei · ao · ou</span><span>Mũi: an · en · ang · eng · ong</span></div>
-          <div class="pinyin-unit-grid pinyin-unit-grid--finals" id="finalGrid" aria-label="Các vận mẫu cơ bản với âm tiết mẫu"><div class="audio-manifest-loading" role="status" aria-live="polite">Đang chuẩn bị audio vận mẫu…</div></div>
+          <div class="pinyin-unit-grid pinyin-unit-grid--finals" id="finalGrid" aria-label="Các vận mẫu cơ bản với âm tiết mẫu"><cc-data-loading class="audio-manifest-loading" role="status"><span>Now Loading</span></cc-data-loading></div>
         </article>
 
         <div class="blend-examples" aria-label="Ví dụ ghép âm"><button data-audio-id="tone-ma-neutral">m + a = <b>ma</b><span>🔊</span></button><button data-audio-id="syllable-ni">n + i = <b>ni</b><span>🔊</span></button><button data-audio-id="syllable-hao">h + ao = <b>hao</b><span>🔊</span></button><button data-audio-id="syllable-zhong">zh + ong = <b>zhong</b><span>🔊</span></button></div>

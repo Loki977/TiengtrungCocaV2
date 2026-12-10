@@ -256,12 +256,8 @@
   function setLoadingState(isLoading) {
     selectorEl.classList.toggle('is-loading', isLoading);
     fcScene.style.pointerEvents = isLoading ? 'none' : '';
-    if (isLoading) {
-      fcHanzi.textContent = '...';
-      fcPinyin.textContent = 'Đang tải dữ liệu';
-      fcMeaning.textContent = 'Vui lòng chờ';
-      fcType.textContent = currentDeckName;
-    }
+    fcScene.querySelector('cc-data-loading').hidden = !isLoading;
+    fcCard.style.visibility = isLoading ? 'hidden' : '';
   }
 
   function updateSelector() {
