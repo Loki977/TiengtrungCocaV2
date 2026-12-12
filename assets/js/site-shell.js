@@ -5,7 +5,7 @@
 
   const scriptUrl = document.currentScript?.src || new URL('assets/js/site-shell.js', document.baseURI).href;
   const stylesheetUrl = new URL('../css/app-shell.css?v=auth-unified-1', scriptUrl).href;
-  const aiChatScriptUrl = new URL('./ai-chat.js?v=cam-thu-ky-1', scriptUrl).href;
+  const aiChatScriptUrl = new URL('./ai-chat.js?v=cam-thu-ky-2', scriptUrl).href;
   const brandLogoUrl = new URL('../images/brand/site-logo.webp', scriptUrl).href;
   const faviconUrl = new URL('../images/brand/favicon-orange.png', scriptUrl).href;
   const AUTH_RETURN_KEY = 'cc_auth_return_url';

@@ -11,6 +11,7 @@ const HISTORY_KEY = 'cc_ai_chat_history_v1';
 const CACHE_KEY = 'cc_ai_chat_cache_v1';
 const USAGE_KEY = 'cc_ai_chat_usage_v1';
 const THEME_KEY = 'cc_ai_chat_theme';
+const READY_STATUS = 'Cam chinh gái đang nghe nè';
 const MAX_HISTORY = 30;
 const MAX_HISTORY_BYTES = 60_000;
 const MAX_CACHE_ITEMS = 20;
@@ -338,7 +339,7 @@ function renderHistory() {
 
 function setStatus(text, source = '') {
   statusText.textContent = text;
-  sourceText.textContent = source || (state.storageAvailable ? 'Sẵn sàng hỗ trợ' : 'Lịch sử cục bộ đang bị trình duyệt chặn');
+  sourceText.textContent = source || (state.storageAvailable ? '' : 'Lịch sử cục bộ đang bị trình duyệt chặn');
 }
 
 function setProcessing(processing) {
@@ -385,9 +386,8 @@ function openPanel() {
   if (matchMedia(MOBILE_QUERY).matches) closeButton.focus({ preventScroll: true });
   else input.focus();
   scrollMessages();
-  setStatus('Cam đang chuẩn bị…', 'Dữ liệu học tập chỉ tải khi bạn mở trợ lý');
+  setStatus(READY_STATUS);
   loadLocalKnowledge()
-    .then(() => setStatus('Sẵn sàng hỗ trợ'))
     .catch(() => setStatus('AI vẫn sẵn sàng', 'Chưa tải được một phần dữ liệu học tập'));
 }
 
@@ -533,7 +533,7 @@ async function requestAi(message, results, cacheKey) {
     draft.row.querySelector('.cc-ai-chat__message-meta')?.appendChild(copyButton);
     addHistory({ role: 'assistant', content: answer, source: responseSource, sources });
     if (responseSource === 'ai') cacheAnswer(cacheKey, answer, sources);
-    setStatus('Sẵn sàng hỗ trợ', sourceLabel(responseSource));
+    setStatus(READY_STATUS, sourceLabel(responseSource));
   } catch (error) {
     const aborted = error?.name === 'AbortError';
     if (aborted) {
@@ -583,7 +583,7 @@ async function handleMessage(rawMessage) {
     const result = { role: 'assistant', content, source: 'local', sources: librarySources(results.slice(0, 1)) };
     messageElement(result);
     addHistory(result);
-    setStatus('Sẵn sàng hỗ trợ', 'Đã trả lời bằng Tàng Thư nội bộ · không dùng lượt AI');
+    setStatus(READY_STATUS, 'Đã trả lời bằng Tàng Thư nội bộ · không dùng lượt AI');
     setProcessing(false);
     input.focus();
     return;
@@ -595,7 +595,7 @@ async function handleMessage(rawMessage) {
     const result = { role: 'assistant', content: cached.answer, source: 'cache', sources: validSources(cached.sources) };
     messageElement(result);
     addHistory(result);
-    setStatus('Sẵn sàng hỗ trợ', 'Đã dùng bản AI lưu gần đây · không dùng lượt mới');
+    setStatus(READY_STATUS, 'Đã dùng bản AI lưu gần đây · không dùng lượt mới');
     setProcessing(false);
     input.focus();
     return;
@@ -676,7 +676,7 @@ function buildUi() {
         <div class="cc-ai-chat__avatar" aria-hidden="true">${mascotPicture()}</div>
         <div class="cc-ai-chat__heading">
           <h2 id="ccAiChatTitle">Cam thư ký</h2>
-          <p class="cc-ai-chat__status"><span class="cc-ai-chat__status-dot" aria-hidden="true"></span><span data-cc-ai-status>Sẵn sàng hỗ trợ</span></p>
+          <p class="cc-ai-chat__status"><span class="cc-ai-chat__status-dot" aria-hidden="true"></span><span data-cc-ai-status>${READY_STATUS}</span></p>
         </div>
         <div class="cc-ai-chat__header-actions">
           <div class="cc-ai-chat__theme">
@@ -692,7 +692,7 @@ function buildUi() {
         </div>
       </header>
       <div class="cc-ai-chat__meta" aria-live="polite">
-        <span class="cc-ai-chat__source" data-cc-ai-source>Sẵn sàng hỗ trợ</span>
+        <span class="cc-ai-chat__source" data-cc-ai-source></span>
         <span class="cc-ai-chat__quota" data-cc-ai-quota></span>
       </div>
       <div class="cc-ai-chat__messages" data-cc-ai-messages role="log" aria-live="polite" aria-relevant="additions text"></div>
