@@ -7,7 +7,9 @@ async function fetchJson(url, cacheKey, { allowOffline = true } = {}) {
     if (!response.ok) throw new Error(`HTTP ${response.status}: ${url}`);
     const data = await response.json();
     memoryCache.set(url, data);
-    if (allowOffline) localStorage.setItem(cacheKey, JSON.stringify(data));
+    if (allowOffline) {
+      try { localStorage.setItem(cacheKey, JSON.stringify(data)); } catch { /* Storage full, use network data. */ }
+    }
     return structuredClone(data);
   } catch (error) {
     const cached = allowOffline ? localStorage.getItem(cacheKey) : null;
@@ -71,19 +73,19 @@ export async function loadConfig() {
 }
 
 export async function loadExamIndex(config) {
-  return fetchJson(config.examIndexPath, 'thi-thu:index:v2');
+  return fetchJson(config.examIndexPath + '?v=skills1', 'thi-thu:index:skills1');
 }
 
 export async function loadExam(path) {
-  const exam = await fetchJson(path, `thi-thu:exam:v2:${path}`);
+  const exam = await fetchJson(path + '?v=skills1', `thi-thu:exam:skills1:${path}`);
   const errors = validateExam(exam);
   if (errors.length) throw new Error(`Đề thi không hợp lệ:\n- ${errors.join('\n- ')}`);
   return exam;
 }
 
 export async function loadAnswerKey(exam) {
-  const key = await fetchJson(exam.answerKeyPath, `thi-thu:key:${exam.id}`, { allowOffline: false });
-  if (key.examId !== exam.id || key.standardVersion !== exam.standardVersion) {
+  const key = await fetchJson(exam.answerKeyPath + '?v=skills1', `thi-thu:key:${exam.id}`, { allowOffline: false });
+  if (key.contentVersion !== exam.contentVersion || key.examId !== exam.id || key.standardVersion !== exam.standardVersion) {
     throw new Error('Answer key không khớp đề thi hoặc phiên bản tiêu chuẩn.');
   }
   return key;

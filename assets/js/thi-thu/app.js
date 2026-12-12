@@ -1,10 +1,10 @@
-import { createAuthAdapter } from './auth-adapter.js?v=mock-ai-1';
-import { loadConfig, loadExamIndex, loadExam, loadAnswerKey, flattenQuestions } from './data-loader.js';
+import { createAuthAdapter } from './auth-adapter.js?v=skills-1';
+import { loadConfig, loadExamIndex, loadExam, loadAnswerKey, flattenQuestions } from './data-loader.js?v=skills-1';
 import { formatDuration, hasAnswer, scoreExam, evaluateWriting } from './exam-engine.js';
 import { SectionTimer } from './timer.js';
 import { AttemptStore, createAttemptId, getOwnerId } from './autosave.js?v=mock-ai-1';
 import { ExamAudioController } from './audio-controller.js?v=mock-ai-1';
-import { ReorderBoard } from './reorder-board.js';
+import { ReorderBoard } from './reorder-board.js?v=skills-1';
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
@@ -174,11 +174,15 @@ async function deleteSavedResult(result) {
   }
 }
 
+function examPath(meta, version) {
+  return version === 'skills-1' ? meta.path : './assets/data/mock-tests/archive/' + meta.id + '.json';
+}
+
 async function showHistory(meta, saved) {
   try {
     showOnly(els.loadingView);
     state.meta = meta;
-    state.exam = await loadExam(meta.path);
+    state.exam = await loadExam(examPath(meta, saved.contentVersion));
     state.questions = flattenQuestions(state.exam);
     state.answerKey = await loadAnswerKey(state.exam);
     const unlocked = effectiveAccessType(meta) !== 'vip' || state.auth.isVipActive();
@@ -298,7 +302,7 @@ async function reviewMistakes(rows, metaFor, section) {
     for (const row of rows) {
       const meta = metaFor(row);
       if (!row.answers || (effectiveAccessType(meta) === 'vip' && !state.auth.isVipActive())) continue;
-      const exam = await loadExam(meta.path);
+      const exam = await loadExam(examPath(meta, row.contentVersion));
       const details = scoreExam(exam, flattenQuestions(exam), await loadAnswerKey(exam), row.answers).details;
       for (const d of details) {
         const q = d.question;
@@ -465,6 +469,20 @@ async function startExam(resume = false) {
       return;
     }
   }
+  const version = resume ? saved.contentVersion || 'original' : 'skills-1';
+  if ((state.exam.contentVersion || 'original') !== version) {
+    const meta = state.meta;
+    try {
+      const loaded = await loadExam(examPath(meta, version));
+      if (meta !== state.meta || mode !== selectedMode()) return;
+      state.exam = loaded;
+      state.questions = flattenQuestions(loaded);
+      state.answerKey = null;
+    } catch (error) {
+      toast(error.message);
+      return;
+    }
+  }
   state.store?.close();
   state.mode = mode;
   state.attemptId = saved?.attemptId || createAttemptId();
@@ -565,16 +583,22 @@ function renderQuestion() {
   if (!question) return;
   state.currentSectionIndex = question.sectionIndex;
   const sectionQuestions = getSectionQuestions(question.sectionIndex);
-  const within = sectionQuestions.findIndex(item => item.id === question.id);
   const answeredInSection = sectionQuestions.filter(item => hasAnswer(state.answers[item.id])).length;
 
   els.sectionName.textContent = question.sectionTitle;
   els.partName.textContent = question.partTitle;
-  els.progressText.textContent = `Câu ${within + 1}/${sectionQuestions.length}`;
+  els.progressText.textContent = `Câu ${question.examNumber || state.currentIndex + 1}/${state.questions.length}`;
   els.sectionProgress.textContent = `${question.sectionTitle}: ${answeredInSection}/${sectionQuestions.length} câu đã làm`;
   els.questionInstruction.textContent = question.instruction || '';
   els.questionPrompt.textContent = question.prompt || '';
+  els.questionPrompt.hidden = question.prompt === question.instruction || question.questionType === 'reorder';
+  els.answerArea.classList.toggle('is-visual', !!question.visual);
+  els.questionContext.classList.toggle('is-symbol', question.questionType === 'true_false' && /\p{Extended_Pictographic}/u.test(question.context || ''));
   els.questionContextHanzi.textContent = question.context || '';
+  if (question.gapNumber) {
+    const label = '（' + question.gapNumber + '）';
+    els.questionContextHanzi.innerHTML = escapeHtml(question.context).replace(label, '<mark>' + label + '</mark>');
+  }
   els.questionContextPinyin.textContent = question.contextPinyin || '';
   els.questionContext.hidden = !question.context;
   els.questionContextPinyin.hidden = !question.contextPinyin;
@@ -648,11 +672,12 @@ function renderAnswer(question) {
   if (question.questionType === 'reorder' && Array.isArray(question.tokens)) {
     const board = new ReorderBoard({
       questionId: question.id,
+      unit: question.unit,
       tokens: question.tokens,
       savedOrder: state.tokenOrders[question.id],
       onChange: (answer, order) => {
         state.tokenOrders[question.id] = order;
-        setAnswer(question.id, answer, false);
+        setAnswer(question.id, order.length === question.tokens.length ? answer : '');
       },
     });
     els.answerArea.append(board.element);
@@ -713,7 +738,7 @@ function renderQuestionAudio(question) {
     return;
   }
   const changed = audioController.setQuestion(question, state.mode);
-  els.examAudioTitle.textContent = `Audio ${question.partTitle.toLowerCase()} · câu ${question.questionIndex + 1}`;
+  els.examAudioTitle.textContent = `Audio ${question.partTitle.toLowerCase()} · câu ${question.examNumber || state.currentIndex + 1}`;
   els.audioRule.textContent = state.mode === 'official'
     ? `Phát tự động tối đa ${question.repeatCount} lần; không tua hoặc nghe lại.`
     : 'Chế độ luyện tập cho phép nghe lại.';
@@ -749,10 +774,10 @@ function renderNavigator() {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'nav-number';
-      button.textContent = index + 1;
+      button.textContent = question.examNumber || state.questions.indexOf(question) + 1;
       button.dataset.questionId = question.id;
       button.dataset.index = state.questions.indexOf(question);
-      button.setAttribute('aria-label', `${section.title}, câu ${index + 1}`);
+      button.setAttribute('aria-label', `${section.title}, câu ${button.textContent}`);
       button.addEventListener('click', () => navigateTo(Number(button.dataset.index)));
       holder.append(button);
     });
@@ -884,6 +909,7 @@ function saveProgress(pausing = false) {
       audioQuestion: audioController.questionId,
       audioPosition: els.examAudio.ended ? 0 : els.examAudio.currentTime || 0,
       standardVersion: state.exam.standardVersion,
+      contentVersion: state.exam.contentVersion || 'original',
     });
   } catch (error) {
     if (pausing) throw error;
@@ -910,6 +936,7 @@ async function submitExam(auto = false) {
     result.attemptId = state.attemptId;
     result.mode = state.mode;
     result.standardVersion = state.exam.standardVersion;
+    result.contentVersion = state.exam.contentVersion || 'original';
     const subjectiveAnswers = Object.fromEntries(state.questions
       .filter(question => SUBJECTIVE_WRITING_TYPES.has(question.questionType) && hasAnswer(state.answers[question.id]))
       .map(question => [question.id, state.answers[question.id]]));
@@ -923,6 +950,7 @@ async function submitExam(auto = false) {
           const submitted = await state.auth.submitWritingAttempt({
             attemptId:state.attemptId,
             testId:state.exam.id,
+            contentVersion:state.exam.contentVersion || 'original',
             answers:state.answers,
             mode:state.mode,
             elapsedSeconds:result.elapsedSeconds,
@@ -1098,6 +1126,7 @@ async function retryWritingSubmission(event) {
     const submitted = await state.auth.submitWritingAttempt({
       attemptId:state.attemptId,
       testId:state.exam.id,
+      contentVersion:state.exam.contentVersion || 'original',
       answers:state.answers,
       mode:state.mode,
       elapsedSeconds:state.lastResult.elapsedSeconds,
@@ -1124,9 +1153,16 @@ function renderReview() {
   state.lastResult.details.forEach((detail, index) => {
     const article = document.createElement('article');
     article.className = `review-item ${detail.isCorrect === true ? 'is-correct' : detail.isCorrect === false ? 'is-wrong' : 'is-pending'}`;
-    const answer = detail.keyEntry?.correctAnswer ?? detail.keyEntry?.acceptedAnswers?.join(' / ') ?? 'Chấm theo rubric';
+    const q = detail.question;
+    const code = detail.keyEntry?.correctAnswer;
+    const option = q.options?.find(o => o.id === code);
+    const answer = option ? code + '. ' + option.text : code === 'true' ? 'Đúng' : code === 'false' ? 'Sai'
+      : code ?? detail.keyEntry?.acceptedAnswers?.join(' / ') ?? 'Xem nhận xét phần viết';
     article.innerHTML = `<span class="eyebrow">${escapeHtml(detail.question.sectionTitle)} · Câu ${index + 1}</span>
-      <h3>${escapeHtml(detail.question.prompt)}</h3>
+      <h3>${escapeHtml(q.prompt || q.instruction)}</h3>
+      ${q.context ? '<p lang="zh-CN">' + escapeHtml(q.context) + '</p>' : ''}
+      ${q.unit === 'clause' ? '<p>' + escapeHtml(q.tokens.join(' / ')) + '</p>' : ''}
+      ${(q.options || []).map(o => '<p>' + escapeHtml(o.id + '. ' + o.text) + '</p>').join('')}
       <p><strong>Bạn trả lời:</strong> ${escapeHtml(detail.userAnswer || 'Bỏ trống')}</p>
       <p><strong>Đáp án/chấm:</strong> ${escapeHtml(answer)}</p>
       ${detail.question.transcript ? `<details><summary>Transcript</summary><p lang="zh-CN">${escapeHtml(detail.question.transcript)}</p></details>` : ''}

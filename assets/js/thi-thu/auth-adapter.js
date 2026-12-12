@@ -130,7 +130,7 @@ export async function createAuthAdapter(config) {
     openVipPurchase() {
       return shared.vip?.openPurchase?.(user);
     },
-    async submitWritingAttempt({ attemptId, testId, answers, mode = 'official', elapsedSeconds = 0 }) {
+    async submitWritingAttempt({ attemptId, testId, contentVersion, answers, mode = 'official', elapsedSeconds = 0 }) {
       requireSession();
       const token = await user.getIdToken();
       const response = await fetch('./api/writing', {
@@ -141,7 +141,7 @@ export async function createAuthAdapter(config) {
         },
         body: JSON.stringify({
           action: 'submitAttempt',
-          data: { attemptId, testId, answers, mode, elapsedSeconds },
+          data: { attemptId, testId, contentVersion, answers, mode, elapsedSeconds },
         }),
       });
       const payload = await response.json().catch(() => ({}));

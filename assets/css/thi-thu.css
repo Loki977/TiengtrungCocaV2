@@ -421,3 +421,11 @@ html.dark-mode #homeView { --mock-soft:#1a3542; --mock-action:#346199; }
   .exam-toolbar-right { flex:none; }
   .exam-toolbar { gap:4px; }
 }
+/* Reading, sentence ordering and illustrated vocabulary */
+#questionPrompt, #questionContextHanzi { white-space: pre-line; overflow-wrap: anywhere; line-height: 1.75; }
+#questionContextHanzi { font-size: clamp(1.1rem, 1rem + .45vw, 1.38rem); }
+#questionContextHanzi mark { border-radius: 6px; background: #fde68a; color: #713f12; font-weight: 700; }
+.question-context.is-symbol #questionContextHanzi { display: block; text-align: center; font-size: 4rem; }
+.answer-area.is-visual { grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr)); }
+.answer-area.is-visual .option-hanzi { font-size: 2rem; }
+.reorder-board.is-clause .reorder-token { width: 100%; justify-content: space-between; white-space: normal; overflow-wrap: anywhere; text-align: left; line-height: 1.55; }

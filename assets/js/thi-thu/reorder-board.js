@@ -69,7 +69,7 @@ function tokenButton(item, selected) {
 }
 
 export class ReorderBoard {
-  constructor({ questionId, tokens, savedOrder = [], onChange }) {
+  constructor({ questionId, tokens, savedOrder = [], unit, onChange }) {
     this.items = createTokenItems(questionId, tokens);
     this.byId = new Map(this.items.map(item => [item.id, item]));
     this.order = sanitizeTokenOrder(this.items, savedOrder);
@@ -79,7 +79,9 @@ export class ReorderBoard {
     this.pointer = null;
     this.root = document.createElement('section');
     this.root.className = 'reorder-board';
-    this.root.setAttribute('aria-label', 'Sắp xếp các thẻ từ thành câu');
+    this.clauses = unit === 'clause';
+    this.root.classList.toggle('is-clause', this.clauses);
+    this.root.setAttribute('aria-label', this.clauses ? 'Sắp xếp các vế câu' : 'Sắp xếp các thẻ từ thành câu');
     this.render();
   }
 
@@ -108,7 +110,7 @@ export class ReorderBoard {
     this.order = moveToken(this.order, tokenId, { zone: 'bank' });
     const item = this.byId.get(tokenId);
     this.render();
-    this.emit(`${item?.text || 'Thẻ'} đã trở lại danh sách từ.`);
+    this.emit(`${item?.text || 'Thẻ'} đã trở lại danh sách thẻ.`);
   }
 
   reorder(tokenId, direction) {
@@ -246,12 +248,12 @@ export class ReorderBoard {
 
     const bankLabel = document.createElement('strong');
     bankLabel.className = 'reorder-board__label';
-    bankLabel.textContent = 'Các từ cho sẵn';
+    bankLabel.textContent = this.clauses ? 'Các vế câu cho sẵn' : 'Các từ cho sẵn';
     const bank = document.createElement('div');
     bank.className = 'reorder-token-zone reorder-token-bank';
     bank.dataset.dropZone = 'bank';
     bank.dataset.zone = 'bank';
-    bank.setAttribute('aria-label', 'Danh sách từ cho sẵn');
+    bank.setAttribute('aria-label', bankLabel.textContent);
 
     this.availableItems().forEach(item => {
       const button = tokenButton(item, false);

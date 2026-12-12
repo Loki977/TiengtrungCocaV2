@@ -97,11 +97,11 @@ function readJson(relativePath) {
   return JSON.parse(fs.readFileSync(absolute, 'utf8'));
 }
 
-function loadExam(testId) {
+function loadExam(testId, contentVersion) {
   const index = JSON.parse(fs.readFileSync(EXAM_INDEX, 'utf8'));
   const meta = index.find(item => item.id === testId && item.active !== false);
   if (!meta) throw new WritingApiError(404, 'exam_not_found', 'Không tìm thấy đề thi.');
-  const exam = readJson(meta.path);
+  const exam = readJson(contentVersion === 'skills-1' ? meta.path : `./assets/data/mock-tests/archive/${meta.id}.json`);
   if (exam.id !== testId) throw new WritingApiError(409, 'exam_mismatch', 'Dữ liệu đề thi không đồng nhất.');
   return exam;
 }
@@ -176,7 +176,7 @@ async function submitAttempt(req, token, data) {
   const attemptId = safeId(data.attemptId, 'attempt_id');
   const testId = safeId(data.testId, 'test_id');
   const answers = data.answers && typeof data.answers === 'object' ? data.answers : {};
-  const exam = loadExam(testId);
+  const exam = loadExam(testId, data.contentVersion);
   const questions = flattenQuestions(exam);
   const questionIds = new Set(questions.map(question => question.id));
   const safeAnswers = Object.fromEntries(Object.entries(answers)
@@ -222,6 +222,7 @@ async function submitAttempt(req, token, data) {
       ...attemptResult, details: [], answers: safeAnswers,
       examId: testId, attemptId, mode: safeText(data.mode, 24) || 'official',
       standardVersion: exam.standardVersion,
+      contentVersion: exam.contentVersion || 'original',
       elapsedSeconds: Math.max(0, Math.floor(Number(data.elapsedSeconds || 0))),
       writingSyncStatus: 'submitted',
       writingSubmissionIds: submissionRefs.map(ref => ref.id),
@@ -246,7 +247,7 @@ async function submitAttempt(req, token, data) {
     answerEntries.forEach(({ question, answer }, index) => {
       const rubric = rubricFor(question.questionType, exam.level);
       const id = submissionRefs[index].id;
-      const hash = gradingHash({ questionId: testId + ':' + question.id, answer, rubricVersion: RUBRIC_VERSION });
+      const hash = gradingHash({ questionId: testId + ':' + (exam.contentVersion || 'original') + ':' + question.id, answer, rubricVersion: RUBRIC_VERSION });
       transaction.create(submissionRefs[index], {
         submissionId: id,
         userId: token.uid,

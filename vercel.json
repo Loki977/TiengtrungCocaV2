@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
     "api/writing.js": {
-      "includeFiles": "assets/data/mock-tests/{exams,answer-keys}/**/*.json",
+      "includeFiles": "assets/data/mock-tests/{exams,answer-keys,archive}/**/*.json",
       "maxDuration": 120
     },
     "api/admin.js": {
