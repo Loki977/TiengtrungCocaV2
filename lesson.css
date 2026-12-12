@@ -992,3 +992,56 @@ html.dark-mode .bottom-nav {
 @media (max-width: 899px) {
   .writing-lesson-page .cc-learning-hud { display: none; }
 }
+
+.writing-tools, .word-example { display: none; }
+@media (min-width: 900px) {
+  html:not(.dark-mode) .writing-lesson-page { background: linear-gradient(135deg,#fffdfa,var(--study-wash)); --navy: var(--study-text); --muted: #625a56; }
+  .writing-lesson-page .lesson-shell { width: min(1190px,calc(100% - 52px)); padding-top: 24px; }
+  .writing-lesson-page .lesson-heading { margin-block: 16px; }
+  .writing-lesson-page .lesson-heading h1 { font-size: clamp(1.45rem,2.3vw,2.25rem); line-height: 1.25; }
+  .writing-tools, .pad-controls, #writingPad form, .pad-letters { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .writing-tools { justify-content: center; margin: 12px 0; }
+  .writing-tools label, .pad-controls label { font-weight: 600; font-size: .92rem; cursor: pointer; }
+  .writing-tools input, .pad-controls input { accent-color: var(--study-highlight); }
+  .writing-tools button, #writingPad button {
+    min-height: 44px; padding: 8px 16px; border: 1px solid #dbcfc3; border-radius: 12px;
+    background: #fffefb; color: var(--study-text); font-weight: 700;
+  }
+  .writing-tools button:disabled, #writingPad button:disabled { opacity: .6; cursor: default; }
+  #writingPad { width: min(470px,90vw); max-height: 92dvh; margin: auto; background: #fffaf0; color: #43332a; padding: 22px; border: none; border-radius: 24px; }
+  #writingPad::backdrop { background: #180e1ccb; }
+  #writingPad form, .pad-controls { justify-content: space-between; }
+  #writingPad h2 { font-size: 1.24rem; margin: 0; color: #43332a !important; }
+  .pad-letters { flex-wrap: nowrap; overflow-x: auto; padding-block: 10px; gap: 6px; }
+  #writingPad .pad-letters button { font-size: 1.2rem; min-width: 46px; padding: 6px; }
+  #writingPad button[aria-pressed="true"], .writing-tools button:enabled:hover, #writingPad button:enabled:hover {
+    background: var(--study-highlight); color: white;
+  }
+  .pad-paper {
+    container-type: inline-size; width: min(100%,52vh); margin: 6px auto 16px; aspect-ratio: 1; position: relative;
+    border: 2px solid #ca846c; background-color: white;
+    background-image: linear-gradient(45deg,transparent 49.86%,#ebcabf 50%,transparent 50.14%),
+      linear-gradient(-45deg,transparent 49.86%,#ebcabf 50%,transparent 50.14%),
+      linear-gradient(transparent 49.86%,#e19885 50%,transparent 50.14%),
+      linear-gradient(90deg,transparent 49.86%,#e19885 50%,transparent 50.14%);
+  }
+  .pad-paper span:not([hidden]) { display: grid; place-items: center; position: absolute; inset: 0; color: #b3533a38; font: 86cqw/1 KaiTi,STKaiti,serif; user-select:none; }
+  .pad-paper canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+  .writing-lesson-page .workspace:not(.is-sentence) { grid-template-columns: minmax(0,1fr) minmax(260px,33%); gap: 18px; }
+  .writing-lesson-page :is(.study-card,.memory-panel) { min-height: 380px; border-radius: 22px; box-shadow: 0 6px 26px #3f2c2010; }
+  html:not(.dark-mode) .writing-lesson-page :is(.study-card,.memory-panel) { background: #fffefa; border-color: #e9ded1; }
+  .writing-lesson-page .study-card { padding: 24px; }
+  .writing-lesson-page .memory-empty { min-height: 248px; }
+  .writing-lesson-page .memory-word { overflow-wrap: anywhere; font-size: clamp(2rem,3.6vw,3.5rem); }
+  .writing-lesson-page .memory-note.mobile-note { display: none; }
+  .word-example { display: grid; gap: 5px; border-top: 1px solid #96755742; padding-top: 15px; font-size: .98rem; line-height: 1.5; }
+  .word-example strong { font-size: 1.28rem; }
+  .word-example span:first-of-type { color: var(--study-highlight); }
+  html.dark-mode .word-example span:first-of-type { color: var(--rail-current); }
+  .writing-lesson-page :is(.check-answer-btn,.bottom-nav .primary) { background: var(--study-highlight); color: white; }
+}
+
+@media (min-width:900px) {
+  .writing-guide summary { cursor:pointer; padding:10px 0; font-weight:700; }
+  .memory-panel:has(.writing-guide[open]) .memory-empty { min-height:85px; font-size:.9rem; }
+}

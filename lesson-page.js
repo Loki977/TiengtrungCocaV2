@@ -2,7 +2,7 @@ import "./assets/js/speech-service.js?v=5";
 import { doc, getDocFromServer } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
 import {
   annotateWritingLesson,
-  areAnswersExactlyEquivalent,
+  matchesWritingWord,
   areWritingSentenceTranslationsEquivalent,
   areWritingChineseSentencesEquivalent,
   getWritingAnswerSegments,
@@ -13,8 +13,8 @@ import {
   normalizeAnswer,
   normalizePinyin,
   normalizeWritingLessonContent
-} from "./lesson-engine.js?v=writing-input-1";
-import { getLessonConfig } from "./lesson-config.js";
+} from "./lesson-engine.js?v=201-writing";
+import { getLessonConfig } from "./lesson-config.js?v=201-writing";
 import { SentenceStructure } from "./assets/js/sentence-structure.js";
 
 const params = new URLSearchParams(window.location.search);
@@ -333,9 +333,25 @@ function renderShell() {
       </header>
 
       <section class="lesson-heading">
-        <h1 id="pageTitle">${state.lesson.title} – Từ vựng</h1>
+        <h1 id="pageTitle">${escapeHtml(state.lesson.title)} – Từ vựng</h1>
         <p id="pageDescription">Học hết từ vựng trước, sau đó luyện viết câu mẫu của bài.</p>
+        <div class="writing-tools">
+          <button id="openPad" type="button">Luyện nét chữ</button>
+          <label><input type="checkbox" id="holdCard"> Dừng để xem ví dụ</label>
+        </div>
       </section>
+      <dialog id="writingPad" aria-labelledby="padHeading">
+        <form method="dialog"><h2 id="padHeading">Tập viết chữ Hán</h2><button aria-label="Đóng bảng viết">×</button></form>
+        <div class="pad-letters" id="padLetters"></div>
+        <div class="pad-paper"><span id="padGlyph" lang="zh-Hans" aria-hidden="true"></span>
+          <canvas width="800" height="800" aria-label="Viết bằng chuột hoặc bút trên ô vuông"></canvas>
+        </div>
+        <div class="pad-controls">
+          <label><input id="padModel" type="checkbox" checked> Chữ mẫu</label>
+          <button id="undoStroke" type="button">Hoàn tác</button>
+          <button id="clearPad" type="button">Viết lại</button>
+        </div>
+      </dialog>
 
       <section class="workspace">
         <article class="study-card">
@@ -411,6 +427,13 @@ function syncWritingKeyboard() {
 }
 
 function bindEvents() {
+  bindWritingPad();
+  const hold = document.getElementById("holdCard");
+  try { hold.checked = localStorage.getItem("cc_holdWritingCard") === "1"; } catch {}
+  hold.onchange = () => {
+    if (hold.checked) clearTimeout(advanceTimer);
+    try { localStorage.setItem("cc_holdWritingCard", hold.checked ? "1" : "0"); } catch {}
+  };
   window.visualViewport?.addEventListener("resize", syncWritingKeyboard);
   document.addEventListener("focusin", syncWritingKeyboard);
   document.addEventListener("focusout", () => requestAnimationFrame(syncWritingKeyboard));
@@ -442,6 +465,7 @@ function bindEvents() {
     renderCurrentCard();
   });
   document.getElementById("listenWriteMode").addEventListener("change", (event) => {
+    renderCurrentCard();
     if (event.target.checked) {
       speakCurrent(TTS_NORMAL_RATE);
     }
@@ -508,6 +532,8 @@ function renderCurrentCard() {
   const isRevealed = state.revealed.has(getCurrentCardKey());
   const isAnswered = state.answered.has(getCurrentCardKey());
   const prompt = getPrompt(item);
+  document.getElementById("writingPad").close();
+  document.getElementById("openPad").disabled = expectsChinese() && !isRevealed && !isAnswered;
 
   state.isCompletingAnswer = false;
   state.isReadingAnswer = false;
@@ -620,7 +646,7 @@ function submitCurrentAnswer(input) {
     playSuccessSound();
 
     dispatchLearningEvent("cc:learning-answer", { correct: true, phase: state.currentPhase });
-    advanceTimer = setTimeout(goNext, 450);
+    if (!holdForPractice()) advanceTimer = setTimeout(goNext, 450);
     return;
   }
 
@@ -662,7 +688,7 @@ async function completeCurrentSentence(input, item) {
   state.isCompletingAnswer = false;
   setFeedback("Chính xác.", "good");
   setNextButtonState(false);
-  goNext();
+  if (!holdForPractice()) goNext();
 }
 
 function setNextButtonState(disabled, label = "Tiếp") {
@@ -815,8 +841,12 @@ function getInstructionText(isSentence) {
     : "Nhìn chữ Hán, gõ nghĩa tiếng Việt.";
 }
 
+function expectsChinese() {
+  return state.mode === "vi-to-cn" || document.getElementById("listenWriteMode").checked;
+}
+
 function getInputPlaceholder(isSentence) {
-  if (state.mode === "cn-to-vi") {
+  if (!expectsChinese()) {
     return "Nhập nghĩa tiếng Việt";
   }
 
@@ -838,7 +868,7 @@ function getPrompt(item) {
 }
 
 function isCorrectAnswer(value, item) {
-  if (state.mode === "cn-to-vi") {
+  if (!expectsChinese()) {
     // Từ đơn may use a natural word order such as "to lớn" instead of
     // "lớn, to". Keep sentence, Chinese and pinyin answers exact.
     return state.currentPhase === "vocabulary"
@@ -848,11 +878,11 @@ function isCorrectAnswer(value, item) {
 
   const language = /\p{Script=Han}/u.test(value) ? "zh" : "pinyin";
   if (state.currentPhase === "sentence") return areWritingChineseSentencesEquivalent(value, item, language);
-  return areAnswersExactlyEquivalent(value, language === "zh" ? item.chinese : item.pinyin, language);
+  return matchesWritingWord(value, item, language);
 }
 
 function getExpectedAnswerValue(item) {
-  if (state.mode === "cn-to-vi") {
+  if (!expectsChinese()) {
     return String(item.vietnamese || "");
   }
 
@@ -860,7 +890,7 @@ function getExpectedAnswerValue(item) {
 }
 
 function getTokenStates(item, input, reveal = false) {
-  const language = state.mode === "cn-to-vi" ? "vi" : /\p{Script=Han}/u.test(input) ? "zh" : "pinyin";
+  const language = !expectsChinese() ? "vi" : /\p{Script=Han}/u.test(input) ? "zh" : "pinyin";
   const expected = { vi: item.vietnamese, zh: item.chinese, pinyin: item.pinyin }[language] || item.chinese;
   const states = getWritingAnswerSegments(expected, input, language, reveal);
   return reveal && isCorrectAnswer(input, item) ? states.map(() => "correct") : states;
@@ -885,10 +915,11 @@ function renderAnswerMeter(item, inputValue = "", revealResult = false) {
 }
 
 function renderMemory(item) {
+  document.getElementById("openPad").disabled = false;
   const isSentence = state.currentPhase === "sentence";
   if (isSentence) {
     const reveal = document.getElementById("sentenceReveal");
-    if (state.mode === "vi-to-cn") {
+    if (expectsChinese()) {
       reveal.hidden = false;
       sentenceStructure.render(reveal, item.components, {
         animate: true,
@@ -906,6 +937,8 @@ function renderMemory(item) {
   }
   const wordTypes = Array.isArray(item.wordTypes) ? item.wordTypes : [];
   const chineseContent = escapeHtml(item.chinese || "...");
+  const example = item.examples?.find(row => row.chinese && row.vietnamese)
+    || getLessonSentences().find(row => row.chinese.includes(item.chinese));
 
   document.getElementById("memoryBox").innerHTML = `
     <div class="memory-content${wordTypes.length ? " has-word-type" : ""}">
@@ -913,7 +946,9 @@ function renderMemory(item) {
       <p class="memory-pinyin">${escapeHtml(item.pinyin || "")}</p>
       <p class="memory-meaning">${escapeHtml(item.vietnamese || "")}</p>
       ${wordTypes.length ? `<p class="memory-word-type">${wordTypes.map(escapeHtml).join(" / ")}</p>` : ""}
-      <p class="memory-note">Câu ví dụ của bài được tách sang phần luyện viết sau khi học hết từ vựng.</p>
+      ${example ? `<div class="word-example"><strong lang="zh-Hans">${escapeHtml(example.chinese)}</strong>
+        <span>${escapeHtml(example.pinyin)}</span><span>${escapeHtml(example.vietnamese)}</span></div>` : ""}
+      <p class="memory-note${example ? " mobile-note" : ""}">Câu ví dụ của bài được tách sang phần luyện viết sau khi học hết từ vựng.</p>
     </div>
   `;
 }
@@ -934,7 +969,13 @@ function renderMemoryEmpty() {
   reveal.replaceChildren();
   reveal.hidden = true;
   if (isSentence) return;
+  const guide = state.config.lessons.find(entry => entry.lessonId === lessonId)?.guide;
   document.getElementById("memoryBox").innerHTML = `
+    ${guide ? `<details class="word-example writing-guide">
+        <summary>Mẫu câu của bài</summary>
+        <p>${escapeHtml(guide.tip)}</p>
+        <strong lang="zh-Hans">${escapeHtml(guide.zh)}</strong>
+        <p>${escapeHtml(guide.py)}</p><p>${escapeHtml(guide.vi)}</p></details>` : ""}
     <div class="memory-empty">
       Trả lời đúng hoặc bấm “Đáp án” để xem từ, pinyin và nghĩa.
     </div>
@@ -1116,4 +1157,93 @@ async function saveCurrentWord() {
   renderBookmarkButton();
   const marked = bookmarkedWords.some(entry => entry.level === level && entry.chinese === vocabulary.chinese);
   setFeedback(marked ? "Đã lưu từ này." : "Đã bỏ dấu trang.", "good");
+}
+
+function holdForPractice() {
+  return matchMedia("(min-width: 900px)").matches
+    && (document.getElementById("holdCard").checked || document.getElementById("writingPad").open);
+}
+
+// Strokes belong to this card only. The scratchpad never marks an answer correct.
+function bindWritingPad() {
+  const pad = document.getElementById("writingPad");
+  const canvas = pad.querySelector("canvas");
+  const model = pad.querySelector("#padGlyph");
+  const showModel = pad.querySelector("#padModel");
+  const undo = pad.querySelector("#undoStroke");
+  const clear = pad.querySelector("#clearPad");
+  const letters = pad.querySelector("#padLetters");
+  const ctx = canvas.getContext("2d");
+  let sheets = new Map();
+  let strokes = [];
+  let pointer = null;
+  let currentCard = "";
+
+  function draw(a, b) {
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x + .01, b.y);
+    ctx.strokeStyle = "#312421";
+    ctx.lineWidth = 14;
+    ctx.lineCap = "round";
+    ctx.stroke();
+  }
+
+  function repaint() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (const stroke of strokes) {
+      stroke.forEach((point, i) => draw(stroke[i - 1] || point, point));
+    }
+    undo.disabled = clear.disabled = !strokes.length;
+  }
+
+  function choose(button) {
+    for (const node of letters.children) node.setAttribute("aria-pressed", String(button === node));
+    const glyph = button.textContent;
+    model.textContent = glyph;
+    if (!sheets.has(glyph)) sheets.set(glyph, []);
+    strokes = sheets.get(glyph);
+    repaint();
+  }
+
+  document.getElementById("openPad").onclick = () => {
+    clearTimeout(advanceTimer);
+    const glyphs = [...new Set(getCurrentItem().chinese.match(/\p{Script=Han}/gu) || [])];
+    if (!glyphs.length) return;
+    if (currentCard !== getCurrentCardKey()) sheets.clear();
+    currentCard = getCurrentCardKey();
+    letters.replaceChildren();
+    for (const glyph of glyphs) {
+      const button = document.createElement("button");
+      button.textContent = glyph;
+      button.onclick = () => choose(button);
+      letters.append(button);
+    }
+    choose(letters.firstElementChild);
+    pad.showModal();
+  };
+  showModel.onchange = () => { model.hidden = !showModel.checked; };
+  undo.onclick = () => { strokes.pop(); repaint(); };
+  clear.onclick = () => { strokes.length = 0; repaint(); };
+  function trace(event) {
+    if (pointer !== event.pointerId) return;
+    const box = canvas.getBoundingClientRect();
+    const point = { x: (event.clientX - box.left) * canvas.width / box.width,
+      y: (event.clientY - box.top) * canvas.height / box.height };
+    const stroke = strokes.at(-1);
+    draw(stroke.at(-1) || point, point);
+    stroke.push(point);
+  }
+  canvas.onpointerdown = event => {
+    if (event.button !== 0 || pointer !== null) return;
+    pointer = event.pointerId;
+    canvas.setPointerCapture(pointer);
+    strokes.push([]);
+    undo.disabled = clear.disabled = false;
+    trace(event);
+  };
+  canvas.onpointermove = trace;
+  canvas.onlostpointercapture = () => { pointer = null; };
+  pad.onclose = () => { pointer = null; };
+  matchMedia("(min-width: 900px)").addEventListener("change", () => pad.close());
 }

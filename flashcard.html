@@ -350,6 +350,59 @@
   <link rel="stylesheet" href="assets/css/app-shell.css?v=201-sync" />
   <script src="assets/js/dark-mode.js"></script>
   <link rel="stylesheet" href="assets/css/data-loading.css?v=account-loading-1">
+  <style>
+    .fc-preference { display:none }
+    @media (min-width:900px) {
+      html[data-desktop] .fc-page {
+        --sheet:#fffefa; --ink:var(--study-text); --accent:var(--study-highlight);
+        background:linear-gradient(135deg, #fffefa, color-mix(in srgb, var(--study-wash) 70%, white)) !important;
+        display:grid; grid-template-columns:minmax(272px, 330px) minmax(0, 670px);
+        justify-content:center; align-items:start; gap:clamp(24px,4vw,68px);
+        padding:calc(var(--header-h) + clamp(26px,5vh,64px)) clamp(24px,4vw,64px) 40px;
+      }
+      html[data-desktop].dark-mode .fc-page { --sheet:#202938; --ink:#f5f7fd; --accent:#f7c58d; background:#101724 !important }
+      html[data-desktop] body .fc-page .deck-banner {
+        background:var(--sheet) !important; border:1px solid #8882; border-radius:24px;
+        box-shadow:0 12px 40px #3925170a; padding:24px !important;
+      }
+      .fc-page .deck-banner .container { padding:0; width:100% }
+      .fc-page .deck-banner::after,.fc-page .fc-flip-badge,.fc-page .fc-mastered-counter { display:none }
+      .fc-page .deck-banner__title { font-size:clamp(19px,1.65vw,24px) !important; text-align:left }
+      .fc-page .deck-banner__title::before { content:"字 卡    /    FLASHCARD"; white-space:pre; display:block; font:800 12px/2 sans-serif; letter-spacing:.14em; margin-bottom:6px; color:var(--accent) }
+      .fc-page .deck-selector { display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:0; width:100%; border:0 !important; border-radius:0 !important; overflow:visible; background:none !important }
+      .fc-page .deck-btn { min-width:0; padding:14px 5px !important; border-radius:13px !important; box-shadow:none; border:1px solid #8882 !important; color:var(--ink) !important; background:#8881 !important }
+      .fc-page .deck-btn-count { color:#3e4856; background:#ffffffc9 }
+      .fc-page .deck-progress,.fc-page .fc-mode-bar { padding:0 }
+      .fc-page .deck-progress__bar { background:#8882 }
+      .fc-page .deck-progress__fill { background:var(--accent) }
+      .fc-page .fc-mode-bar { grid-template-columns:1fr; margin:22px 0; gap:8px }
+      .fc-page .fc-mode-btn { border-radius:12px; font-size:.92rem }
+      .fc-page .fc-mode-btn.is-active, .fc-page .fc-front__audio { background:var(--study-highlight); color:#fff; border:0; box-shadow:none }
+      .fc-preference { display:flex; align-items:center; gap:9px; border-top:1px solid #8883; padding-top:19px; font-size:.92rem; font-weight:650; color:var(--ink); cursor:pointer }
+      .fc-preference input { width:17px; height:17px; accent-color:var(--accent) }
+      .fc-page:has(#fcHidePinyin:checked) #fcPinyin { visibility:hidden }
+      .fc-page .fc-main,.fc-page .fc-container { padding:0; min-width:0; width:100% }
+      .fc-page .fc-lesson-row { margin-bottom:12px; text-align:left }
+      .fc-page .fc-lesson-label { font-size:1.2rem; font-weight:800; padding:0; margin:0; background:none; color:var(--ink) }
+      .fc-page .fc-scene,.fc-page .fc-actions,.fc-page .fc-stats,.fc-page .fc-nav { max-width:none; margin:0 auto 16px }
+      .fc-page .fc-card { padding:0; height:clamp(310px,39vh,414px); filter:drop-shadow(0 10px 14px #3523100c) }
+      .fc-page .fc-card__face { border-radius:26px; justify-content:safe center; overflow:auto; overflow-wrap:anywhere; padding:24px }
+      .fc-page .fc-card__front { background:radial-gradient(ellipse at right top, color-mix(in srgb,var(--accent) 9%,transparent),transparent 60%),var(--sheet) !important; border:1px solid #8883 !important; box-shadow:none !important }
+      .fc-page .fc-card__front::before { content:""; position:absolute; inset:12px; pointer-events:none; border:1px solid color-mix(in srgb,var(--accent) 14%,transparent); border-radius:18px }
+      .fc-page .fc-front__hanzi { font:700 clamp(54px,6.2vw,96px)/1.2 "KaiTi","Noto Serif SC",serif; color:var(--ink); margin-bottom:8px }
+      .fc-page .fc-front__hanzi.is-long { font-size:clamp(30px,3.4vw,48px) }
+      .fc-page .fc-front__pinyin { color:var(--accent); font-weight:700 }
+      .fc-page .fc-front__audio { position:absolute; right:24px; top:24px }
+      .fc-page .fc-front__hint { bottom:24px; color:var(--ink) }
+      .fc-page .fc-card__back { background:linear-gradient(135deg,var(--study-highlight),var(--study-text)) !important; box-shadow:none !important; border:none !important }
+      .fc-page .fc-back__meaning { font-size:clamp(1.5rem,2.4vw,2.25rem) }
+      .fc-page .fc-back__flip-hint { position:static; margin-top:12px; color:#fffd }
+      .fc-page .fc-actions button { padding:12px; border-radius:15px }
+      .fc-page .fc-stats { border-radius:16px; overflow:hidden; box-shadow:none !important }
+      .fc-page .fc-stat { padding:10px; border-radius:14px; box-shadow:none }
+      .fc-page .fc-keyboard-hints { margin-top:12px }
+    }
+  </style>
 </head>
 <body>
   <!-- ========== HEADER ========== -->
@@ -414,6 +467,7 @@
           </button>
           <div class="fc-mastered-counter" aria-live="polite">✅ Đã thuộc: <strong id="masteredCounter">0</strong></div>
         </div>
+        <label class="fc-preference"><input type="checkbox" id="fcHidePinyin"> Ẩn pinyin ở mặt trước</label>
       </div>
     </div>
 
@@ -589,7 +643,7 @@
   </div>
 
   <!-- Scripts: page logic, then shared app -->
-  <script src="assets/js/flashcard.js?v=now-loading-1"></script>
+  <script src="assets/js/flashcard.js?v=201"></script>
   <script src="assets/js/site-shell.js?v=201-sync"></script>
   <script src="assets/js/app.js?v=auth-modal-20260726"></script>
   <script src="assets/js/speech-service.js?v=5"></script>

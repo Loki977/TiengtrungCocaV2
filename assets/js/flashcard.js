@@ -379,6 +379,8 @@
 
     const c = cards[currentIndex];
     fcHanzi.textContent = c.chinese;
+    fcHanzi.classList.toggle('is-long', Array.from(c.chinese).length > 5);
+    fcScene.setAttribute('aria-label','Xem nghĩa của thẻ');
     fcPinyin.textContent = c.pinyin;
     fcType.textContent = c.level;
     fcMeaning.textContent = c.vietnamese;
@@ -442,6 +444,7 @@
     if (!cards.length) return;
     isFlipped = toState !== undefined ? toState : !isFlipped;
     fcCard.classList.toggle('flipped', isFlipped);
+    fcScene.setAttribute('aria-label',isFlipped ? 'Xem lại từ' : 'Xem nghĩa của thẻ');
     fcCard.classList.remove('card--pressed');
     void fcCard.offsetWidth;
     fcCard.classList.add('card--pressed');
@@ -566,6 +569,7 @@
 
   fcScene.addEventListener('click', () => flipCard());
   fcScene.addEventListener('keydown', e => {
+    if (e.target !== fcScene) return;
     if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
       e.stopPropagation();
@@ -605,6 +609,7 @@
     }
     if (!fcSavedPanel.hidden) return;
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+    if (e.target.closest('button') && e.key === ' ') return;
     switch (e.key) {
       case ' ': e.preventDefault(); flipCard(); break;
       case 'ArrowLeft': if (currentIndex > 0) { currentIndex--; updateCard(); } break;
@@ -618,6 +623,11 @@
     }
   });
 
+  const hidePinyin = document.getElementById('fcHidePinyin');
+  try { hidePinyin.checked = localStorage.getItem('cc_fcHidePinyin') === '1'; } catch {}
+  hidePinyin.addEventListener('change', () => {
+    try { localStorage.setItem('cc_fcHidePinyin', hidePinyin.checked ? '1' : '0'); } catch {}
+  });
   buildSelector();
   hydrateCounts();
   window.addEventListener('cc-auth-state-changed', () => {

@@ -38,3 +38,21 @@ body.admin-modal-open{overflow:hidden}.admin-vip-modal{position:fixed;inset:0;z-
 #xpGrantTarget { overflow-wrap: anywhere; margin: 6px 0 18px; }
 #xpGrantError { color: #982d25; }
 #xpGrantError:empty { display: none; }
+
+@media (min-width:900px) {
+  :is(#tab-writing,#tab-content) .sticky-actions { gap:10px; padding:12px; border:1px solid var(--line); box-shadow:0 8px 24px #16284009; border-radius:16px }
+  :is(#cmsLesson,#writingCmsLesson) { flex:1 1 240px; min-width:0; text-overflow:ellipsis }
+  :is(#tab-writing,#tab-content) .cms-pane textarea { font:500 15px/2 "Segoe UI",sans-serif; padding:14px 18px; min-height:340px; resize:vertical; background:repeating-linear-gradient(#fff 0 29px,#edf2f7 29px 30px) 0 14px; color:#193750 }
+  :is(#tab-writing,#tab-content) .cms-tab { border-radius:10px; padding:10px 15px }
+  .cms-details .admin-box { display:grid; grid-template-columns:2fr 2fr 1fr; gap:8px 16px; align-items:start; margin-top:14px }
+  .cms-details h3 { grid-column:1/-1; margin-bottom:0 }
+  .cms-details .smallarea { min-height:54px; height:54px; resize:vertical }
+  :is(#tab-writing,#tab-content) .save-status { font-weight:700 }
+}
+
+#toggleWritingAccess { display:none }
+@media (min-width:900px) {
+  #toggleWritingAccess { display:inline-flex; margin-left:auto }
+  .writing-access-box h3 { display:flex; align-items:center; gap:12px; margin:0 }
+  .writing-access-box:has(#toggleWritingAccess[aria-expanded="false"]) #writingAccessControls { display:none }
+}

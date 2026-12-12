@@ -59,6 +59,21 @@
 
   function init() {
     bindTabs();
+    $("#archiveLookup")?.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const term = $("#archiveTerm").value.trim();
+      const tab = $("#archiveScope").value;
+      if (!term || !ARCHIVE_TABS.includes(tab)) return;
+      await activateTab(tab);
+      if (state.activeTab !== tab) return;
+      if (tab === "dictionary") {
+        await window.doSearch(term);
+      } else {
+        const input = $("#" + tab + "LibrarySearch");
+        input.value = term;
+        input.dispatchEvent(new Event("input", { bubbles:true }));
+      }
+    });
     bindGrammarControls();
     bindIdiomControls();
     bindRadicalControls();
@@ -121,7 +136,7 @@
     tabs.forEach((button) => {
       button.setAttribute("aria-expanded", "false");
       button.addEventListener("click", (event) => {
-        if (tabList?.classList.contains("is-compact") || button === previewTab) {
+        if (matchMedia("(min-width:900px)").matches || tabList?.classList.contains("is-compact") || button === previewTab) {
           activateTab(button.dataset.archiveTab);
           return;
         }
@@ -138,7 +153,7 @@
             ? tabs.length - 1
             : (currentIndex + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
         tabs[nextIndex].focus();
-        setPreview(tabs[nextIndex]);
+        if (!matchMedia("(min-width:900px)").matches) setPreview(tabs[nextIndex]);
       });
     });
     document.addEventListener("pointerdown", (event) => {

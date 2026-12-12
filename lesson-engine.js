@@ -1,8 +1,30 @@
-import { getLessonConfig } from "./lesson-config.js";
+import { getLessonConfig } from "./lesson-config.js?v=201-writing";
 
 const dataCache = new Map();
 const lessonCache = new Map();
 let writingAnnotationsPromise = null;
+
+// Replace repeated HSK 1 examples in place. The card positions are saved per account.
+const starterExamples = new Map([
+  ["二", ["今天是星期二。", "Jīntiān shì xīngqī'èr.", "Hôm nay là thứ Ba.", "今天", "是", "星期二。"]],
+  ["看", ["我在看书。", "Wǒ zài kàn shū.", "Tôi đang đọc sách.", "我", "在看", "书。"]],
+  ["你", ["你喜欢喝茶。", "Nǐ xǐhuan hē chá.", "Bạn thích uống trà.", "你", "喜欢喝", "茶。"]],
+  ["钱", ["他有五块钱。", "Tā yǒu wǔ kuài qián.", "Anh ấy có năm tệ.", "他", "有", "五块钱。"]],
+  ["前面", ["前面是学校。", "Qiánmiàn shì xuéxiào.", "Phía trước là trường học.", "前面", "是", "学校。"]],
+  ["水", ["她喝了一杯水。", "Tā hē le yì bēi shuǐ.", "Cô ấy đã uống một cốc nước.", "她", "喝了", "一杯水。"]]
+]);
+
+function refineStarterExample(word) {
+  const row = starterExamples.get(word.chinese);
+  if (!row) return word;
+  const [chinese, pinyin, vietnamese, subject, predicate, object] = row;
+  const components = [
+    { key: "subject", label: "Chủ ngữ", text: subject },
+    { key: "predicate", label: "Vị ngữ", text: predicate },
+    { key: "object", label: "Tân ngữ", text: object }
+  ];
+  return { ...word, examples: [{ chinese, pinyin, vietnamese, components, sourceIndex: 0, audio: "" }] };
+}
 
 // Corrections are scoped to Luyện viết. They make the Vietnamese prompt natural
 // and keep common equivalent meanings available for offline grading.
@@ -132,7 +154,8 @@ export async function loadHSKData(level) {
   }
 
   const rawItems = await response.json();
-  const normalized = rawItems.map(normalizeVocabulary).filter((item) => item.chinese || item.pinyin || item.vietnamese);
+  const words = rawItems.map(normalizeVocabulary).filter((item) => item.chinese || item.pinyin || item.vietnamese);
+  const normalized = key === "hsk1" ? words.map(refineStarterExample) : words;
 
   dataCache.set(key, normalized);
   return normalized;
@@ -323,6 +346,14 @@ export function areAnswersExactlyEquivalent(value, expected, language = "vi") {
   return Boolean(actual && target && actual === target);
 }
 
+export function matchesWritingWord(value, word, language) {
+  const target = language === "zh" ? word.chinese : word.pinyin;
+  if (areAnswersExactlyEquivalent(value, target, language)) return true;
+  if (word.chinese !== "哪里 (哪儿)") return false;
+  return (language === "zh" ? ["哪里", "哪儿"] : ["nǎlǐ", "nǎr"])
+    .some(form => areAnswersExactlyEquivalent(value, form, language));
+}
+
 export function normalizeWritingLessonContent(content = {}, fallback = {}) {
   const source = content && typeof content === "object" ? content : {};
   const vocabularies = Array.isArray(source.vocabularies)
@@ -337,7 +368,7 @@ export function normalizeWritingLessonContent(content = {}, fallback = {}) {
         answerTokens: Array.isArray(item?.answerTokens) ? item.answerTokens : null,
         components: Array.isArray(item?.components) ? item.components : null,
         audio: String(item?.audio || "").trim(),
-        vocabulary: { lessonId: Number(source.lessonId || fallback.lessonId || 1), chinese: String(item?.keyword || "").trim() },
+        vocabulary: { lessonId: Number(source.lessonId || fallback.lessonId || 1), chinese: String(item?.keyword || item?.vocabulary?.chinese || "").trim() },
         sourceIndex: index
       })).filter((item) => item.chinese && item.pinyin && item.vietnamese)
     : fallback.sentences || [];
@@ -364,7 +395,7 @@ function normalizeVocabulary(item) {
       chinese: example.hanzi || example.chinese || "",
       pinyin: example.pinyin || "",
       vietnamese: capitalizeVietnameseLines(WRITING_SENTENCE_TRANSLATIONS.get(String(example.hanzi || example.chinese || "").trim())?.[0]
-        || example.translation || example.meaning_vi || example.meaning || ""),
+        || example.vietnamese || example.translation || example.meaning_vi || example.meaning || ""),
       audio: String(example.audio || example.audioPath || "").trim(),
       answerTokens: Array.isArray(example.answerTokens) ? example.answerTokens : null,
       components: Array.isArray(example.components) ? example.components : null,

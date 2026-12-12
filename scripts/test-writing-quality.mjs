@@ -16,6 +16,7 @@ const {
   areVocabularyVietnameseAnswersEquivalent,
   formatVocabularyVietnamesePrompt,
   generateLessons,
+  matchesWritingWord,
   loadWritingAnnotations
 } = await import("../lesson-engine.js");
 const { getLessonConfig } = await import("../lesson-config.js");
@@ -156,7 +157,16 @@ verifyAnnotations("hsk1", hsk1Lessons);
 verifyVietnameseSentenceTranslations("hsk1", hsk1Lessons);
 assert.equal(hsk1Lessons.length, expectedLessonCounts.hsk1, "HSK1 thiếu bài luyện viết");
 assert.equal(hsk1Lessons.flatMap((lesson) => lesson.sentences).length, expectedSentenceCounts.hsk1, "HSK1 thiếu câu luyện viết");
+assert.equal(new Set(hsk1Lessons.flatMap(lesson => lesson.sentences.map(row => row.chinese))).size, 149, "HSK1 có câu trùng");
+const where = hsk1Lessons.flatMap(lesson => lesson.vocabularies).find(word => word.chinese === "哪里 (哪儿)");
+for (const form of ["哪里", "哪儿"]) assert.ok(matchesWritingWord(form, where, "zh"));
+for (const form of ["nǎlǐ", "nǎr"]) assert.ok(matchesWritingWord(form, where, "pinyin"));
+assert.ok(!matchesWritingWord("那儿", where, "zh"));
 for (const lesson of hsk1Lessons) {
+  const config = getLessonConfig("hsk1").lessons[lesson.lessonId - 1];
+  assert.equal(lesson.vocabularies.length, config.vocabularyCount);
+  assert.equal(lesson.sentences.length, config.sentenceCount);
+  assert.ok(config.guide.tip && config.guide.zh && config.guide.py && config.guide.vi);
   assert.ok(lesson.title.trim(), `HSK1 bài ${lesson.lessonId} thiếu tên`);
   assert.ok(!allTitles.has(lesson.title.trim()), `Tên bài bị trùng giữa các cấp: ${lesson.title}`);
   allTitles.add(lesson.title.trim());
@@ -376,6 +386,7 @@ assert.match(adminWritingHtml, /id="writingCmsGlobalSentenceLabels"/, "CMS phả
 assert.match(adminWritingSource, /saveWritingSentenceLabelSetting/, "CMS phải lưu công tắc ký hiệu cấu trúc câu hàng loạt");
 
 const adminHtml = await fs.readFile("admin-super.html", "utf8");
+assert.doesNotMatch(adminWritingHtml, /id="(?:cmsJson|writingCmsJson|cmsVocabText|cmsApplyVocab)"/);
 const adminSource = await fs.readFile("assets/js/admin-super.js", "utf8");
 const rulesSource = await fs.readFile("firestore.rules", "utf8");
 const writingListSource = await fs.readFile("hsk1-writing-lessons.html", "utf8");

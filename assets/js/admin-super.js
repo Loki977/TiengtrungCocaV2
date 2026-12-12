@@ -1,8 +1,8 @@
 import { treeProgress } from "./tree-progress.js";
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js';
 import { getFirestore, collection, query, orderBy, limit, onSnapshot, getDocs, getDoc, doc, updateDoc, deleteDoc, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js';
-import { getLessonContent, normalizeWritingLessonContent } from '../../lesson-engine.js';
-import { getLessonConfig } from '../../lesson-config.js';
+import { getLessonContent, normalizeWritingLessonContent } from '../../lesson-engine.js?v=201-writing';
+import { getLessonConfig } from '../../lesson-config.js?v=201-writing';
 
 const sharedFirebase = window.CCFirebase;
 if (!sharedFirebase?.auth || !sharedFirebase?.db) {
@@ -1256,21 +1256,61 @@ async function saveWritingAccessSettings(){
   }
 }
 
+function cmsFields(prefix) {
+  return $$('input[id^="' + prefix + '"],textarea[id^="' + prefix + '"]').filter(field => field.id !== 'writingCmsGlobalSentenceLabels');
+}
+function lockEditor(prefix, busy, ready = true) {
+  for (const suffix of ['Level','Lesson','Load','Reset']) {
+    const ctrl = $('#' + prefix + suffix);
+    if(ctrl) ctrl.disabled = busy;
+  }
+  for(const ctrl of [...cmsFields(prefix), $('#' + prefix + 'Save'), $('#' + prefix + (prefix === 'cms' ? 'DeleteOverride' : 'Delete'))]) {
+    ctrl.disabled = busy || !ready;
+  }
+}
+function watchEditor(prefix, init, load, status) {
+  const level = $('#' + prefix + 'Level'), lesson = $('#' + prefix + 'Lesson');
+  const dirtyKey = prefix + 'Dirty';
+  function reload(action) {
+    if (state[dirtyKey] && !confirm('Bỏ các thay đổi chưa lưu của bài hiện tại?')) {
+      level.value = state[prefix + 'Selection'].level;
+      lesson.value = state[prefix + 'Selection'].lesson;
+      return;
+    }
+    state[dirtyKey] = false;
+    return action();
+  }
+  level.onchange = () => reload(init);
+  lesson.onchange = $('#' + prefix + 'Load').onclick = () => reload(load);
+  if (prefix === 'writingCms') $('#writingCmsReset').onclick = () => reload(() => load({ignoreOverride:true}));
+  for (const field of cmsFields(prefix)) field.oninput = () => {
+    state[dirtyKey] = true;
+    status('Chưa lưu');
+    if (prefix === 'writingCms') {
+      try { readWritingCmsForm(); }
+      catch (error) {
+        $('#writingCmsSummary').textContent = '';
+        $('#writingCmsValidation').className = 'notice';
+        $('#writingCmsValidation').textContent = error.message;
+      }
+    }
+  };
+  window.addEventListener('beforeunload', event => {
+    if (state[dirtyKey]) { event.preventDefault(); event.returnValue = ''; }
+  });
+}
 function bindCmsControls(){
-  $('#cmsLevel') && ($('#cmsLevel').onchange = initCms);
-  $('#cmsLoad') && ($('#cmsLoad').onclick = loadCmsLesson);
+  watchEditor('cms',initCms,loadCmsLesson,setCmsStatus);
   $('#cmsSave') && ($('#cmsSave').onclick = saveCmsLesson);
   $('#cmsDeleteOverride') && ($('#cmsDeleteOverride').onclick = deleteCmsOverride);
-  $('#cmsDownload') && ($('#cmsDownload').onclick = () => state.cmsLessonData && downloadJson(`${$('#cmsLevel').value}-lesson-${$('#cmsLesson').value}.json`, state.cmsLessonData));
-  $('#cmsApplyVocab') && ($('#cmsApplyVocab').onclick = applyVocabTextToJson);
-  $$('.cms-tab').forEach(btn => btn.onclick = () => switchCmsTab(btn.dataset.cmsTab));
+  $$('[data-cms-tab]').forEach(btn => btn.onclick = () => switchCmsTab(btn.dataset.cmsTab));
 }
 async function initCms(){
   const level = $('#cmsLevel')?.value || 'hsk1';
   const select = $('#cmsLesson'); if(!select) return;
   const total = COURSE_TOTALS[level] || 0;
   const status = $('#cmsCatalogStatus');
-  select.disabled = true;
+  lockEditor('cms',true);
   if(status) status.textContent = `Đang nạp ${total} bài...`;
   try{
     const res = await fetch(`assets/giaotrinhhsk/${level}/index.json`, { cache:'no-store' });
@@ -1295,8 +1335,8 @@ async function initCms(){
     }));
     select.innerHTML = state.cmsIndex.map(row => `<option value="${row.lessonId}">Bài ${row.lessonId}</option>`).join('');
     if(status) status.textContent = `${level.toUpperCase()}: ${state.cmsIndex.length}/${total} bài (dự phòng)`;
-  } finally {
-    select.disabled = false;
+    if(state.cmsIndex.length) await loadCmsLesson();
+    else lockEditor('cms',false,false);
   }
 }
 async function loadCmsLesson(){
@@ -1304,21 +1344,33 @@ async function loadCmsLesson(){
   const item = state.cmsIndex.find(x => Number(x.lessonId) === lessonId);
   if(!item) return toast('Không tìm thấy bài');
   setCmsStatus('Đang tải bài...');
-  let data = null;
-  try{ const snap = await getDoc(overrideRef(level, lessonId)); if(snap.exists()) data = snap.data().content; }catch(e){ console.warn(e); }
-  if(!data){
-    const res = await fetch(`assets/giaotrinhhsk/${level}/${item.file}`);
-    data = await res.json();
-  }
-  data.level = data.level || level.replace('hsk',''); data.lessonId = Number(data.lessonId || lessonId);
-  state.cmsLessonData = data;
-  state.cmsOriginalData = structuredCloneSafe(data);
-  fillCmsForm(data);
+  lockEditor('cms',true);
+  state.cmsLessonData = null;
+  try {
+    const snap = await getDoc(overrideRef(level, lessonId));
+    let data = snap.exists() && snap.data().content;
+    if (!data) {
+      const res = await fetch('assets/giaotrinhhsk/' + level + '/' + item.file);
+      if(!res.ok) throw new Error('Không tìm thấy nội dung bài.');
+      data = await res.json();
+    }
+    data.level = data.level || level.replace('hsk','');
+    data.lessonId = Number(data.lessonId || lessonId);
+    if (data.lessonId !== lessonId) throw new Error('Mã bài không khớp.');
+    fillCmsForm(data);
+    state.cmsOriginalData = structuredCloneSafe(data);
+    state.cmsLessonData = data;
+    state.cmsSelection = {level,lesson:lessonId};
+    state.cmsDirty = false;
+  } catch(error) {
+    setCmsStatus('Tải thất bại', 'error');
+    return toast(error.message,'error');
+  } finally { lockEditor('cms',false,!!state.cmsLessonData); }
   setCmsStatus('Đã tải bài', 'ok');
 }
 function switchCmsTab(tab){
-  $$('.cms-tab').forEach(b => b.classList.toggle('active', b.dataset.cmsTab === tab));
-  $$('.cms-pane').forEach(p => p.classList.toggle('hidden', p.dataset.cmsPane !== tab));
+  $$('[data-cms-tab]').forEach(b => b.classList.toggle('active', b.dataset.cmsTab === tab));
+  $$('[data-cms-pane]').forEach(p => p.classList.toggle('hidden', p.dataset.cmsPane !== tab));
 }
 function joinParts(parts){ return parts.map(x => String(x ?? '').replace(/\n/g, ' ').trim()).join(' | '); }
 function linesToVocab(text, originals=[]){ return String(text||'').split('\n').map((line, idx)=>{ const [hanzi='',pinyin='',meaning='',example='',audio='']=line.split('|').map(x=>x.trim()); if(!hanzi) return null; const original=originals[idx]||{}; return { ...original, id:original.id||`vocab-${idx+1}`, hanzi, pinyin, meaning, example, ...(audio?{audio}:{}) }; }).filter(Boolean); }
@@ -1335,10 +1387,9 @@ function linesToExercises(text){ return String(text||'').split('\n').map(line=>{
 function fillCmsForm(data){
   $('#cmsTitle').value = data.title || '';
   $('#cmsDesc').value = data.desc || data.description || '';
-  $('#cmsXp').value = data.xp || data.rewardXp || 20;
+  $('#cmsXp').value = data.xp ?? data.rewardXp ?? 20;
   $('#cmsLocked').checked = Boolean(data.isLocked);
   $('#cmsVisible').checked = data.visible !== false;
-  $('#cmsVocabText').value = (data.vocabulary || []).map(v => [v.hanzi || v.word || '', v.pinyin || '', v.meaning || v.vi || v.vietnamese || '', v.example || ''].join(' | ')).join('\n');
   $('#cmsVocabEditor').value = vocabToLines(data.vocabulary || []);
   $('#cmsExtendedEditor').value = vocabToLines(data.extendedVocabulary || []);
   $('#cmsReadingEditor').value = lessonTextToLines(data.lessonText || []);
@@ -1346,7 +1397,6 @@ function fillCmsForm(data){
   $('#cmsCultureEditor').value = (data.culture || []).map(v => joinParts([v.title || '', v.content || ''])).join('\n');
   $('#cmsGrammarEditor').value = grammarToLines(data.grammar || []);
   $('#cmsExercisesEditor').value = exercisesToLines(data.exercises || []);
-  $('#cmsJson').value = JSON.stringify(data, null, 2);
   state.cmsEditorBaseline = Object.fromEntries([
     'cmsVocabEditor','cmsExtendedEditor','cmsReadingEditor','cmsStoryEditor',
     'cmsCultureEditor','cmsGrammarEditor','cmsExercisesEditor'
@@ -1354,7 +1404,7 @@ function fillCmsForm(data){
 }
 function cmsEditorChanged(id){ return ($(`#${id}`)?.value || '') !== (state.cmsEditorBaseline?.[id] || ''); }
 function syncQuickFieldsToData(){
-  const data = JSON.parse($('#cmsJson').value || '{}');
+  const data = structuredCloneSafe(state.cmsLessonData);
   data.title = $('#cmsTitle').value.trim();
   data.desc = $('#cmsDesc').value.trim();
   data.xp = Number($('#cmsXp').value || data.xp || 20);
@@ -1367,24 +1417,13 @@ function syncQuickFieldsToData(){
   if(cmsEditorChanged('cmsCultureEditor')) data.culture = String($('#cmsCultureEditor')?.value || '').split('\n').map(line=>{ const [title='',content='']=line.split('|').map(x=>x.trim()); return (title||content) ? { title, content } : null; }).filter(Boolean);
   if(cmsEditorChanged('cmsGrammarEditor')) data.grammar = linesToGrammar($('#cmsGrammarEditor')?.value || '');
   if(cmsEditorChanged('cmsExercisesEditor')) data.exercises = linesToExercises($('#cmsExercisesEditor')?.value || '');
-  $('#cmsJson').value = JSON.stringify(data, null, 2);
   return data;
-}
-function applyVocabTextToJson(){
-  try{
-    const data = JSON.parse($('#cmsJson').value || '{}');
-    data.vocabulary = $('#cmsVocabText').value.split('\n').map((line, idx) => {
-      const [hanzi='', pinyin='', meaning='', example=''] = line.split('|').map(x => x.trim());
-      return hanzi ? { id: `vocab-${idx+1}`, hanzi, pinyin, meaning, example } : null;
-    }).filter(Boolean);
-    $('#cmsJson').value = JSON.stringify(data, null, 2);
-    state.cmsLessonData = data; toast('Đã áp dụng từ vựng vào JSON');
-  }catch(e){ toast('JSON không hợp lệ'); }
 }
 async function saveCmsLesson(){
   const saveBtn = $('#cmsSave');
   if (state.cmsSaving) return;
   state.cmsSaving = true;
+  lockEditor('cms',true);
   setButtonBusy(saveBtn, true, 'Đang lưu...');
   setCmsStatus('Đang lưu...');
   try{
@@ -1395,8 +1434,7 @@ async function saveCmsLesson(){
     if (!data || typeof data !== 'object') throw new Error('Dữ liệu bài học không hợp lệ.');
     if (!String(data.title || '').trim()) throw new Error('Tiêu đề bài học không được để trống.');
     data.level = data.level || level.replace('hsk',''); data.lessonId = Number(data.lessonId || lessonId);
-    state.cmsLessonData = data;
-    const lessonPatch = stripUndefined({ level, lessonId, title:data.title || '', desc:data.desc || data.description || '', xp:data.xp || 20, isLocked:Boolean(data.isLocked), visible:data.visible !== false, status:data.status || 'published', content:data, updatedAt:serverTimestamp(), updatedBy:admin.email });
+    const lessonPatch = stripUndefined({ level, lessonId, title:data.title || '', desc:data.desc || data.description || '', xp:data.xp ?? 20, isLocked:Boolean(data.isLocked), visible:data.visible !== false, status:data.status || 'published', content:data, updatedAt:serverTimestamp(), updatedBy:admin.email });
     await setDoc(overrideRef(level, lessonId), lessonPatch, { merge:true });
     const cfg = state.learningSettings || defaultLearningSettings();
     const c = normalizeCourseConfig(cfg, level);
@@ -1405,6 +1443,8 @@ async function saveCmsLesson(){
     cfg.courses[level] = c;
     state.learningSettings = cfg; await setDoc(learningRef(), stripUndefined({ courses: cfg.courses, updatedAt:serverTimestamp(), updatedBy:admin.email }), { merge:true });
     state.cmsOriginalData = structuredCloneSafe(data);
+    state.cmsLessonData = data;
+    state.cmsDirty = false;
     state.cmsEditorBaseline = Object.fromEntries(Object.keys(state.cmsEditorBaseline || {}).map(id => [id, $(`#${id}`)?.value || '']));
     toast('Đã lưu bài học lên web');
     setCmsStatus('Đã lưu', 'ok');
@@ -1415,13 +1455,15 @@ async function saveCmsLesson(){
     setCmsStatus('Lưu thất bại', 'error');
   } finally {
     state.cmsSaving = false;
+    lockEditor('cms',false);
     setButtonBusy(saveBtn, false, 'Đang lưu...');
   }
 }
 async function deleteCmsOverride(){
   const level = $('#cmsLevel').value; const lessonId = Number($('#cmsLesson').value || 1);
-  if(!confirm('Xóa bản sửa trên Firestore? Web sẽ quay về dùng file JSON cũ.')) return;
+  if(!confirm('Xóa bản sửa và khôi phục nội dung gốc của bài này?')) return;
   const btn = $('#cmsDeleteOverride');
+  lockEditor('cms',true);
   setButtonBusy(btn, true, 'Đang xóa...');
   try {
     requireAdmin();
@@ -1433,19 +1475,22 @@ async function deleteCmsOverride(){
     toast('Không xóa được: ' + (e.message || e), 'error');
   } finally {
     setButtonBusy(btn, false, 'Đang xóa...');
+    lockEditor('cms',false,!!state.cmsLessonData);
   }
 }
 
 // ===== CMS Luyện viết =====
 function bindWritingCmsControls(){
-  $('#writingCmsLevel') && ($('#writingCmsLevel').onchange = initWritingCms);
-  $('#writingCmsLesson') && ($('#writingCmsLesson').onchange = loadWritingCmsLesson);
-  $('#writingCmsLoad') && ($('#writingCmsLoad').onclick = loadWritingCmsLesson);
+  const toggle = $('#toggleWritingAccess');
+  toggle.onclick = () => {
+    const open = toggle.getAttribute('aria-expanded') !== 'true';
+    toggle.setAttribute('aria-expanded',String(open));
+    toggle.textContent = open ? 'Thu gọn' : 'Hiện cài đặt';
+  };
+  watchEditor('writingCms',initWritingCms,loadWritingCmsLesson,setWritingCmsStatus);
   $('#writingCmsSave') && ($('#writingCmsSave').onclick = saveWritingCmsLesson);
-  $('#writingCmsReset') && ($('#writingCmsReset').onclick = () => loadWritingCmsLesson({ ignoreOverride:true }));
   $('#writingCmsDelete') && ($('#writingCmsDelete').onclick = deleteWritingCmsOverride);
   $('#writingCmsGlobalSentenceLabels') && ($('#writingCmsGlobalSentenceLabels').onchange = saveWritingSentenceLabelSetting);
-  $('#writingCmsDownload') && ($('#writingCmsDownload').onclick = () => state.writingCmsData && downloadJson(`${$('#writingCmsLevel').value}-writing-${$('#writingCmsLesson').value}.json`, state.writingCmsData));
   $$('.writing-cms-tab').forEach(btn => btn.onclick = () => switchWritingCmsTab(btn.dataset.writingTab));
 }
 function setWritingCmsStatus(text, type=''){
@@ -1471,6 +1516,8 @@ async function initWritingCms(){
 async function loadWritingCmsLesson(options={}){
   const level = $('#writingCmsLevel')?.value || 'hsk1';
   const lessonId = Number($('#writingCmsLesson')?.value || 1);
+  lockEditor('writingCms',true);
+  state.writingCmsData = null;
   setWritingCmsStatus(options.ignoreOverride ? 'Đang nạp dữ liệu chuẩn...' : 'Đang tải bài...');
   try{
     const staticLesson = await getLessonContent(level, lessonId);
@@ -1480,14 +1527,16 @@ async function loadWritingCmsLesson(options={}){
       const snap = await getDoc(writingOverrideRef(level, lessonId));
       if(snap.exists()) content = normalizeWritingLessonContent(snap.data().content || snap.data(), staticLesson);
     }
-    state.writingCmsData = structuredCloneSafe(content);
     fillWritingCmsForm(content);
-    setWritingCmsStatus(options.ignoreOverride ? 'Đã nạp dữ liệu chuẩn (chưa lưu)' : 'Đã tải bài', 'ok');
+    state.writingCmsSelection = {level,lesson:lessonId};
+    state.writingCmsDirty = !!options.ignoreOverride && !options.deleted;
+    state.writingCmsData = structuredCloneSafe(content);
+    setWritingCmsStatus(state.writingCmsDirty ? 'Đã nạp dữ liệu chuẩn (chưa lưu)' : 'Đã tải bài', 'ok');
   }catch(error){
     console.error('[admin-writing] Không tải được bài', error);
     setWritingCmsStatus('Tải thất bại', 'error');
     toast(error?.message || 'Không tải được bài Luyện viết', 'error');
-  }
+  } finally { lockEditor('writingCms',false,!!state.writingCmsData); }
 }
 function writingVocabToLines(items=[]){
   return items.map(item => joinParts([item.chinese || item.hanzi || '', item.pinyin || '', item.vietnamese || item.meaning || '', item.audio || ''])).join('\n');
@@ -1495,34 +1544,48 @@ function writingVocabToLines(items=[]){
 function writingSentencesToLines(items=[]){
   return items.map(item => joinParts([item.chinese || item.hanzi || '', item.pinyin || '', item.vietnamese || item.translation || '', item.audio || ''])).join('\n');
 }
-function linesToWritingVocab(text){
-  return String(text || '').split('\n').map((line,index) => {
-    const [chinese='',pinyin='',vietnamese='',audio=''] = line.split('|').map(part => part.trim());
-    if(!chinese || !pinyin || !vietnamese) return null;
-    return { id:`cms-writing-v${index+1}`, chinese, pinyin, vietnamese, audio, examples:[] };
-  }).filter(Boolean);
+function parseWritingRows(text, originals, lessonId) {
+  const lookup = new Map();
+  for (const item of originals) {
+    const key = item.chinese || item.hanzi;
+    if (!lookup.has(key)) lookup.set(key, []);
+    lookup.get(key).push(item);
+  }
+  const rows = [];
+  String(text || '').split('\n').forEach((line,index) => {
+    if (!line.trim()) return;
+    const fields = line.split('|').map(value => value.trim());
+    const [chinese,pinyin,vietnamese,audio=''] = fields;
+    if(!chinese || !pinyin || !vietnamese || fields.length > 4) {
+      throw new Error((lessonId ? 'Câu' : 'Từ vựng') + ' dòng ' + (index+1) + ' cần chữ Hán | pinyin | nghĩa tiếng Việt và tùy chọn audio.');
+    }
+    const previous = lookup.get(chinese)?.shift();
+    const defaults = lessonId
+      ? { answerTokens:null, vocabulary:{lessonId, chinese:''}, sourceIndex:rows.length }
+      : { id:'cms-writing-' + encodeURIComponent(chinese) + '-' + rows.length, examples:[] };
+    rows.push({ ...(previous || defaults), chinese, pinyin, vietnamese, audio });
+  });
+  return rows;
 }
-function linesToWritingSentences(text, lessonId){
-  return String(text || '').split('\n').map((line,index) => {
-    const [chinese='',pinyin='',vietnamese='',audio=''] = line.split('|').map(part => part.trim());
-    if(!chinese || !pinyin || !vietnamese) return null;
-    return { chinese, pinyin, vietnamese, audio, answerTokens:null, vocabulary:{ lessonId, chinese:'' }, sourceIndex:index };
-  }).filter(Boolean);
+function writingMinimums(level, lessonId) {
+  const config = getLessonConfig(level)?.lessons?.[lessonId-1];
+  return {
+    target: level === 'hsk1' ? config?.vocabularyCount || 10 : WRITING_VOCAB_TARGETS[level] || 10,
+    sentences: level === 'hsk1' ? config?.sentenceCount || 10 : 10
+  };
 }
 function fillWritingCmsForm(data){
   $('#writingCmsTitle').value = data.title || '';
   $('#writingCmsDesc').value = data.desc || data.description || '';
-  $('#writingCmsXp').value = Number(data.xp || 10);
+  $('#writingCmsXp').value = Number(data.xp ?? 10);
   $('#writingCmsVocab').value = writingVocabToLines(data.vocabularies || []);
   $('#writingCmsSentences').value = writingSentencesToLines(data.sentences || []);
-  $('#writingCmsJson').value = JSON.stringify(data, null, 2);
   renderWritingCmsValidation(data);
 }
 function readWritingCmsForm(){
   const level = $('#writingCmsLevel').value;
   const lessonId = Number($('#writingCmsLesson').value || 1);
-  let base = {};
-  try { base = JSON.parse($('#writingCmsJson').value || '{}'); } catch { base = {}; }
+  const base = structuredCloneSafe(state.writingCmsData);
   const data = {
     ...base,
     level,
@@ -1530,52 +1593,54 @@ function readWritingCmsForm(){
     title:$('#writingCmsTitle').value.trim(),
     desc:$('#writingCmsDesc').value.trim(),
     xp:Math.max(0, Number($('#writingCmsXp').value || 10)),
-    vocabularies:linesToWritingVocab($('#writingCmsVocab').value),
-    sentences:linesToWritingSentences($('#writingCmsSentences').value, lessonId)
+    vocabularies:parseWritingRows($('#writingCmsVocab').value,base.vocabularies),
+    sentences:parseWritingRows($('#writingCmsSentences').value,base.sentences,lessonId)
   };
   data.vocabularyCount = data.vocabularies.length;
   data.sentenceCount = data.sentences.length;
-  $('#writingCmsJson').value = JSON.stringify(data, null, 2);
   renderWritingCmsValidation(data);
   return data;
 }
 function renderWritingCmsValidation(data){
   const level = $('#writingCmsLevel')?.value || data.level || 'hsk1';
-  const target = WRITING_VOCAB_TARGETS[level] || 10;
+  const {target,sentences} = writingMinimums(level,data.lessonId);
   const vocabCount = data.vocabularies?.length || 0;
   const sentenceCount = data.sentences?.length || 0;
-  const valid = Boolean(data.title && vocabCount >= target && sentenceCount >= 10);
-  $('#writingCmsSummary').innerHTML = `<div><b>${vocabCount}/${target}</b><span>Từ vựng</span></div><div><b>${sentenceCount}/10</b><span>Câu luyện viết</span></div><div><b>${valid ? 'Đạt' : 'Thiếu'}</b><span>Kiểm tra dữ liệu</span></div>`;
+  const valid = Boolean(data.title && vocabCount >= target && sentenceCount >= sentences);
+  $('#writingCmsSummary').innerHTML = `<div><b>${vocabCount}/${target}</b><span>Từ vựng</span></div><div><b>${sentenceCount}/${sentences}</b><span>Câu luyện viết</span></div><div><b>${valid ? 'Đạt' : 'Thiếu'}</b><span>Kiểm tra dữ liệu</span></div>`;
   const notice = $('#writingCmsValidation');
   notice.className = valid ? 'notice ok' : 'notice';
-  notice.textContent = valid ? 'Dữ liệu đạt số lượng tối thiểu và sẵn sàng lưu.' : `Cần ít nhất ${target} từ, 10 câu và tiêu đề không rỗng.`;
+  notice.textContent = valid ? 'Dữ liệu đạt số lượng tối thiểu và sẵn sàng lưu.' : `Cần ít nhất ${target} từ, ${sentences} câu và tiêu đề không rỗng.`;
 }
 async function saveWritingCmsLesson(){
   if(state.writingCmsSaving) return;
-  const button = $('#writingCmsSave'); state.writingCmsSaving = true; setButtonBusy(button,true,'Đang lưu...');
+  const button = $('#writingCmsSave'); state.writingCmsSaving = true; lockEditor('writingCms',true); setButtonBusy(button,true,'Đang lưu...');
   try{
     const admin = requireAdmin();
     const data = stripUndefined(readWritingCmsForm());
-    const target = WRITING_VOCAB_TARGETS[data.level] || 10;
+    const {target,sentences} = writingMinimums(data.level,data.lessonId);
     if(!data.title) throw new Error('Tiêu đề không được để trống.');
     if(data.vocabularies.length < target) throw new Error(`${data.level.toUpperCase()} cần ít nhất ${target} từ.`);
-    if(data.sentences.length < 10) throw new Error('Mỗi bài cần ít nhất 10 câu luyện viết.');
+    if(data.sentences.length < sentences) throw new Error('Bài này cần ít nhất ' + sentences + ' câu luyện viết.');
     await setDoc(writingOverrideRef(data.level, data.lessonId), {
       level:data.level, lessonId:data.lessonId, title:data.title,
       vocabularyCount:data.vocabularies.length, sentenceCount:data.sentences.length,
       content:data, updatedAt:serverTimestamp(), updatedBy:admin.email
     }, {merge:true});
     state.writingCmsData = structuredCloneSafe(data);
+    state.writingCmsDirty = false;
     setWritingCmsStatus('Đã lưu', 'ok'); toast('Đã lưu CMS Luyện viết');
   }catch(error){
     console.error('[admin-writing] Lưu thất bại', error);
     setWritingCmsStatus('Lưu thất bại','error'); toast(error?.message || 'Không lưu được', 'error');
-  }finally{ state.writingCmsSaving = false; setButtonBusy(button,false,'Đang lưu...'); }
+  }finally{ state.writingCmsSaving = false; lockEditor('writingCms',false); setButtonBusy(button,false,'Đang lưu...'); }
 }
 async function deleteWritingCmsOverride(){
   const level = $('#writingCmsLevel')?.value || 'hsk1';
   const lessonId = Number($('#writingCmsLesson')?.value || 1);
   if(!confirm('Xóa bản sửa Luyện viết trên Firestore và quay lại dữ liệu chuẩn?')) return;
-  try{ requireAdmin(); await deleteDoc(writingOverrideRef(level, lessonId)); toast('Đã xóa bản sửa Luyện viết'); await loadWritingCmsLesson({ignoreOverride:true}); }
+  lockEditor('writingCms',true);
+  try{ requireAdmin(); await deleteDoc(writingOverrideRef(level, lessonId)); toast('Đã xóa bản sửa Luyện viết'); await loadWritingCmsLesson({ignoreOverride:true,deleted:true}); }
   catch(error){ toast(error?.message || 'Không xóa được', 'error'); }
+  finally { lockEditor('writingCms',false,!!state.writingCmsData); }
 }

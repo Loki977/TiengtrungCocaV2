@@ -7,7 +7,7 @@
   <link rel="icon" href="assets/images/brand/favicon-orange.png" type="image/png" />
   <link rel="stylesheet" href="assets/css/dark-mode.css?v=2" />
   <link rel="stylesheet" href="assets/css/app-shell.css?v=201-sync" />
-  <link rel="stylesheet" href="assets/css/writing-hero-scene.css" />
+  <link rel="stylesheet" href="assets/css/writing-hero-scene.css?v=201-ink" />
   <link rel="stylesheet" href="assets/css/hero-slogan.css" />
   <link rel="stylesheet" href="assets/css/data-loading.css?v=account-loading-1" />
   <link rel="stylesheet" href="assets/css/learning-catalog.css?v=1" />
@@ -35,6 +35,7 @@
         <div class="learning-hero__copy">
           <h1 id="pageTitle">Luyện viết cao thủ</h1>
           <p>Rèn nét, ghi nhớ từ vựng và luyện viết tiếng Trung từ HSK 1 đến HSK 6.</p>
+          <a id="writingResume" href="hsk1-writing-lessons.html?level=hsk1">Khám phá HSK 1 →</a>
         </div>
 
         <div class="writing-hero-scene learning-scene" id="writingHeroScene" aria-hidden="true">
@@ -97,7 +98,7 @@
         title: "Sơ cấp",
         description: "Từ vựng và mẫu câu nền tảng",
         lessons: 15,
-        status: "Đang học",
+        status: "Bắt đầu",
         tone: "yellow",
         href: "hsk1-writing-lessons.html?level=hsk2"
       },
@@ -143,8 +144,17 @@
     const lessonCount = levels.reduce((total, level) => total + level.lessons, 0);
     document.getElementById("levelsSummary").textContent = levels.length + " cấp độ · " + lessonCount + " bài";
 
-    grid.innerHTML = levels.map((level) => `
+    const skills = [
+      ["字", "Viết chữ và câu đơn", "Chào hỏi, số đếm và thời gian"],
+      ["问", "Đặt câu hỏi", "Mua sắm, hỏi đường và so sánh"],
+      ["说", "Kể chuyện thường ngày", "Trình tự sự việc và bổ ngữ"],
+      ["意", "Trình bày ý kiến", "Nguyên nhân, kết quả và điều kiện"],
+      ["论", "Phát triển lập luận", "Nhận xét, đối chiếu và giải thích"],
+      ["辨", "Phân biệt sắc thái", "Từ đồng nghĩa và cách dùng theo ngữ cảnh"]
+    ];
+    grid.innerHTML = levels.map((level, i) => `
       <a class="learning-card" data-tone="${level.tone}" href="${level.href}">
+        <span class="writing-seal" aria-hidden="true" lang="zh-Hans">${skills[i][0]}</span>
         <div class="learning-card__head">
           <h3 class="learning-card__id">${level.hsk}</h3>
           <span class="learning-card__count">${level.lessons} bài</span>
@@ -152,6 +162,7 @@
         <div class="learning-card__copy">
           <p class="learning-card__title">${level.title}</p>
           <p class="learning-card__desc">${level.description}</p>
+          <span class="writing-skill"><strong>${skills[i][1]}</strong>${skills[i][2]}</span>
         </div>
         <div class="learning-card__foot">
           <span class="learning-card__status">${level.status}</span>
@@ -163,6 +174,21 @@
         </div>
       </a>
     `).join("");
+    function syncWritingResume() {
+      const recent = window.CCFirebase?.getCurrentStats?.()?.currentLesson;
+      const resume = document.getElementById("writingResume");
+      const index = levels.findIndex(item => item.hsk.replace(" ", "").toLowerCase() === recent?.level);
+      const id = Number(recent?.lesson);
+      const valid = recent?.kind === "writing" && recent.updatedAt > 0 && index >= 0
+        && Number.isInteger(id) && id > 0 && id <= levels[index].lessons;
+      resume.href = valid ? "lesson.html?level=" + recent.level + "&lesson=" + id : "hsk1-writing-lessons.html?level=hsk1";
+      resume.textContent = valid ? "Viết tiếp " + levels[index].hsk + " · Bài " + id + " →" : "Khám phá HSK 1 →";
+      [...grid.children].forEach((card,i) => {
+        card.querySelector(".learning-card__status").textContent = valid && index === i ? "Đang học" : "Bắt đầu";
+      });
+    }
+    window.addEventListener("cc:auth-ready", syncWritingResume);
+    window.addEventListener("cc:user-stats", syncWritingResume);
   </script>
   <script src="assets/js/site-shell.js?v=201-sync"></script>
   <script src="assets/js/hero-slogan.js"></script>

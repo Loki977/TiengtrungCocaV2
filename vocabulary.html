@@ -317,7 +317,7 @@
     }
   </style>
   <link rel="stylesheet" href="assets/css/hsk-writing-sync.css" />
-  <link rel="stylesheet" href="assets/css/tang-thu-cac.css?v=7" />
+  <link rel="stylesheet" href="assets/css/tang-thu-cac.css?v=201" />
   <link rel="stylesheet" href="assets/css/dark-mode.css?v=2" />
   <link rel="stylesheet" href="assets/css/app-shell.css?v=201-sync" />
   <link rel="stylesheet" href="assets/css/data-loading.css?v=account-loading-1">
@@ -372,6 +372,16 @@
         <h1 id="archiveTitle">Tàng Thư Các</h1>
         <p class="archive-masthead__desc">Tra cứu từ điển, khám phá ngữ pháp, thành ngữ và hệ thống 214 bộ thủ tiếng Trung.</p>
 
+        <form id="archiveLookup" role="search" aria-label="Tra nhanh Tàng Thư Các">
+          <select aria-label="Kho tra cứu" id="archiveScope">
+            <option value="dictionary">Từ điển</option>
+            <option value="grammar">Ngữ pháp</option>
+            <option value="idioms">Thành ngữ</option>
+            <option value="radicals">Bộ thủ</option>
+          </select>
+          <input id="archiveTerm" type="search" placeholder="Nhập từ khóa…" aria-label="Từ khóa tra cứu" required maxlength="120">
+          <button type="submit">Tra cứu</button>
+        </form>
         <div class="archive-tabs" role="tablist" aria-label="Chọn nội dung Tàng Thư Các">
           <button type="button" class="archive-tab" data-archive-tab="dictionary" role="tab" aria-selected="false">
             <span class="archive-tab__orb" aria-hidden="true"></span>
@@ -1364,7 +1374,7 @@
   })();
   </script>
   <script src="assets/js/speech-service.js?v=5"></script>
-  <script src="assets/js/tang-thu-cac.js?v=now-loading-1"></script>
+  <script src="assets/js/tang-thu-cac.js?v=201"></script>
   <script type="module" src="assets/js/firebase-auth.js?v=remembered-login-1"></script>
   <script type="module" src="assets/js/access-logger.js"></script>
 </body>

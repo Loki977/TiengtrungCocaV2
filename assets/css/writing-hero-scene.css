@@ -485,3 +485,49 @@ html[data-motion="off"] .writing-hero-heart--two { opacity: 0; }
 
   .writing-hero-heart--two { opacity: 0; }
 }
+
+#writingResume, .writing-seal, .writing-skill { display: none; }
+@media (min-width: 900px) {
+  body.writing-page { --learning-width: 72rem; }
+  html:not(.dark-mode) body.writing-page {
+    --learning-ink: var(--study-text); --learning-surface: #fffefa;
+    --learning-canvas: linear-gradient(155deg,#fdfaf5,var(--study-wash) 160%);
+    --learning-hero: linear-gradient(115deg,#fffefa,var(--study-wash));
+  }
+  .writing-page .learning-hero { border-radius: 26px; }
+  .writing-page .learning-hero__copy::before {
+    content: "写 字   /   LUYỆN VIẾT"; display: block; font: 750 .77rem/1.4 system-ui;
+    color: var(--learning-brand); letter-spacing: .16em; margin-bottom: 12px;
+  }
+  .writing-page .learning-hero h1 { font-size: clamp(2rem,3.2vw,3.25rem); }
+  .writing-page .learning-hero p { font-size: 1rem; line-height: 1.5; }
+  #writingResume {
+    display: inline-flex; align-items: center; min-height: 46px; margin-top: 19px; padding: 8px 20px;
+    color: white; background: var(--study-highlight); border-radius: 28px; text-decoration: none; font-weight: 750;
+  }
+  #writingResume:hover { box-shadow: 0 4px 16px #2a181430; }
+  #levelsGrid { gap: 18px; }
+  #levelsGrid .learning-card {
+    position: relative; isolation: isolate; overflow: hidden; min-height: 202px; padding: 20px 22px;
+    border-radius: 20px; transition: transform .22s, box-shadow .22s, border-color .22s;
+    background: linear-gradient(115deg,var(--learning-surface) 40%,color-mix(in srgb,var(--learning-surface) 68%,var(--learning-card-tint)));
+  }
+  #levelsGrid .learning-card:nth-child(2n) { --learning-card-ink: #235d4c; --learning-card-tint: #daf1df; }
+  #levelsGrid .learning-card:nth-child(3n) { --learning-card-ink: #644796; --learning-card-tint: #efe8ff; }
+  #levelsGrid .learning-card__copy > p { display: none; }
+  .writing-skill { display: grid; gap: 7px; font-size: .92rem; color: var(--learning-muted); max-width: 86%; line-height: 1.45; }
+  .writing-skill strong { color: var(--learning-ink); font-size: clamp(1.1rem,1.55vw,1.36rem); line-height: 1.2; }
+  #levelsGrid .learning-card__id { padding: 5px 10px; border-radius: 9px; font-size: .91rem; }
+  #levelsGrid .learning-card__status, #levelsGrid .learning-card__count { font-size: .87rem; }
+  .writing-seal {
+    position: absolute; display: grid; place-items: center; z-index: -1;
+    width: 110px; height: 110px; right: -15px; top: 24%; border: 3px double currentColor;
+    border-radius: 12px; font: 90px/1 KaiTi,STKaiti,serif; color: var(--learning-card-ink);
+    opacity: .08; transform: rotate(9deg); transition: transform .3s;
+  }
+  html.dark-mode #levelsGrid .writing-seal { color: #fff; }
+  @media (prefers-reduced-motion:no-preference) {
+    html:not([data-motion="off"]) #levelsGrid .learning-card:hover { transform: translateY(-4px); }
+    html:not([data-motion="off"]) #levelsGrid .learning-card:hover .writing-seal { transform: rotate(0) translateX(-12px); }
+  }
+}

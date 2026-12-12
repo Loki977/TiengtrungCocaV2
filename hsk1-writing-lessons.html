@@ -273,6 +273,24 @@
         font-size: 13px;
       }
     }
+    .writing-filters, .lesson-sample { display:none; }
+    .lesson-card[hidden] { display:none; }
+    @media (min-width:900px) {
+      html:not(.dark-mode) body { background:linear-gradient(145deg,#fffdf9,var(--study-wash)); --navy:var(--study-text); --muted:#655e5a; }
+      body.cc-shell-ready main.page { padding-block:32px; max-width:1160px; }
+      .page .header { margin-bottom:22px; }
+      .page .back-btn { background:var(--study-highlight); box-shadow:none; }
+      .writing-filters { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:24px; }
+      .writing-filters :is(input,select) { min-height:46px; min-width:0; padding:9px 16px; border-radius:13px; background:white; border:1px solid #d5cabc; color:#382d26; font:500 1rem system-ui; }
+      .writing-filters input { flex:1; }
+      #writingCount { font-weight:650; }
+      .page .lesson-card { padding:20px; gap:15px; grid-template-columns:50px minmax(0,1fr) 20px; box-shadow:0 5px 18px #2717060a; }
+      html:not(.dark-mode) .page .lesson-card { background:#fffefa; border-color:#e6ddd2; }
+      .page .lesson-number { width:50px; height:50px; color:var(--study-highlight); background:var(--study-wash); box-shadow:none; font-size:1.25rem; }
+      .page .lesson-title { font-size:1.15rem; line-height:1.35; }
+      .lesson-sample { display:block; margin-top:8px; font:500 1rem/1.4 system-ui; }
+      .page .lesson-card:hover { border-color:var(--study-highlight); }
+    }
   </style>
   <link rel="stylesheet" href="assets/css/dark-mode.css?v=2" />
   <link rel="stylesheet" href="assets/css/app-shell.css?v=201-sync" />
@@ -295,14 +313,19 @@
       </div>
     </header>
 
+    <div class="writing-filters">
+      <input type="search" id="writingQuery" aria-label="Tìm bài luyện viết" placeholder="Tìm số bài, chủ đề hoặc chữ Hán…">
+      <select id="writingScope" aria-label="Lọc quyền truy cập"><option value="all">Tất cả bài</option><option value="open">Đã mở</option><option value="locked">Chưa mở</option></select>
+      <span id="writingCount" role="status"></span>
+    </div>
     <section class="lesson-grid" id="lessonGrid" aria-label="Danh sách bài học HSK"></section>
   </main>
 
   <script src="assets/js/site-shell.js?v=201-sync"></script>
   <script src="assets/js/hsk-learning-access.js?v=site-account-1"></script>
   <script type="module">
-    import { getLessonConfig } from "./lesson-config.js";
-    import { generateLessons, normalizeWritingLessonContent } from "./lesson-engine.js";
+    import { getLessonConfig } from "./lesson-config.js?v=201-writing";
+    import { generateLessons, normalizeWritingLessonContent } from "./lesson-engine.js?v=201-writing";
 
     const FIRESTORE_MODULE = "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
     const params = new URLSearchParams(window.location.search);
@@ -349,6 +372,7 @@
       return {
         lesson: `Bài ${resolved.lessonId}`,
         title: resolved.title,
+        terms: resolved.vocabularies.map(word => word.chinese),
         words: resolved.vocabularies.length,
         sentences: resolved.sentences.length
       };
@@ -426,6 +450,7 @@
             <div class="lesson-content">
               <p class="lesson-label">${escapeHtml(item.lesson)}</p>
               <h2 class="lesson-title">${escapeHtml(item.title)}</h2>
+              ${view.allowed ? '<span class="lesson-sample" lang="zh-Hans">' + escapeHtml(item.terms.slice(0,4).join(" · ")) + '</span>' : ''}
               <div class="stats" aria-label="Thống kê bài học">
                 <span class="stat"><span class="dot"></span>${item.words} từ vựng</span>
                 <span class="stat"><span class="dot"></span>${item.sentences} câu</span>
@@ -439,6 +464,27 @@
     }
 
     renderLessons();
+    const desktop = matchMedia("(min-width: 900px)");
+    const search = document.getElementById("writingQuery");
+    const scope = document.getElementById("writingScope");
+    const fold = text => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replaceAll("đ","d");
+    function filterLessons() {
+      const term = fold(search.value.trim());
+      let count = 0;
+      for (const card of lessonGrid.children) {
+        const locked = card.classList.contains("is-locked");
+        const id = Number(card.dataset.writingLesson);
+        const match = /^\d+$/.test(term) ? id === Number(term)
+          : fold(lessons[id-1].title).includes(term) || (!locked && lessons[id-1].terms.some(word => word.includes(term)));
+        card.hidden = desktop.matches && (!match || (scope.value !== "all" && locked !== (scope.value === "locked")));
+        if (!card.hidden) count++;
+      }
+      document.getElementById("writingCount").textContent = count ? count + "/" + lessons.length + " bài" : "Không có bài phù hợp";
+    }
+    search.addEventListener("input", filterLessons);
+    scope.addEventListener("change", filterLessons);
+    desktop.addEventListener("change", filterLessons);
+    filterLessons();
     lessonGrid.addEventListener("click", async (event) => {
       const card = event.target.closest("[data-writing-lesson]");
       if (!card) return;
