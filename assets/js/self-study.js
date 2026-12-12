@@ -1,6 +1,6 @@
 import { makePassage } from './self-study-passage.mjs';
 import { camVolumes, selectedCamVolume } from './self-study-volumes.js';
-import { startFinalQuiz, renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=account-loading-1';
+import { startFinalQuiz, renderPractice, handlePracticeAction, handlePracticeChange, submitPractice, resetPractice, resetPracticeAccount } from './self-study-practice.js?v=pronunciation-1';
 
 const $ = (selector) => document.querySelector(selector);
 const panel = $('#study-panel');
@@ -538,7 +538,9 @@ function wordCard(word) {
       ${word.collocations?.length ? `<ul class="study-row study-list">${word.collocations.map((item) => `<li class="study-chip" lang="zh-CN">${e(item)}</li>`).join('')}</ul>` : ''}
       ${word.example ? `<div class="study-example study-line"><div><p lang="zh-CN">${e(word.example.zh)}</p><p class="study-muted">${e(word.example.pinyin)}</p><p>${e(word.example.vi)}</p></div>${audioButton(word.example.zh, 'example', 'Nghe ví dụ')}</div>` : ''}
       ${word.context ? `<p class="study-muted">Trong bài khóa</p><p lang="zh-CN">${e(word.context)}</p>` : ''}</details>` : ''}
-    <div class="study-row"><button type="button" class="study-btn study-btn--quiet" data-action="write" data-id="${e(word.id)}">Đặt câu →</button>
+    <div class="study-row">
+      <button type="button" class="study-btn" data-action="pronounce" data-id="${e(word.id)}">🎙 Chấm phát âm</button>
+      <button type="button" class="study-btn study-btn--quiet" data-action="write" data-id="${e(word.id)}">Đặt câu →</button>
       ${word.personal ? `<button type="button" class="study-btn study-btn--quiet" data-action="edit" data-id="${e(word.id)}">Sửa</button>` : ''}</div></article>`;
 }
 
@@ -881,6 +883,12 @@ $('#self-study').addEventListener('click', async (event) => {
       text: personalLookup.text, mode: 'vocabulary', audioSrc: personalLookup.audio,
       allowDirectSource: Boolean(personalLookup.audio), browserOnly: !personalLookup.audio
     }]);
+  } else if (action === 'pronounce' && word) {
+    stopAudio();
+    void window.CCPronunciation.open({
+      word: word.hanzi, pinyin: word.pinyin,
+      getSource: () => safeWordAudio(word.audioSrc) || studyAudio('vocabulary', word.hanzi)
+    });
   } else if (action === 'audio') {
     const { text, mode, lookup } = button.dataset;
     const audioSrc = mode === 'vocabulary' && word?.hanzi === text && safeWordAudio(word.audioSrc);

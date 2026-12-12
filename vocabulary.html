@@ -322,6 +322,8 @@
   <link rel="stylesheet" href="assets/css/app-shell.css?v=201-sync" />
   <link rel="stylesheet" href="assets/css/data-loading.css?v=account-loading-1">
   <style>.vocab-main[data-dictionary-loading] > :not(cc-data-loading) { display: none; }</style>
+  <link rel="stylesheet" href="assets/css/pronunciation.css?v=1">
+  <script defer src="assets/js/pronunciation.js?v=1"></script>
 </head>
 <body>
   <!-- ========== HEADER ========== -->
@@ -502,6 +504,7 @@
                     <button class="dict-audio-btn" id="dictAudioSlowBtn" onclick="speakEntry(true)" style="font-size:.8rem">
                       🐢 Chậm
                     </button>
+                    <button type="button" class="dict-audio-btn" id="dictPronunciationBtn">🎙 Chấm phát âm</button>
                     <button class="dict-save-btn" id="dictSaveBtn" onclick="toggleSave()">
                       ☆ Lưu
                     </button>
@@ -1007,6 +1010,9 @@
     let savedWords = new Set();
     let recentSearches = [];
     let currentWord = null;
+    document.getElementById('dictPronunciationBtn').addEventListener('click', () => {
+      if (currentWord) window.CCPronunciation.open({word: currentWord.hanzi, pinyin: currentWord.pinyin});
+    });
 
     /* ── Search Logic ── */
     function search(query) {

@@ -60,6 +60,10 @@
       for (const card of cards) {
         const record = records[getRecordKey(card)];
         const input = card.querySelector('.gt-practice-input');
+        const mic = card.querySelector('[data-practice-speak-word]');
+        if (mic && !mic.dataset.scored && record?.wordScoreMethod === 'acoustic-v1' && Number.isInteger(record.wordPronunciationScore)) {
+          mic.textContent = '🎙 Chấm phát âm · ' + record.wordPronunciationScore + '%';
+        }
         if (!card.isConnected || !input || input.value || !record?.sentence) continue;
         input.value = record.sentence;
         setFeedback(card, record.sentenceValid ? 'correct' : 'wrong', `Điểm lần trước: ${Number(record.sentenceScore) || 0}/100.`);
@@ -118,7 +122,7 @@
     return true;
   }
 
-  async function startRecognition(card, targetText, mode) {
+  async function startSentenceRecognition(card, targetText) {
     const owner = uid();
     const recognition = getRecognition();
     if (!recognition) {
@@ -133,7 +137,7 @@
       return;
     }
 
-    const button = card.querySelector(mode === 'sentence' ? '[data-practice-speak-sentence]' : '[data-practice-speak-word]');
+    const button = card.querySelector('[data-practice-speak-sentence]');
     if (button) {
       button.disabled = true;
       button.classList.add('listening');
@@ -168,9 +172,7 @@
 
       const passed = bestScore >= 75;
       setFeedback(card, passed ? 'correct' : 'wrong', `${passed ? 'Đọc đạt' : 'Cần đọc lại'}: ${bestScore}/100. Nhận diện được: ${bestText || 'không rõ'}.`);
-      await persistRecord(card, mode === 'sentence'
-        ? { sentencePronunciationScore: bestScore, recognizedSentence: bestText }
-        : { wordPronunciationScore: bestScore, recognizedWord: bestText }, owner);
+      await persistRecord(card, { sentencePronunciationScore: bestScore, recognizedSentence: bestText }, owner);
     };
 
     recognition.onerror = event => {
@@ -187,7 +189,7 @@
       if (button) {
         button.disabled = false;
         button.classList.remove('listening');
-        button.textContent = mode === 'sentence' ? '🎤 Đọc câu' : '🎤 Đọc từ';
+        button.textContent = '🎤 Đọc câu';
       }
     };
 
@@ -213,7 +215,22 @@
     }
 
     if (event.target.closest('[data-practice-speak-word]')) {
-      await startRecognition(card, card.dataset.word || '', 'word');
+      const owner = uid();
+      const button = card.querySelector('[data-practice-speak-word]');
+      if (document.querySelector('[data-practice-speak-sentence].listening')) {
+        setFeedback(card, '', 'Hãy chờ phần đọc câu kết thúc.');
+        return;
+      }
+      await window.CCPronunciation.open({
+        word: card.dataset.word,
+        pinyin: card.querySelector('.gt-pinyin')?.textContent,
+        onScore(score) {
+          if (owner !== uid() || !card.isConnected) return;
+          button.dataset.scored = 'true';
+          button.textContent = '🎙 Chấm phát âm · ' + score + '%';
+          void persistRecord(card, { wordPronunciationScore: score, wordScoreMethod: 'acoustic-v1' }, owner);
+        }
+      });
       return;
     }
 
@@ -224,7 +241,7 @@
         setFeedback(card, 'wrong', 'Hãy nhập và kiểm tra một câu hợp lệ trước khi luyện đọc câu.');
         return;
       }
-      await startRecognition(card, sentence, 'sentence');
+      await startSentenceRecognition(card, sentence);
     }
   });
 

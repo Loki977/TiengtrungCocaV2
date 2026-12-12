@@ -539,6 +539,7 @@
                 </div>
                 <div class="gt-pinyin">${escapeHtml(item.pinyin || '')}</div>
                 <div class="gt-meaning">${escapeHtml(meaning)}</div>
+                <button type="button" class="gt-practice-btn" data-practice-speak-word>🎙 Chấm phát âm</button>
                 ${enhancedVocabulary && item.partOfSpeech ? `<div class="gt-word-type">${escapeHtml(item.partOfSpeech)}</div>` : ''}
                 ${item.note ? `<p class="gt-note">💡 ${escapeHtml(item.note)}</p>` : ''}
                 ${enhancedVocabulary && example ? `
@@ -555,7 +556,6 @@
                   <label class="gt-practice-label">Đặt một câu tiếng Trung có sử dụng “${escapeHtml(hanzi)}”</label>
                   <textarea class="gt-practice-input" maxlength="120" placeholder="Nhập câu của bạn…"></textarea>
                   <div class="gt-practice-actions">
-                    <button type="button" class="gt-practice-btn" data-practice-speak-word>🎤 Đọc từ</button>
                     <button type="button" class="gt-practice-btn" data-practice-speak-sentence>🎤 Đọc câu</button>
                     <button type="button" class="gt-practice-btn primary" data-practice-check>✓ Kiểm tra câu</button>
                   </div>
