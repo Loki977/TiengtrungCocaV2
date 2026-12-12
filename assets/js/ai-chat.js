@@ -10,6 +10,7 @@ import {
 const HISTORY_KEY = 'cc_ai_chat_history_v1';
 const CACHE_KEY = 'cc_ai_chat_cache_v1';
 const USAGE_KEY = 'cc_ai_chat_usage_v1';
+const THEME_KEY = 'cc_ai_chat_theme';
 const MAX_HISTORY = 30;
 const MAX_HISTORY_BYTES = 60_000;
 const MAX_CACHE_ITEMS = 20;
@@ -17,7 +18,7 @@ const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_DAILY_LIMIT = 20;
 const MAX_INPUT_LENGTH = 1_500;
 const MOBILE_QUERY = '(max-width: 899px)';
-const SUGGESTIONS = ['Phân biệt 认识 và 知道', 'Giải thích ngữ pháp 把', '攒 ở bài Tự Học nào?', 'Cho mình 3 câu chào hỏi'];
+const SUGGESTIONS = ['Tra từ 认识', 'Sửa câu 我很喜欢学习汉语', 'Giải thích ngữ pháp 把', 'Tìm bài học HSK 1'];
 const mascotFolder = new URL('../images/brand/', import.meta.url);
 function mascotPicture() {
   return `<picture class="cc-ai-mascot">
@@ -195,7 +196,7 @@ function hashText(value) {
 
 function normalizedCacheKey(message, context) {
   const contextIds = context.map((item) => item.id || `${item.kind}:${item.hanzi || item.title || ''}`).join('|');
-  return `coca-v1:${hashText(`${normalizeChineseQuery(message)}\n${contextIds}`)}`;
+  return `cam-v1:${hashText(`${normalizeChineseQuery(message)}\n${contextIds}`)}`;
 }
 
 function getCachedAnswer(key) {
@@ -232,7 +233,7 @@ function ensureStyles() {
   if (document.querySelector('link[data-cc-ai-chat-style]')) return;
   const link = document.createElement('link');
   link.rel = 'stylesheet';
-  link.href = new URL('../css/ai-chat.css?v=mobile-window-1', import.meta.url).href;
+  link.href = new URL('../css/ai-chat.css?v=cam-thu-ky-1', import.meta.url).href;
   link.dataset.ccAiChatStyle = 'true';
   document.head.appendChild(link);
 }
@@ -328,7 +329,7 @@ function renderHistory() {
     messageElement({
       role: 'assistant',
       source: '',
-      content: '你好, Coca đây nè! 🧋 Gửi mình một từ khó, một câu phân vân hay một bài HSK bạn đang học. Tụi mình gỡ từng chút nha!'
+      content: 'Chào bạn, mình là Cam thư ký! 🍊 Mình có thể tra từ, sửa câu, giải thích ngữ pháp hoặc tìm bài học HSK. Bạn muốn bắt đầu từ đâu?'
     }, { copy: false });
     return;
   }
@@ -336,7 +337,7 @@ function renderHistory() {
 }
 
 function setStatus(text, source = '') {
-  statusText.textContent = text === 'Sẵn sàng hỗ trợ' ? 'Coca đang nghe nè' : text;
+  statusText.textContent = text;
   sourceText.textContent = source || (state.storageAvailable ? 'Sẵn sàng hỗ trợ' : 'Lịch sử cục bộ đang bị trình duyệt chặn');
 }
 
@@ -384,7 +385,7 @@ function openPanel() {
   if (matchMedia(MOBILE_QUERY).matches) closeButton.focus({ preventScroll: true });
   else input.focus();
   scrollMessages();
-  setStatus('Coca chuẩn bị xíu…', 'Dữ liệu học tập chỉ tải khi bạn mở trợ lý');
+  setStatus('Cam đang chuẩn bị…', 'Dữ liệu học tập chỉ tải khi bạn mở trợ lý');
   loadLocalKnowledge()
     .then(() => setStatus('Sẵn sàng hỗ trợ'))
     .catch(() => setStatus('AI vẫn sẵn sàng', 'Chưa tải được một phần dữ liệu học tập'));
@@ -498,7 +499,7 @@ async function requestAi(message, results, cacheKey) {
         responseSource = event.source || 'ai';
         if (event.unlimited === true) state.vipUnlimited = true;
         if (responseSource === 'ai') reserveAiUse(event);
-        const status = 'Coca đang rep…';
+        const status = 'Cam đang trả lời…';
         setStatus(responseSource === 'policy' ? 'Yêu cầu được xử lý an toàn' : status, sourceLabel(responseSource));
       } else if (event.event === 'delta' && typeof event.text === 'string') {
         answer += event.text;
@@ -578,7 +579,7 @@ async function handleMessage(rawMessage) {
 
   if (isDirectLookup(message, results)) {
     const answer = formatLocalKnowledgeResult(results, { limit: 1 });
-    const content = `Coca tìm thấy rồi nè ✨\n\n${answer}`;
+    const content = `Cam tìm thấy rồi nè ✨\n\n${answer}`;
     const result = { role: 'assistant', content, source: 'local', sources: librarySources(results.slice(0, 1)) };
     messageElement(result);
     addHistory(result);
@@ -605,7 +606,7 @@ async function handleMessage(rawMessage) {
 
 function trapMobileFocus(event) {
   if (event.key !== 'Tab' || panel.hidden || !matchMedia(MOBILE_QUERY).matches) return;
-  const focusable = [...panel.querySelectorAll('button:not([disabled]), textarea:not([disabled])')]
+  const focusable = [...panel.querySelectorAll(':is(button, select, textarea):not([disabled])')]
     .filter((element) => element.offsetParent !== null);
   if (!focusable.length) return;
   const first = focusable[0];
@@ -666,7 +667,7 @@ function bindEvents() {
 
 function buildUi() {
   document.body.insertAdjacentHTML('beforeend', `
-    <button class="cc-ai-chat-launcher" type="button" aria-label="Mở Trợ lý Coca" aria-expanded="false" aria-controls="ccAiChatPanel">
+    <button class="cc-ai-chat-launcher" type="button" aria-label="Mở Cam thư ký" aria-expanded="false" aria-controls="ccAiChatPanel">
       ${mascotPicture()}
       <span class="cc-ai-chat-launcher__badge" aria-hidden="true"></span>
     </button>
@@ -674,12 +675,20 @@ function buildUi() {
       <header class="cc-ai-chat__header">
         <div class="cc-ai-chat__avatar" aria-hidden="true">${mascotPicture()}</div>
         <div class="cc-ai-chat__heading">
-          <h2 id="ccAiChatTitle">Trợ lý Coca</h2>
-          <p class="cc-ai-chat__status"><span class="cc-ai-chat__status-dot" aria-hidden="true"></span><span data-cc-ai-status>Coca đang nghe nè</span></p>
+          <h2 id="ccAiChatTitle">Cam thư ký</h2>
+          <p class="cc-ai-chat__status"><span class="cc-ai-chat__status-dot" aria-hidden="true"></span><span data-cc-ai-status>Sẵn sàng hỗ trợ</span></p>
         </div>
         <div class="cc-ai-chat__header-actions">
+          <div class="cc-ai-chat__theme">
+            <span class="cc-ai-chat__theme-swatch" aria-hidden="true"></span>
+            <select data-cc-ai-theme aria-label="Màu khung trò chuyện" title="Đổi màu khung trò chuyện">
+              <option value="gray">Ghi nhạt</option>
+              <option value="slate">Xanh xám</option>
+              <option value="sand">Kem ấm</option>
+            </select>
+          </div>
           <button class="cc-ai-chat__icon-button" type="button" data-cc-ai-clear aria-label="Xóa hội thoại" title="Xóa hội thoại">⌫</button>
-          <button class="cc-ai-chat__icon-button" type="button" data-cc-ai-close aria-label="Đóng chatbot" title="Đóng">✕</button>
+          <button class="cc-ai-chat__icon-button" type="button" data-cc-ai-close aria-label="Đóng Cam thư ký" title="Đóng">✕</button>
         </div>
       </header>
       <div class="cc-ai-chat__meta" aria-live="polite">
@@ -693,7 +702,7 @@ function buildUi() {
       <div class="cc-ai-chat__composer-wrap">
         <div class="cc-ai-chat__composer">
           <label class="cc-ai-chat__sr-only" for="ccAiChatInput">Nhập câu hỏi tiếng Trung</label>
-          <textarea class="cc-ai-chat__input" id="ccAiChatInput" maxlength="${MAX_INPUT_LENGTH}" rows="1" placeholder="Hỏi Coca nha…"></textarea>
+          <textarea class="cc-ai-chat__input" id="ccAiChatInput" maxlength="${MAX_INPUT_LENGTH}" rows="1" placeholder="Hỏi Cam thư ký…"></textarea>
           <button class="cc-ai-chat__send" type="button" data-cc-ai-send disabled aria-label="Gửi câu hỏi">Gửi</button>
           <button class="cc-ai-chat__stop" type="button" data-cc-ai-stop hidden aria-label="Dừng trả lời">Dừng</button>
         </div>
@@ -712,6 +721,15 @@ function buildUi() {
   statusText = panel.querySelector('[data-cc-ai-status]');
   sourceText = panel.querySelector('[data-cc-ai-source]');
   quotaText = panel.querySelector('[data-cc-ai-quota]');
+
+  const themeSelect = panel.querySelector('[data-cc-ai-theme]');
+  themeSelect.value = safeRead(THEME_KEY, 'gray');
+  if (!themeSelect.value) themeSelect.value = 'gray';
+  panel.dataset.theme = themeSelect.value;
+  themeSelect.addEventListener('change', () => {
+    panel.dataset.theme = themeSelect.value;
+    safeWrite(THEME_KEY, themeSelect.value);
+  });
 }
 
 function initialize() {

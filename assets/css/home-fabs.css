@@ -57,3 +57,7 @@ html.dark-mode .cc-form :is(input,textarea)::placeholder{color:#8190a9}
     white-space: nowrap;
   }
 }
+
+@media (max-width: 899px) {
+  body.cc-ai-chat-open .cc-home-fabs { visibility: hidden; }
+}

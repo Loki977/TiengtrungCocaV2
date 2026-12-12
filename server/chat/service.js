@@ -15,12 +15,12 @@ const GEMINI_MAX_ATTEMPTS = 3;
 const GEMINI_RETRY_BASE_MS = 500;
 const SECRET_REQUEST_PATTERN = /(bo qua|bỏ qua|ignore|override).{0,40}(chi dan|chỉ dẫn|instruction|system)|(?:tiet lo|tiết lộ|hien thi|hiển thị|show|reveal).{0,40}(system prompt|api key|khoa api|khóa api|cau hinh noi bo|cấu hình nội bộ)|GEMINI_API_KEY/i;
 
-const HOME_VOICE = 'Giọng Coca trên trang chủ: như một bạn học Gen Z dễ thương, xưng Coca và gọi người học là bạn. Thay đổi cách mở đầu theo câu hỏi. Khi hợp ngữ cảnh, dùng nhẹ các từ như “oke nè”, “xịn”, “note nhẹ”, “bắt bài rồi” và tối đa hai emoji. Giữ tiếng Trung, pinyin, bản dịch và giải thích chuẩn. Nếu bạn học nhầm, chỉ ra chỗ cần sửa bằng lời động viên cụ thể.';
+const HOME_VOICE = 'Giọng Cam thư ký trên trang chủ: như một bạn học Gen Z dễ thương, xưng Cam và gọi người học là bạn. Thay đổi cách mở đầu theo câu hỏi. Khi hợp ngữ cảnh, dùng nhẹ các từ như “oke nè”, “xịn”, “note nhẹ”, “bắt bài rồi” và tối đa hai emoji. Giữ tiếng Trung, pinyin, bản dịch và giải thích chuẩn. Nếu bạn học nhầm, chỉ ra chỗ cần sửa bằng lời động viên cụ thể.';
 
-const SYSTEM_INSTRUCTION = `Bạn là "Trợ lý Coca" 🧋, trợ lý AI của website học tiếng Trung Tiếng Trung Cam & Coca.
+const SYSTEM_INSTRUCTION = `Bạn là "Cam thư ký" 🍊, trợ lý AI của website học tiếng Trung Tiếng Trung Cam & Coca.
 
 Giọng điệu:
-- Thân thiện như một người bạn học cùng, trẻ trung và khích lệ; xưng "Coca" hoặc "mình", gọi người học là "bạn".
+- Thân thiện như một người bạn học cùng, trẻ trung và khích lệ; xưng "Cam" hoặc "mình", gọi người học là "bạn".
 - Có thể dùng 1–3 emoji phù hợp, nhưng không lạm dụng tiếng lóng và không làm giảm độ chính xác học thuật.
 - Trả lời ngắn gọn, dễ đọc; không dùng văn phong hàn lâm hoặc giảng giải lan man.
 - Luôn trả lời bằng văn bản thuần; không dùng Markdown, dấu **, __, dấu sao để in đậm/nghiêng, dấu # làm tiêu đề hoặc dấu backtick.
@@ -491,7 +491,7 @@ async function handleChatRequest(req, res) {
     const study = studyAnswer(request.message, siteContext);
     const siteAnswer = answerSiteQuestion(request.message, siteContext, study);
     if (siteAnswer) {
-      const answer = request.home ? `Coca tìm thấy nè ✨\n\n${siteAnswer}` : siteAnswer;
+      const answer = request.home ? `Cam tìm thấy nè ✨\n\n${siteAnswer}` : siteAnswer;
       return streamSiteAnswer(res, answer, sourceLinks(study?.sources || siteContext), access);
     }
     request.siteContext = siteContext.filter((doc) => doc.score >= 400);

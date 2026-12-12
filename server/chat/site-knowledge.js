@@ -153,18 +153,18 @@ function buildSiteKnowledge() {
       'Tự Học có bài 21–40 của HSK 6 Sách giáo khoa 2. Bạn có thể nghe bài khóa, tra từ mới, làm bài tập, ôn sổ từ và đặt câu.',
       'tự học 自学 hsk6 tập 2 sách giáo khoa 2', '/tu-hoc.html'),
     createDocument('site-overview', 'website', 'Tiếng Trung Cam & Coca',
-      'Website học tiếng Trung gồm Giáo trình Coca, Giáo trình chuẩn HSK1–HSK6, Tàng Thư Các, Flashcard, Luyện viết, Thi thử HSK, Thử thách dịch, audio phát âm, theo dõi tiến độ và Trợ lý Coca.',
+      'Website học tiếng Trung gồm Giáo trình Coca, Giáo trình chuẩn HSK1–HSK6, Tàng Thư Các, Flashcard, Luyện viết, Thi thử HSK, Thử thách dịch, audio phát âm, theo dõi tiến độ và Cam thư ký.',
       'website trang web tính năng học gì giới thiệu cam coca'),
     createDocument('site-navigation', 'website', 'Các khu vực chính',
       SITE_ROUTES.map((item) => `${item.title}: ${item.url}`).join('; '),
       SITE_ROUTES.map((item) => item.keywords).join(' ')),
     createDocument('vip', 'account', 'Gói VIP',
-      `Các gói hiện có: ${prices}. VIP mở nội dung được đánh dấu VIP và tài khoản VIP đã xác thực được hỏi Trợ lý Coca không giới hạn lượt theo ngày.`,
+      `Các gói hiện có: ${prices}. VIP mở nội dung được đánh dấu VIP và tài khoản VIP đã xác thực được hỏi Cam thư ký không giới hạn lượt theo ngày.`,
       'vip giá nâng cấp quyền lợi thanh toán gói tháng năm vĩnh viễn', '/profile.html'),
-    createDocument('chatbot', 'feature', 'Trợ lý Coca',
-      'Trợ lý Coca tra dữ liệu có sẵn trong toàn website trước, gồm khóa học, bài học, từ điển, ngữ pháp, thành ngữ, bộ thủ, luyện viết, thi thử và chức năng tài khoản. Khi cần giải thích hoặc diễn đạt thêm, trợ lý dùng AI và giữ câu trả lời ngắn gọn.',
-      'chatbot trợ lý coca ai hỏi đáp dữ liệu website'),
-    createDocument('chat-quota', 'account', 'Lượt hỏi Trợ lý Coca',
+    createDocument('chatbot', 'feature', 'Cam thư ký',
+      'Cam thư ký tra dữ liệu có sẵn trong toàn website trước, gồm khóa học, bài học, từ điển, ngữ pháp, thành ngữ, bộ thủ, luyện viết, thi thử và chức năng tài khoản. Khi cần giải thích hoặc diễn đạt thêm, trợ lý dùng AI và giữ câu trả lời ngắn gọn.',
+      'chatbot cam thư ký trợ lý coca ai hỏi đáp dữ liệu website'),
+    createDocument('chat-quota', 'account', 'Lượt hỏi Cam thư ký',
       'Người dùng thường có tối đa 20 lượt AI mỗi ngày. Tra cứu dữ liệu website và dữ liệu nội bộ không trừ lượt. Tài khoản VIP đã xác thực không giới hạn lượt AI theo ngày; giới hạn kỹ thuật của nhà cung cấp vẫn có thể áp dụng.',
       'bao nhiêu lượt giới hạn ai chatbot vip'),
     createDocument('library', 'library', 'Tàng Thư Các',
@@ -359,7 +359,7 @@ function isSiteRelatedQuestion(message, results = searchSiteKnowledge(message, {
     'website', 'trang web', 'web co', 'tinh nang', 'chuc nang', 'vip', 'goi vip', 'gia vip',
     'giao trinh', 'khoa hoc', 'bai hoc', 'luyen viet', 'flashcard', 'thi thu', 'de thi',
     'thu thach dich', 'tang thu', 'thu vien', 'tai khoan', 'dang nhap', 'dang ky', 'tien do',
-    'tro ly coca', 'chatbot', 'luot ai', 'audio', 'giong doc'
+    'cam thu ky', 'tro ly coca', 'chatbot', 'luot ai', 'audio', 'giong doc'
   ])) return true;
   if (lessonReference(query)) return true;
   if (/(?:bai nao|chu de nao|o dau|co bao nhieu)/i.test(query) && number(results?.[0]?.score) >= 180) return true;
@@ -408,7 +408,7 @@ function answerLessonQuestion(message, reference, fallbackResults = []) {
 
   if (hasAny(query, ['ngu phap', 'cau truc'])) {
     const topics = shortJoined(grammar, (item) => item.title || item.pattern, 6);
-    return `${label} có ${grammar.length} mục ngữ pháp/cấu trúc${topics ? `, gồm: ${topics}` : ''}. Coca lấy danh sách này trực tiếp từ dữ liệu bài học.`;
+    return `${label} có ${grammar.length} mục ngữ pháp/cấu trúc${topics ? `, gồm: ${topics}` : ''}. Cam lấy danh sách này trực tiếp từ dữ liệu bài học.`;
   }
 
   if (hasAny(query, ['bai khoa', 'hoi thoai', 'bai doc', 'noi dung doc'])) {
@@ -439,12 +439,12 @@ function answerSiteQuestion(message, results, direct = studyAnswer(message, resu
   if (direct) return direct.answer;
   if (/\p{Script=Han}/u.test(query)) return '';
   if (/\b(?:phan biet|so sanh|giai thich|dat cau|sua cau|viet lai|dich cau)\b/.test(query)
-    && !/\b(?:chatbot|tro ly coca|cam coca)\b/.test(query)) return '';
+    && !/\b(?:chatbot|cam thu ky|tro ly coca|cam coca)\b/.test(query)) return '';
   const facts = collectFacts();
 
   if (hasAny(query, ['vip', 'thanh vien vip', 'goi vip', 'nang cap', 'gia vip'])) {
     const prices = VIP_PLANS.map((plan) => `${plan.label}: ${money(plan.amount)}`).join('; ');
-    return `VIP hiện có các gói: ${prices}. VIP mở các nội dung được đánh dấu VIP và tài khoản đã xác thực được hỏi Trợ lý Coca không giới hạn lượt AI theo ngày. Lộ trình Giáo trình chuẩn HSK vẫn mở theo tiến độ học, không đồng nhất với mở VIP.`;
+    return `VIP hiện có các gói: ${prices}. VIP mở các nội dung được đánh dấu VIP và tài khoản đã xác thực được hỏi Cam thư ký không giới hạn lượt AI theo ngày. Lộ trình Giáo trình chuẩn HSK vẫn mở theo tiến độ học, không đồng nhất với mở VIP.`;
   }
 
   if (hasAny(query, ['bao nhieu luot', 'gioi han luot', 'luot ai', 'hoi duoc bao nhieu', 'gioi han chatbot'])) {
@@ -459,7 +459,7 @@ function answerSiteQuestion(message, results, direct = studyAnswer(message, resu
   const asksVocabulary = hasAny(query, ['tu vung', 'tu moi', 'muc tu', 'tu dien', 'thu vien tu']);
   const asksCharacters = hasAny(query, ['chu han', 'han tu', 'thu vien chu', '8105', 'tam nghin']);
   if (asksVocabulary && asksCharacters) {
-    return `Dữ liệu website có ${facts.baseVocabularyCount.toLocaleString('vi-VN')} mục từ/cụm từ gốc, ${facts.dictionaryEntryCount.toLocaleString('vi-VN')} mục tra cứu sau bổ sung và ${facts.standardCharacterCount.toLocaleString('vi-VN')} chữ Hán chuẩn. Đây là các nhóm thống kê khác nhau nên Coca tách riêng để bạn dễ hiểu.`;
+    return `Dữ liệu website có ${facts.baseVocabularyCount.toLocaleString('vi-VN')} mục từ/cụm từ gốc, ${facts.dictionaryEntryCount.toLocaleString('vi-VN')} mục tra cứu sau bổ sung và ${facts.standardCharacterCount.toLocaleString('vi-VN')} chữ Hán chuẩn. Đây là các nhóm thống kê khác nhau nên Cam tách riêng để bạn dễ hiểu.`;
   }
   if (asksVocabulary) {
     return `Tàng Thư Các có ${facts.baseVocabularyCount.toLocaleString('vi-VN')} mục từ/cụm từ gốc và ${facts.dictionaryEntryCount.toLocaleString('vi-VN')} mục tra cứu sau khi bổ sung thư viện chữ Hán chuẩn. Bạn có thể tìm bằng Hán tự, pinyin hoặc nghĩa tiếng Việt.`;
@@ -470,7 +470,7 @@ function answerSiteQuestion(message, results, direct = studyAnswer(message, resu
 
   if (hasAny(query, ['bao nhieu ngu phap', 'diem ngu phap', 'bao nhieu thanh ngu', 'bao nhieu bo thu'])
     || (hasAny(query, ['ngu phap', 'thanh ngu', 'bo thu']) && hasAny(query, ['bao nhieu', 'may muc', 'may bo']))) {
-    return `Tàng Thư Các hiện có ${facts.grammarCount.toLocaleString('vi-VN')} điểm ngữ pháp, ${facts.idiomCount.toLocaleString('vi-VN')} thành ngữ và ${facts.radicalCount} bộ thủ Khang Hy. Bạn có thể hỏi Coca một mục cụ thể để xem cách dùng và ví dụ.`;
+    return `Tàng Thư Các hiện có ${facts.grammarCount.toLocaleString('vi-VN')} điểm ngữ pháp, ${facts.idiomCount.toLocaleString('vi-VN')} thành ngữ và ${facts.radicalCount} bộ thủ Khang Hy. Bạn có thể hỏi Cam một mục cụ thể để xem cách dùng và ví dụ.`;
   }
 
   if (hasAny(query, ['bao nhieu de', 'bao nhieu bai thi', 'de thi co bao nhieu', 'may de'])
@@ -500,20 +500,20 @@ function answerSiteQuestion(message, results, direct = studyAnswer(message, resu
   }
 
   if (hasAny(query, ['audio', 'phat am', 'tts', 'nghe', 'giong doc'])) {
-    return 'Website có audio tiếng Trung cho từ vựng, câu ví dụ, bài khóa và một số bài luyện tập. Khi dữ liệu bài có audio, Coca ưu tiên phát file sẵn có để giọng đọc ổn định và tự nhiên.';
+    return 'Website có audio tiếng Trung cho từ vựng, câu ví dụ, bài khóa và một số bài luyện tập. Khi dữ liệu bài có audio, Cam ưu tiên phát file sẵn có để giọng đọc ổn định và tự nhiên.';
   }
 
   if (hasAny(query, ['dang nhap', 'tai khoan', 'dang ky', 'quen mat khau'])) {
     return 'Bạn có thể đăng ký hoặc đăng nhập bằng email/mật khẩu hoặc Google. Đăng nhập giúp đồng bộ tiến độ, hồ sơ học tập và xác thực quyền VIP nếu tài khoản đã được kích hoạt.';
   }
 
-  if (hasAny(query, ['chatbot', 'tro ly coca', 'gemini'])) {
-    return 'Trợ lý Coca có thể trả lời về toàn bộ nội dung công khai của website, đồng thời hỗ trợ tra từ, dịch, sửa câu, giải thích từ vựng và giải thích ngữ pháp tiếng Trung. Khi website đã có dữ liệu phù hợp, Coca lấy dữ liệu đó làm câu trả lời chính rồi diễn đạt thêm ngắn gọn, tự nhiên; chỉ dùng kiến thức AI bổ sung khi cần.';
+  if (hasAny(query, ['chatbot', 'cam thu ky', 'tro ly coca', 'gemini'])) {
+    return 'Cam thư ký có thể trả lời về toàn bộ nội dung công khai của website, đồng thời hỗ trợ tra từ, dịch, sửa câu, giải thích từ vựng và giải thích ngữ pháp tiếng Trung. Khi website đã có dữ liệu phù hợp, Cam lấy dữ liệu đó làm câu trả lời chính rồi diễn đạt thêm ngắn gọn, tự nhiên; chỉ dùng kiến thức AI bổ sung khi cần.';
   }
 
   if (hasAny(query, ['web co gi', 'website co gi', 'website gom', 'trang web gom', 'tinh nang', 'chuc nang', 'hoc duoc gi', 'gioi thieu web', 'cam coca'])
     || (hasAny(query, ['website', 'trang web']) && hasAny(query, ['noi dung', 'co nhung gi', 'lam duoc gi']))) {
-    return 'Tiếng Trung Cam & Coca có Giáo trình Coca, Giáo trình chuẩn HSK1–HSK6, Tàng Thư Các, Flashcard, Luyện viết, Thi thử HSK, Thử thách dịch, audio phát âm, theo dõi tiến độ và Trợ lý Coca. Bạn cứ hỏi tên một khu vực hoặc nội dung cụ thể, Coca sẽ lấy dữ liệu đang có trên web để trả lời.';
+    return 'Tiếng Trung Cam & Coca có Giáo trình Coca, Giáo trình chuẩn HSK1–HSK6, Tàng Thư Các, Flashcard, Luyện viết, Thi thử HSK, Thử thách dịch, audio phát âm, theo dõi tiến độ và Cam thư ký. Bạn cứ hỏi tên một khu vực hoặc nội dung cụ thể, Cam sẽ lấy dữ liệu đang có trên web để trả lời.';
   }
 
   if (hasAny(query, ['flashcard', 'the ghi nho', 'luyen viet', 'viet chu', 'thi thu', 'de thi'])) {
