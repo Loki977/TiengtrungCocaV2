@@ -619,7 +619,7 @@
           <button class="cc-shell__icon-button" id="modalClose" type="button" aria-label="Đóng đăng nhập">${svg('close')}</button>
         </div>
         <div data-cc-auth-required-note class="cc-auth-required-note" hidden></div>
-        <div data-remembered-accounts></div>
+        <div data-remembered-accounts hidden></div>
         <button class="cc-auth-google" id="googleLogin" type="button">Tiếp tục với Google</button>
         <div class="cc-auth-divider">hoặc email</div>
         <form id="loginForm" novalidate>
@@ -656,6 +656,7 @@
       note.textContent = options.reason || '';
     }
     setAuthModeLogin(modal);
+    window.CCFirebase?.renderRememberedAccounts?.();
     modal.classList.add('open');
     modal.setAttribute('aria-hidden', 'false');
     document.body.classList.add('cc-auth-modal-open');
@@ -687,28 +688,12 @@
       form.insertAdjacentElement('afterend', google);
     }
 
-    if (!modal.querySelector('#facebook-login-btn, [data-facebook-login]')) {
-      const facebook = document.createElement('button');
-      facebook.type = 'button';
-      facebook.dataset.facebookLogin = '';
-      facebook.className = 'cc-auth-google cc-auth-facebook';
-      facebook.textContent = 'Tiếp tục với Facebook';
-      google.insertAdjacentElement('afterend', facebook);
-    }
-
     if (!modal.querySelector('[data-auth-switch="register"], a[href*="profile.html"]')) {
       const register = document.createElement('a');
       register.className = 'cc-auth-register';
       register.href = 'profile.html?return=' + encodeURIComponent(location.pathname + location.search);
       register.textContent = 'Tạo tài khoản hoặc quên mật khẩu';
       form.insertAdjacentElement('afterend', register);
-    }
-
-    if (!document.querySelector('script[src*="facebook-login.js"]')) {
-      const script = document.createElement('script');
-      script.type = 'module';
-      script.src = new URL('./facebook-login.js?v=account-loading-1', scriptUrl).href;
-      document.body.appendChild(script);
     }
   }
 

@@ -60,7 +60,7 @@ async function startFeature(user) {
 async function resolveAuth() {
   ensureGate();
   document.body.setAttribute('aria-busy', 'true');
-  if (!window.CCFirebase) await import('./firebase-auth.js?v=account-loading-1');
+  if (!window.CCFirebase) await import('./firebase-auth.js?v=remembered-login-1');
   const detail = await (window.CCFirebase?.authReady || window.authReady);
   const user = detail?.user || window.CCFirebase?.getCurrentUser?.();
   if (user) {

@@ -298,7 +298,7 @@
     <section class="lesson-grid" id="lessonGrid" aria-label="Danh sách bài học HSK"></section>
   </main>
 
-  <script src="assets/js/site-shell.js?v=cam-thu-ky-2"></script>
+  <script src="assets/js/site-shell.js?v=remembered-login-1"></script>
   <script src="assets/js/hsk-learning-access.js?v=site-account-1"></script>
   <script type="module">
     import { getLessonConfig } from "./lesson-config.js";
@@ -311,7 +311,7 @@
 
     async function loadWritingRemoteState() {
       try {
-        await import("./assets/js/firebase-auth.js?v=account-loading-1");
+        await import("./assets/js/firebase-auth.js?v=remembered-login-1");
         const shared = window.CCFirebase;
         if (!shared?.db) return { overrides:new Map(), settings:{}, shared:null };
         await shared.authReady;

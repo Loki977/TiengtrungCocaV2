@@ -363,9 +363,9 @@ function clearRememberedAccounts() {
 }
 
 function ensureRememberedAccountsHost() {
-  const existing = document.querySelector("[data-remembered-accounts]");
-  if (existing) return existing;
   const modal = document.getElementById("loginModal");
+  const existing = modal?.querySelector("[data-remembered-accounts]");
+  if (existing) return existing;
   const container = modal?.querySelector("[data-auth-panel=\"login\"]")
     || modal?.querySelector(".cc-auth-dialog, .modal-content, .modal");
   if (!container) return null;
@@ -398,9 +398,12 @@ function createRememberedAvatar(account) {
 }
 
 function renderRememberedAccounts() {
-  const host = ensureRememberedAccountsHost();
-  if (!host) return;
-  const accounts = readRememberedAccounts();
+  ensureRememberedAccountsHost();
+  const accounts = readRememberedAccounts().filter(({ providerId }) => providerId === "google.com" || providerId === "password");
+  document.querySelectorAll("[data-remembered-accounts]").forEach((host) => renderRememberedAccountsHost(host, accounts));
+}
+
+function renderRememberedAccountsHost(host, accounts) {
   host.replaceChildren();
   host.hidden = !accounts.length;
   if (!accounts.length) return;
@@ -460,17 +463,14 @@ async function useRememberedAccount(accountButton) {
     await signInGoogle();
     return;
   }
-  const input = document.getElementById("emailInput")
-    || document.getElementById("loginEmail")
-    || document.querySelector("#loginModal input[type=\"email\"]");
+  if (providerId !== "password") return;
+  const container = accountButton.closest(".auth-panel, [data-auth-panel], #loginModal");
+  const input = container?.querySelector('input[type="email"]');
   if (input) {
-    input.value = accountButton?.dataset.email || "";
+    input.value = accountButton.dataset.email || "";
     input.dispatchEvent(new Event("input", { bubbles: true }));
   }
-  const password = document.getElementById("passwordInput")
-    || document.getElementById("loginPwd")
-    || document.querySelector("#loginModal input[type=\"password\"]");
-  password?.focus();
+  container?.querySelector('input[type="password"]')?.focus();
   showToast("Nhập mật khẩu để xác thực lại tài khoản email.");
 }
 
@@ -1885,6 +1885,7 @@ window.CCFirebase = {
   getUserData,
   saveUserData,
   readRememberedAccounts,
+  renderRememberedAccounts,
   removeRememberedAccount,
   clearRememberedAccounts,
   vip: Object.freeze({

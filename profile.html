@@ -751,6 +751,7 @@
 
         <!-- Login Panel -->
         <div class="auth-panel active" id="loginPanel">
+          <div data-remembered-accounts hidden></div>
           <form id="loginFormPage" novalidate>
             <div class="form-group">
               <label for="loginEmail">Email</label>
@@ -773,12 +774,7 @@
               <div class="oauth-icon oauth-icon--google">G</div>
               Tiếp tục với Google
             </button>
-            <button type="button" id="facebook-login-btn" class="oauth-btn oauth-btn--facebook" data-facebook-login>
-              <div class="oauth-icon oauth-icon--fb">f</div>
-              Tiếp tục với Facebook
-            </button>
           </div>
-          <p id="facebook-login-status" class="facebook-login-status" role="status" aria-live="polite"></p>
 
           <p class="auth-footer-text">Chưa có tài khoản? <a href="#" onclick="switchAuthTab('register')">Đăng ký ngay</a></p>
         </div>
@@ -815,10 +811,6 @@
             <button class="oauth-btn oauth-btn--google" onclick="oauthLogin('google')">
               <div class="oauth-icon oauth-icon--google">G</div>
               Đăng ký với Google
-            </button>
-            <button type="button" class="oauth-btn oauth-btn--facebook" data-facebook-login>
-              <div class="oauth-icon oauth-icon--fb">f</div>
-              Đăng ký với Facebook
             </button>
           </div>
 
@@ -1747,12 +1739,11 @@
   })();
   </script>
 
-  <script src="assets/js/site-shell.js?v=cam-thu-ky-2"></script>
+  <script src="assets/js/site-shell.js?v=remembered-login-1"></script>
   <script type="module" src="assets/js/learning-tree.js?v=orchard2"></script>
   <script src="assets/js/hsk-learning-access.js?v=site-account-1"></script>
   <script src="assets/js/profile-hsk-level.js"></script>
-  <script type="module" src="assets/js/firebase-auth.js?v=account-loading-1"></script>
-  <script type="module" src="assets/js/facebook-login.js?v=account-loading-1"></script>
+  <script type="module" src="assets/js/firebase-auth.js?v=remembered-login-1"></script>
   <script type="module" src="assets/js/access-logger.js"></script>
 </body>
 </html>
