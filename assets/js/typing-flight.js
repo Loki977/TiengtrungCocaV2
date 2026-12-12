@@ -3,7 +3,7 @@ export function createFlightEffects(canvas) {
   const ctx = canvas.getContext('2d');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const bolts = [], sparks = [], rings = [];
-  const shards = [], awards = [];
+  const shards = [], awards = [], beams = [];
   // Cuzco, "explosion", CC0. https://opengameart.org/content/explosion
   // Spark layer by Sinestesia, CC0. https://opengameart.org/content/2d-explosion-animations-3-frame-by-frame
   const atlas = new Image();
@@ -45,6 +45,10 @@ export function createFlightEffects(canvas) {
   function bolt(x, y, destX, destY, color, power) {
     const dx = destX - x, dy = destY - y;
     const length = Math.max(1, Math.hypot(dx, dy));
+    if (power && !reduced.matches) {
+      beams.push({ x, y, destX, destY, color, life:.22 });
+      return;
+    }
     const speed = Math.max(620, height * 1.9);
     bolts.push({ x, y, dx: dx / length, dy: dy / length, speed, left: length, traveled: 0, color, power });
   }
@@ -101,6 +105,22 @@ export function createFlightEffects(canvas) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.lineCap = 'round';
+    // Draw the instant hit in the same frame as its impact.
+    for (let i = beams.length - 1; i >= 0; i--) {
+      const beam = beams[i];
+      beam.life -= dt;
+      if (beam.life <= 0) { beams.splice(i, 1); continue; }
+      ctx.beginPath();
+      ctx.moveTo(beam.x, beam.y);
+      ctx.lineTo(beam.destX, beam.destY);
+      for (const [width, opacity] of [[20,.12],[8,.55],[2,1]]) {
+        ctx.globalAlpha = opacity * beam.life / .22;
+        ctx.strokeStyle = width === 2 ? '#ffffff' : beam.color;
+        ctx.lineWidth = width;
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
     for (let i = bolts.length - 1; i >= 0; i--) {
       const b = bolts[i], step = Math.min(b.left, b.speed * dt);
       b.x += b.dx * step; b.y += b.dy * step; b.left -= step;
@@ -193,7 +213,7 @@ export function createFlightEffects(canvas) {
   return {
     tick, bolt, burst, destroy, fireball,
     clear() {
-      bolts.length = sparks.length = rings.length = shards.length = awards.length = explosions.length = 0;
+      beams.length = bolts.length = sparks.length = rings.length = shards.length = awards.length = explosions.length = 0;
       ctx?.clearRect(0, 0, width, height);
     }
   };
@@ -208,7 +228,8 @@ export function createFlightAudio() {
   const laserFile = fetch(new URL('../audio/typing-shooter/laser-pew.ogg', import.meta.url))
     .then(response => response.ok ? response.arrayBuffer() : null)
     .catch(() => null);
-  const enabled = { music: true, fx: true };
+  let speaking = false;
+  const enabled = { music: true, fx: true, voice: true };
   for (const key of Object.keys(enabled)) {
     try { enabled[key] = localStorage.getItem('cc-flight-' + key) !== 'off'; } catch {}
   }
@@ -308,8 +329,8 @@ export function createFlightAudio() {
 
   function mix() {
     if (!music || !fx) return;
-    music.gain.setTargetAtTime(playing && enabled.music ? .42 : 0, ctx.currentTime, .018);
-    fx.gain.setTargetAtTime(enabled.fx ? .62 : 0, ctx.currentTime, .012);
+    music.gain.setTargetAtTime(playing && enabled.music ? (speaking ? .13 : .42) : 0, ctx.currentTime, .018);
+    fx.gain.setTargetAtTime(enabled.fx ? (speaking ? .20 : .62) : 0, ctx.currentTime, .012);
   }
 
   function cue(event, heavy = false) {
@@ -334,6 +355,7 @@ export function createFlightAudio() {
     }
   }
   return { unlock, tick, cue, enabled,
+    duck(active) { speaking = active; mix(); },
     setPlaying(active) {
       playing = active; nextBeat = 0; mix();
     },

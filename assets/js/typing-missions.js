@@ -10,7 +10,7 @@ export const missions = [
 export const imageRoot = 'assets/images/typing-shooter/';
 export const startingHealth = 3;
 export const maxHealth = 5;
-export const boostDuration = 5000;
+export const boostShots = 4;
 export const pickupLifetime = 4600;
 
 export function flightPath(stage) {

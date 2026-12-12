@@ -1,5 +1,6 @@
-import { createFlightEffects, createFlightAudio } from './typing-flight.js?v=9';
-import { missions as stages, startingHealth, maxHealth, boostDuration, pickupLifetime, flightPath, flightPosition, rollDrop, imageRoot } from './typing-missions.js?v=6';
+import './speech-service.js?v=5';
+import { createFlightEffects, createFlightAudio } from './typing-flight.js?v=201';
+import { missions as stages, startingHealth, maxHealth, boostShots, pickupLifetime, flightPath, flightPosition, rollDrop, imageRoot } from './typing-missions.js?v=201';
 
 const $ = (id) => document.getElementById(id);
 const ui = Object.fromEntries([
@@ -181,6 +182,86 @@ async function saveScore() {
 window.addEventListener('cc-auth-state-changed', syncRecords);
 if (window.CCFirebase?.isAuthReady?.()) void syncRecords();
 
+// Keep spoken feedback in order. Prefer recent answers to old splash hits on fast runs.
+const spoken = [];
+let speechEpoch = 0;
+let reading = false;
+function stopReading() {
+  speechEpoch++;
+  spoken.length = 0;
+  reading = false;
+  window.CCAudio?.stop();
+  audio.duck(false);
+}
+function readHits(cards, replay = false) {
+  if (!window.CCAudio || document.hidden) return;
+  if (replay) stopReading();
+  else if (!audio.enabled.voice || (mobileLayout.matches && !audio.enabled.fx)) return;
+  // A new typed word takes priority over collateral hits still waiting to play.
+  for (let i = spoken.length - 1; i >= 0; i--) {
+    if (spoken[i].extra) spoken.splice(i, 1);
+  }
+  if (spoken.length > 2) spoken.splice(0, spoken.length - 2);
+  spoken.push(...cards.map((card,index) => ({ card, extra:index > 0 })));
+  if (!reading) void drainWords(speechEpoch);
+}
+async function drainWords(epoch) {
+  reading = true;
+  audio.duck(true);
+  while (epoch === speechEpoch && spoken.length) {
+    const { card } = spoken.shift();
+    try {
+      await window.CCAudio.speak({ text:card.hanzi, pinyin:card.pinyin, mode:'vocabulary', rate:.9 });
+    } catch { /* An unavailable voice never blocks the next answer. */ }
+  }
+  if (epoch !== speechEpoch) return;
+  reading = false;
+  audio.duck(false);
+}
+function recordHits(cards) {
+  readHits(cards);
+  if (mobileLayout.matches) return;
+  const list = $('hit-history');
+  for (const card of cards.slice(0, 5).reverse()) {
+    const row = document.createElement('li');
+    const play = document.createElement('button');
+    play.type = 'button';
+    play.title = 'Nghe lại ' + card.hanzi;
+    for (const [tag,text] of [['strong',card.hanzi],['span',card.pinyin],['small',card.meaning]]) {
+      const part = document.createElement(tag);
+      part.textContent = text;
+      if (tag === 'strong') part.lang = 'zh';
+      play.append(part);
+    }
+    play.onclick = () => {
+      readHits([card], true);
+      if (phase === 'playing') ui.answer.focus({ preventScroll:true });
+    };
+    row.append(play);
+    list.prepend(row);
+    if (list.children.length > 5) list.lastElementChild.remove();
+  }
+}
+function flightToast(text) {
+  $('flight-toast').textContent = text;
+  $('flight-toast').hidden = false;
+  run.toastUntil = run.elapsed + 1650;
+}
+function showRoute() {
+  if (mobileLayout.matches) return;
+  const strip = $('map-strip');
+  strip.replaceChildren();
+  for (const [index,stage] of stages.entries()) {
+    const tile = document.createElement('span');
+    tile.style.backgroundImage = 'url(' + imageRoot + stage.map + '-mobile.webp)';
+    tile.title = stage.name;
+    tile.textContent = index + 1;
+    if (index === run.stage) tile.setAttribute('aria-current','step');
+    if (index < run.stage) tile.className = 'complete';
+    strip.append(tile);
+  }
+}
+
 function updateHud() {
   ui.wave.textContent = run ? (run.stage + 1) + ' / ' + stages.length : '— / ' + stages.length;
   ui.score.textContent = formatNumber.format(run?.score || 0);
@@ -192,6 +273,14 @@ function updateHud() {
   ui.record.textContent = formatNumber.format(Math.max(savedScore(), run?.owner === gameOwner() ? run?.score || 0 : 0));
   if (run) {
     const stage = stages[run.stage];
+    const total = stage.count + (stage.boss || 0);
+    const left = stage.count - run.spawned + run.targets.filter(t => !t.bomb).length + (run.bossSent ? 0 : stage.boss || 0);
+    const done = total - left;
+    $('stage-progress').textContent = done + ' / ' + total;
+    $('stage-title').textContent = stage.name;
+    $('streak-meter').value = run.combo % 5;
+    $('streak-value').textContent = run.combo % 5 + ' / 5';
+    ui.arena.style.setProperty('--progress', (100 * done / total) + '%');
     const scouts = run.targets.filter(t => !t.boss && !t.bomb).length;
     const boss = stage.boss && (!run.bossSent || run.carrier) ? 1 : 0;
     $('enemy-count').textContent = 'Địch: ' + (stage.count - run.spawned + scouts + boss);
@@ -200,9 +289,8 @@ function updateHud() {
 }
 
 function syncBarrels() {
-  if (run && run.barrels > 1 && run.elapsed >= run.boostUntil) run.barrels = 1;
   const active = run?.barrels > 1;
-  const label = active ? run.barrels + ' nòng · ' + Math.ceil((run.boostUntil - run.elapsed) / 1000) + ' s' : '1 nòng';
+  const label = active ? run.barrels + ' nòng · ' + run.charges + ' lượt' : '1 nòng';
   if (label === boostLabel) return;
   boostLabel = label;
   ui.arena.dataset.barrels = String(run?.barrels || 1);
@@ -218,6 +306,7 @@ function message(text, kind = '') {
 function controls() {
   const playing = phase === 'playing';
   audio.setPlaying(playing);
+  if (phase === 'paused' || phase === 'finished' || phase === 'loading') stopReading();
   const inGame = playing || phase === 'paused' || phase === 'between';
   for (const setting of [ui.level, ui.mode, ui.pace]) setting.disabled = inGame || phase === 'loading';
   const immersive = inGame || phase === 'loading';
@@ -264,19 +353,18 @@ function turnShip(point) {
 }
 
 function secondaryTargets(primary) {
-  return nearestTargets().filter(t => t !== primary && !t.boss && !t.bomb).slice(0, run.barrels - 1);
+  return nearestTargets().filter(t => t !== primary && !t.bomb).slice(0, run.barrels - 1);
 }
 
 function fireVolley(primary, extras, power = false) {
-  const focus = primary ? positionOf(primary) : null;
+  const focus = positionOf(primary);
   const bank = turnShip(focus);
   const canvas = ui.trajectory.getBoundingClientRect();
   const shots = gunGroups[run.barrels].map((gun, i) => {
     const base = gun.base.getBoundingClientRect();
     const x = base.x - canvas.x, y = base.y - canvas.y;
     const target = extras[i - 1] || primary;
-    const aim = target === primary ? focus : positionOf(target);
-    const end = aim || { x, y: -20 };
+    const end = target === primary ? focus : positionOf(target);
     const angle = Math.atan2(end.x - x, y - end.y);
     return { gun, target, end, swivel: angle - bank };
   });
@@ -284,7 +372,7 @@ function fireVolley(primary, extras, power = false) {
   for (const { gun, target, end } of shots) {
     const tip = gun.tip.getBoundingClientRect();
     const x = tip.x - canvas.x, y = tip.y - canvas.y;
-    const color = power ? '#ffdc88' : gun === guns.center ? '#59e9ff' : '#cf98ff';
+    const color = power && target !== primary ? '#c385ff' : power ? '#ffdc88' : gun === guns.center ? '#59e9ff' : '#cf98ff';
     effects.bolt(x, y, end.x, end.y, color, power);
     if (power && target) target.shotOrigin = { x, y };
   }
@@ -306,8 +394,10 @@ function collect(drop) {
     message('Đã thu tim · ' + run.health + ' / ' + maxHealth + ' máu.', 'good');
   } else {
     run.barrels = Math.min(3, run.barrels + 1);
-    run.boostUntil = run.elapsed + boostDuration;
-    message('Đã thu lõi · ' + run.barrels + ' nòng trong 5 giây.', 'good');
+    run.charges = Math.min(12, run.charges + boostShots);
+    const status = run.barrels + ' nòng · ' + run.charges + ' lượt';
+    flightToast('Đã thu lõi · ' + status);
+    message('Đã thu lõi · ' + status, 'good');
   }
   effects.burst(field.left + field.width / 2, field.muzzle, drop.kind === 'heart' ? '#ff7298' : '#8eeeff');
   updateHud();
@@ -372,6 +462,7 @@ function launchBoss(stage) {
   hull.append(gauge);
   ui.targets.append(hull);
   run.carrier = hull;
+  run.bossSeconds = null;
   run.bossSent = true;
   const stations = stage.boss === 3 ? [[24,55], [50,31], [76,55]]
     : [[17,51], [33,69], [50,29], [67,69], [83,51]];
@@ -397,6 +488,7 @@ function launchBoss(stage) {
   }
   gauge.textContent = 'Ụ súng · ' + stations.length + ' / ' + stage.boss;
   message('Gõ đáp án của bất kỳ ụ súng nào để phá hủy nó.');
+  updateHud();
   if (ui.answer.value) refreshTyping();
 }
 
@@ -427,6 +519,10 @@ function spawn(stage, kind = 'scout', origin) {
   el.style.left = '0';
   const minLength = run.stage >= 3 ? 2 : 1;
   const cards = bomb ? [chooseCard(4, 2), chooseCard(4, 2)] : [chooseCard(stage.length, minLength)];
+  if (!bomb && ui.pace.value === 'relaxed') {
+    const hint = run.mode === 'pinyin' ? cards[0].pinyin : cards[0].meaning;
+    el.dataset.hint = hint.trim().split(/[ ,;/]/u)[0].slice(0, 2) + '…';
+  }
   const echo = document.createElement('span');
   echo.className = 'echo';
   const originX = origin ? (origin.x - field.left) / Math.max(1, field.width) : [.17, .5, .83][lane];
@@ -438,6 +534,9 @@ function spawn(stage, kind = 'scout', origin) {
     travel: duration * run.scale };
   el.style.transform = 'translate3d(calc(' + target.x + 'px - 50%),' + target.y + 'px,0)';
   el.flightTarget = target;
+  if (audio.enabled.voice) {
+    for (const card of cards) window.CCAudio?.findStaticAudio(card.hanzi).catch(() => {});
+  }
   if (bomb) {
     drawBomb(target);
   } else {
@@ -483,6 +582,8 @@ function removeTarget(target) {
 
 function beginStage(index) {
   run.stage = index;
+  showRoute();
+  $('flight-toast').hidden = true;
   run.spawned = 0;
   run.bossSent = false;
   run.warningUntil = 0;
@@ -490,6 +591,7 @@ function beginStage(index) {
   run.nextSpawn = run.elapsed;
   const stage = stages[index];
   ui.arena.dataset.map = stage.map;
+  ui.arena.style.setProperty('--sector', ['#64eafe','#ffce74','#ba97ff','#84ffd8','#ff875e','#f9a1ff'][index]);
   ui['map-name'].textContent = stage.name;
   applyMissionArt(stage.map);
   message('Đợt ' + (index + 1) + ' · ' + stage.name + (stage.boss ? ' · Có tàu chỉ huy.' : ''));
@@ -520,9 +622,10 @@ function advance(time) {
   audio.tick();
   const stage = stages[run.stage];
   syncBarrels();
+  if (run.elapsed >= run.toastUntil) $('flight-toast').hidden = true;
   for (const drop of [...run.drops]) {
     drop.age += delta;
-    if (drop.age >= pickupLifetime) removePickup(drop);
+    if (drop.age >= pickupLifetime) collect(drop);
     else placePickup(drop);
   }
   if (run.spawned < stage.count && run.elapsed >= run.nextSpawn && spawn(stage)) {
@@ -543,6 +646,12 @@ function advance(time) {
     target.age += delta;
     const ratio = target.age / target.travel;
     if (target.boss) {
+      const remaining = Math.ceil((target.travel - target.age) / 1000);
+      if (run.bossSeconds !== remaining) {
+        run.bossSeconds = remaining;
+        run.carrier.dataset.time = remaining + ' s';
+        run.carrier.classList.toggle('urgent', remaining <= 8);
+      }
       if (ratio >= 1) {
         for (const station of run.targets.filter(t => t.boss)) {
           const card = station.cards[0];
@@ -565,7 +674,9 @@ function advance(time) {
     if (!run.health) { finish(false); return; }
   }
   const aim = locked || run.targets[0];
-  if (run.elapsed >= run.nextVolley) fireVolley(aim, run.barrels > 1 ? secondaryTargets(aim) : []);
+  if (aim && run.elapsed >= run.nextVolley && (mobileLayout.matches || locked)) {
+    fireVolley(aim, run.barrels > 1 && !aim.bomb ? secondaryTargets(aim) : []);
+  }
   else turnShip(aim ? positionOf(aim) : null);
   effects.tick(delta);
   if (run.spawned === stage.count && (!stage.boss || run.bossSent) && !run.targets.length) {
@@ -575,6 +686,7 @@ function advance(time) {
       delete run.advanceAt;
       const lastStage = run.stage + 1 === stages.length;
       if (lastStage && run.tier + 1 === fleet.length) { finish(true); return; }
+      for (const drop of [...run.drops]) collect(drop);
       phase = 'between';
       audio.cue('clear');
       cover(lastStage ? 'Đã hạ boss cuối cấp ' + (run.tier + 1) : 'Hoàn thành màn ' + (run.stage + 1),
@@ -599,7 +711,13 @@ function nearestTargets() {
 
 function dropFrom(target) {
   const canDropBomb = run.stage > 0 && run.elapsed >= run.nextBomb && !run.targets.some(t => t.bomb);
-  const kind = rollDrop(run.health, canDropBomb);
+  // Every pilot gets a core early, even on a run with unlucky drops.
+  run.sinceCore++;
+  const kind = run.sinceCore >= (run.coreSeen ? 8 : 4) ? 'emitter' : rollDrop(run.health, canDropBomb);
+  if (kind === 'emitter') {
+    run.coreSeen = true;
+    run.sinceCore = 0;
+  }
   if (kind === 'bomb') {
     spawn(stages[run.stage], 'bomb', positionOf(target));
     run.nextBomb = run.elapsed + 12000;
@@ -626,7 +744,9 @@ function shoot(event) {
   run.combo++;
   run.bestCombo = Math.max(run.bestCombo, run.combo);
   run.correct++;
-  const points = target.boss ? 180 : 100;
+  const streak = run.combo % 5 === 0 ? 100 : 0;
+  const points = (target.boss ? 180 : 100) + streak;
+  if (streak) flightToast('Chuỗi ' + run.combo + ' · +100 điểm');
   run.score += points;
   const extras = run.barrels > 1 && !target.bomb ? secondaryTargets(target) : [];
   fireVolley(target, extras, true);
@@ -637,21 +757,29 @@ function shoot(event) {
   else drawBomb(target);
 
   let bonus = '';
+  const hits = [card];
   if (target.bomb && target.part === target.cards.length) {
     const victims = run.targets.filter(item => !item.boss);
     for (const victim of victims) {
+      hits.push(victim.cards[victim.part]);
       destroyTarget(victim, 20);
       run.score += 20;
     }
     const blast = positionOf(target);
     effects.burst(blast.x, blast.y, '#ffcb6a', true);
     bonus = 'Bom đã quét sạch ' + victims.length + ' mục tiêu.';
-  } else {
+  } else if (!target.bomb && run.barrels > 1) {
     for (const extra of extras) {
+      hits.push(extra.cards[extra.part]);
       destroyTarget(extra, 25);
-      run.score += 25;
     }
+    const reward = 25 * (run.barrels - 1);
+    run.score += reward;
+    bonus = (extras.length ? 'Hạ thêm ' + extras.length : 'Hội tụ') + ' · +' + reward + ' điểm';
+    flightToast(run.barrels + ' nòng · ' + bonus + (streak ? ' · Chuỗi +100' : ''));
+    if (--run.charges === 0) run.barrels = 1;
   }
+  recordHits(hits);
   const drop = !target.boss && !target.bomb && target.part === target.cards.length ? dropFrom(target) : '';
 
 
@@ -659,7 +787,7 @@ function shoot(event) {
   locked = undefined;
   manualLock = false;
   refreshTyping(false);
-  message([card.hanzi + ' — ' + card.pinyin + ' — ' + card.meaning, drop || bonus].filter(Boolean).join(' · '), 'good');
+  message([card.hanzi + ' — ' + card.pinyin + ' — ' + card.meaning, bonus, drop].filter(Boolean).join(' · '), 'good');
   updateHud();
 }
 
@@ -667,7 +795,19 @@ function destroyTarget(target, points) {
   audio.cue('blast', target.boss || target.bomb);
   const position = positionOf(target);
   const card = target.cards[Math.min(target.part, target.cards.length - 1)];
-  effects.destroy(position.x, position.y, card.hanzi, points, target.boss || target.bomb, target.shotOrigin);
+  const heavy = target.boss || target.bomb;
+  effects.destroy(position.x, position.y, card.hanzi, points, heavy, target.shotOrigin);
+  if (!mobileLayout.matches && !reducedFlight.matches && (heavy || points === 25)) {
+    const shock = document.createElement('i');
+    shock.className = 'shockwave';
+    shock.style.left = position.x + 'px';
+    shock.style.top = position.y + 'px';
+    ui.arena.append(shock);
+    shock.animate([
+      { transform:'translate(-50%,-50%) scale(.18)', opacity:1 },
+      { transform:'translate(-50%,-50%) scale(' + (heavy ? 1.65 : 1) + ')', opacity:0 }
+    ], {duration:heavy ? 780 : 480, easing:'ease-out'}).finished.finally(() => shock.remove());
+  }
   removeTarget(target);
 }
 
@@ -699,6 +839,8 @@ function finish(won, abandoned = false) {
   for (const target of [...run.targets]) removeTarget(target);
   for (const drop of [...run.drops]) removePickup(drop);
   run.barrels = 1;
+  run.charges = 0;
+  $('flight-toast').hidden = true;
   setExpanded(false);
   effects.clear();
   composing = false;
@@ -806,11 +948,12 @@ async function start() {
     if (deck.length < 30) throw new Error('Not enough vocabulary');
     run = {
       deck, used: new Set(), targets: [], missed: new Map(), tier: 0, stage: 0, elapsed: 0,
-      score: 0, combo: 0, bestCombo: 0, health: startingHealth, barrels: 1, boostUntil: 0, correct: 0,
+      score: 0, combo: 0, bestCombo: 0, health: startingHealth, barrels: 1, charges: 0, sinceCore: 0, coreSeen: false, correct: 0,
       drops: [], nextBomb: 0, nextVolley: 0,
       owner: gameOwner(), recordKey: recordKey(),
       mode: ui.mode.value, scale: paceScale[ui.pace.value]
     };
+    $('hit-history').replaceChildren();
     ui.review.hidden = true;
     ui.answer.value = '';
     effects.clear();
@@ -825,17 +968,38 @@ async function start() {
   }
 }
 
-function setExpanded(expanded) {
-  document.body.classList.toggle('expanded-flight', expanded);
-  ui.expand.setAttribute('aria-pressed', String(expanded));
-  ui.expand.textContent = expanded ? 'Thu gọn' : 'Mở rộng';
+const consolePanel = document.querySelector('.console');
+function showExpanded(active) {
+  document.body.classList.toggle('expanded-flight', active);
+  ui.expand.setAttribute('aria-pressed', String(active));
+  ui.expand.textContent = active ? 'Thu gọn' : 'Toàn màn hình';
+  ui.expand.title = active ? 'Thu gọn (Esc)' : 'Toàn màn hình (F8)';
+  requestAnimationFrame(() => {
+    measureField();
+    if (phase === 'playing') ui.answer.focus({preventScroll:true});
+  });
 }
-ui.expand.addEventListener('click', () => {
-  setExpanded(!document.body.classList.contains('expanded-flight'));
-  if (phase === 'playing') ui.answer.focus({ preventScroll: true });
+async function setExpanded(active) {
+  if (active && mobileLayout.matches) return;
+  showExpanded(active);
+  try {
+    if (active && document.fullscreenEnabled && consolePanel.requestFullscreen) {
+      await consolePanel.requestFullscreen();
+    } else if (!active && document.fullscreenElement === consolePanel) {
+      await document.exitFullscreen();
+    }
+  } catch {
+    // Browser policy may allow only the viewport-sized CSS layout.
+    showExpanded(active || document.fullscreenElement === consolePanel);
+  }
+}
+document.addEventListener('fullscreenchange', () => showExpanded(document.fullscreenElement === consolePanel));
+mobileLayout.addEventListener('change', () => {
+  if (mobileLayout.matches && document.body.classList.contains('expanded-flight')) setExpanded(false);
 });
+ui.expand.addEventListener('click', () => setExpanded(!document.body.classList.contains('expanded-flight')));
 ui.start.addEventListener('click', start);
-for (const [key, id, title] of [['music', 'music-switch', 'Nhạc nền'], ['fx', 'effects-switch', 'Hiệu ứng âm thanh']]) {
+for (const [key, id, title] of [['voice', 'voice-switch', 'Đọc từ khi bắn trúng'], ['music', 'music-switch', 'Nhạc nền'], ['fx', 'effects-switch', 'Hiệu ứng âm thanh']]) {
   const button = $(id);
   const render = () => {
     button.setAttribute('aria-label', title);
@@ -844,6 +1008,7 @@ for (const [key, id, title] of [['music', 'music-switch', 'Nhạc nền'], ['fx'
   };
   button.addEventListener('click', () => {
     audio.toggle(key);
+    if (!audio.enabled[key] && (key === 'voice' || (key === 'fx' && mobileLayout.matches))) stopReading();
     render();
     if (phase === 'playing') ui.answer.focus({ preventScroll: true });
   });
@@ -898,9 +1063,12 @@ ui['exit-overlay'].addEventListener('click', () => finish(false, true));
 ui.answer.addEventListener('compositionstart', () => { composing = true; clearTimeout(pendingHit); });
 ui.answer.addEventListener('compositionend', () => { composing = false; refreshTyping(); });
 ui.answer.addEventListener('input', () => refreshTyping());
-document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); audio.hide(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); stopReading(); audio.hide(); } });
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Enter' && event.shiftKey && phase === 'playing' && !event.isComposing) {
+  if (event.key === 'F8' && !mobileLayout.matches && !event.repeat && !event.isComposing) {
+    event.preventDefault();
+    ui.expand.click();
+  } else if (event.key === 'Enter' && event.shiftKey && phase === 'playing' && !event.isComposing) {
     event.preventDefault();
     if (!event.repeat && run.drops.length) collect(run.drops[0]);
   } else if (event.key === 'Escape' && document.body.classList.contains('expanded-flight')) {

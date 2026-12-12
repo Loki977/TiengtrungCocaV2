@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#080d1b">
   <title>Xạ thủ gõ phím · Cam&amp;Coca</title>
   <link rel="icon" href="assets/images/brand/favicon-orange.png">
-  <link rel="stylesheet" href="assets/css/typing-shooter.css?v=8">
-  <script type="module" src="assets/js/typing-shooter.js?v=now-loading-1"></script>
+  <link rel="stylesheet" href="assets/css/typing-shooter.css?v=201-flight">
+  <script type="module" src="assets/js/typing-shooter.js?v=201-flight"></script>
   <script type="module" src="assets/js/firebase-auth.js?v=remembered-login-1"></script>
   <link rel="stylesheet" href="assets/css/data-loading.css?v=account-loading-1">
 </head>
@@ -28,10 +28,10 @@
       <section class="console" aria-label="Màn chơi">
         <div class="hud">
           <div><small>Màn</small><strong id="wave">— / 6</strong></div>
-          <div><small>Điểm ×1</small><strong id="score">0</strong></div>
+          <div><small>Điểm</small><strong id="score">0</strong></div>
           <div><small>Chuỗi đúng</small><strong id="combo">0</strong></div>
           <div><small>Cấp tàu</small><strong id="ship-tier">1</strong></div>
-          <button class="subtle expand" id="expand" aria-pressed="false" type="button">Mở rộng</button>
+          <button class="subtle expand" id="expand" aria-pressed="false" aria-keyshortcuts="F8" title="Toàn màn hình (F8)" type="button">Toàn màn hình</button>
           <button class="subtle" id="pause" type="button" disabled>Tạm dừng</button>
         </div>
         <div class="ship-status" aria-label="Tình trạng chiến đấu">
@@ -40,6 +40,7 @@
           <span id="enemy-count">Địch: 15</span>
           <span id="bomb-status">Bom chờ</span>
           <div class="sound-controls" aria-label="Âm thanh">
+            <button type="button" id="voice-switch" aria-pressed="true">Đọc từ</button>
             <button type="button" id="music-switch" aria-pressed="true">Nhạc</button>
             <button type="button" id="effects-switch" aria-pressed="true">Âm FX</button>
           </div>
@@ -56,6 +57,8 @@
           </svg>
           <div class="zone"><span></span><b id="map-name">Quỹ đạo Lam</b></div>
           <div id="warning" role="alert" hidden><strong>WARNING</strong><span>Tàu chỉ huy đang tiếp cận</span></div>
+          <div class="route" aria-hidden="true"></div>
+          <div class="flight-toast" id="flight-toast" hidden></div>
           <div class="targets" id="targets"></div>
           <canvas class="trajectory" id="trajectory" aria-hidden="true"></canvas>
           <div class="defense" aria-hidden="true"><div class="turret"><i class="gun-port port-left"><b class="gun-base"></b><b class="gun-tip"></b></i><i class="gun-port port-center"><b class="gun-base"></b><b class="gun-tip"></b></i><i class="gun-port port-right"><b class="gun-base"></b><b class="gun-tip"></b></i><img src="assets/images/typing-shooter/fighter-azure.webp" alt="" width="74" height="76"></div></div>
@@ -90,6 +93,7 @@
             <cc-data-loading hidden role="status"><span>Now Loading</span></cc-data-loading>
             <div class="cover-card">
               <img class="launch-ship" src="assets/images/typing-shooter/fighter-azure.webp" alt="" width="210" height="220">
+              <div class="mission-tag">HSK · 6 vùng không gian</div>
               <h2 id="cover-title">Sẵn sàng xuất kích?</h2>
               <p id="cover-copy">Mỗi cấp có 6 màn. Hạ boss ở Tâm Ngân Hà để sang cấp và nhận phi thuyền mới.</p>
               <button class="primary" id="start" type="button">Xuất kích <span aria-hidden="true">→</span></button>
@@ -107,6 +111,17 @@
         </form>
       </section>
       <aside class="panel setup" id="setup">
+        <section id="flight-log" aria-label="Theo dõi trận">
+          <div class="live-header"><span>Hành trình</span><b id="stage-progress"></b></div>
+          <div class="map-strip" id="map-strip"></div>
+          <h2 id="stage-title"></h2>
+          <div class="streak-head"><span>Chuỗi đúng</span><b id="streak-value"></b></div>
+          <progress id="streak-meter" max="5" value="0" aria-label="Tiến độ thưởng chuỗi"></progress>
+          <p>Thêm 100 điểm mỗi 5 đáp án đúng liên tiếp.</p>
+          <h2>Từ vừa hạ</h2>
+          <p id="log-hint">Chọn một từ để nghe lại cách đọc.</p>
+          <ol id="hit-history"></ol>
+        </section>
         <h2>Thiết lập trận</h2>
         <div class="settings">
           <label>Cấp từ vựng
@@ -123,9 +138,10 @@
         <ul class="items">
           <li><span class="item-icon heart-icon" aria-hidden="true">♥</span><div><strong>Hồi máu</strong><small>Nhặt tim để hồi 1 máu, tối đa 5.</small></div></li>
           <li><img class="item-icon bomb" src="assets/images/typing-shooter/plasma.webp" alt="" width="48" height="48"><div><strong>Bom</strong><small>Gõ đúng hai từ trên bom để quét sạch tàu trinh sát.</small></div></li>
-          <li><img class="item-icon barrel" src="assets/images/typing-shooter/emitter.webp" alt="" width="48" height="48"><div><strong>Thêm nòng</strong><small>Mỗi lõi thêm 1 nòng trong 5 giây, tối đa 3 nòng.</small></div></li>
+          <li><img class="item-icon barrel" src="assets/images/typing-shooter/emitter.webp" alt="" width="48" height="48"><div><strong>Thêm nòng</strong><small>Thêm 1 nòng cho 4 lượt gõ đúng, tối đa 3 nòng. Đánh thêm cả mục tiêu trên boss.</small></div></li>
         </ul>
-        <p class="pickup-tip">Chạm tim hoặc lõi đang rơi để nhặt. Trên bàn phím, nhấn Shift + Enter để thu vật phẩm sắp biến mất.</p>
+        <p class="pickup-tip">Nhấn Shift + Enter hoặc chọn vật phẩm để thu ngay. Tàu tự nhặt khi vật phẩm rơi xuống đáy.</p>
+        <a class="fx-credit" href="https://giphy.com/stickers/MediaExpert-sparkle-thunder-raio-f9hDI4ADqHpM4ZNP5N" target="_blank" rel="noopener noreferrer">Hiệu ứng điện · MEX trên GIPHY ↗</a>
         <button class="subtle quit" id="quit" type="button" hidden>Kết thúc lượt</button>
       </aside>
     </div>

@@ -225,3 +225,137 @@ kbd { opacity: .7; margin-left: 4px; }
   .carrier { animation: carrier-in .6s ease-out; }
   @keyframes carrier-in { from { transform: translate(-50%,-80%); opacity: .2; } }
 }
+
+/* Desktop flight deck */
+#voice-switch, #flight-log, .route, .mission-tag, .fx-credit, .flight-toast { display:none }
+@media (min-width:761px) and (min-height:601px), (min-width:761px) and (pointer:fine) {
+  body { background: radial-gradient(ellipse at 74% -20%,#412c754a, transparent 53%),radial-gradient(ellipse at 14% 36%,#18487744, transparent 64%),#050b17 }
+  .wrap { width:min(1600px,calc(100% - 4.5vw)) }
+  .top { min-height:48px }
+  .brand { letter-spacing:-.035em }
+  .brand img { width:29px; height:29px }
+  .intro { margin:16px 0 }
+  .intro h1 { font-size:clamp(28px,3vw,48px); letter-spacing:-.045em }
+  .intro p { font-size:.88rem; margin-top:5px }
+  .record { display:grid; grid-template-columns:auto auto; align-items:center; gap:1px 14px; padding:7px 14px; border-color:#6bcffd3d }
+  .record strong { grid-row:1/3; grid-column:2; font-size:1.6rem }
+  .record a { font-size:.78rem; color:var(--cyan); text-decoration:none }
+  .layout { grid-template-columns:minmax(0,1fr) clamp(240px,22vw,324px); gap:20px }
+  .console,.panel { background:linear-gradient(135deg,#131f37,#0a1123); border:1px solid #344767; box-shadow:0 22px 60px #01051266; border-radius:20px }
+  .hud { padding:10px 18px; background:linear-gradient(100deg,#142945,#111831); gap:12px }
+  .hud div + div { border-left:1px solid #718bb14f; padding-left:16px }
+  .hud small { font-size:.72rem; font-weight:650; color:#b0c6e7 }
+  .hud strong { font-size:1.12rem; line-height:1.25; margin-top:2px }
+  #score { color:#73f4ff }
+  #combo { color:#ffcf82 }
+  #ship-tier { color:#c0a7ff }
+  .hud button { font-size:.82rem; padding:9px 12px; border-radius:10px }
+  .hud .expand { border-color:#64d5f451; background:#1b4056; color:#bbf8ff }
+  .hud .expand::before { content:"⛶"; margin-right:7px; font-size:1rem; line-height:1 }
+  .ship-status { padding:6px 16px; background:#0b1428; gap:6px }
+  .ship-status #health { font-size:1.25rem; text-shadow:0 0 9px #fa577944 }
+  #voice-switch { display:inline-block }
+  .sound-controls button { border-radius:8px; padding:5px 9px; font-size:.75rem }
+  .sound-controls button[aria-pressed="true"] { background:#113143; color:#aef6fd; border-color:#255269 }
+  .sound-controls button:hover,.hud button:enabled:hover { border-color:#5adcf5 }
+  .ship-status:has(+ .is-boosted) #boost-clock { color:#e5c0ff; text-shadow:0 0 10px #c67aff }
+  .arena { --ship-height:clamp(62px,9.5vh,105px); height:clamp(342px,calc(100dvh - 360px),830px) }
+  .expanded-flight .arena { --ship-height:clamp(62px,12vh,133px) }
+  .console:fullscreen { width:100%; height:100%; border:0; border-radius:0 }
+  .defense { bottom:clamp(7px,1.3vh,16px) }
+  .flight-mode .zone span { background:var(--sector); box-shadow:0 0 10px var(--sector) }
+  .flight-mode .defense::before { background:linear-gradient(90deg, transparent, var(--sector),transparent); opacity:.55 }
+  .target[data-hint].is-near:not(.is-match)::after { content:attr(data-hint); color:#ffe8a4; background:#381c2e; padding:2px 7px; border-radius:5px; font:600 .86rem system-ui }
+  .shockwave { pointer-events:none; position:absolute; z-index:1; width:140px; height:140px; border-radius:50%; border:3px solid #bcf9ff; box-shadow:0 0 20px #67e1ff, inset 0 0 18px #715efa; background:radial-gradient(circle,transparent 54%,#68eaff59 66%,transparent 70%) }
+  .arena:has(.cover:not([hidden])) .zone { visibility:hidden }
+  .turret { aspect-ratio:1; height:var(--ship-height); align-self:center }
+  .turret img { display:block }
+  .landscape::after { background:linear-gradient(0deg,#020818bd,transparent 40%,#02081b42) }
+  .zone { padding:5px 13px; font-weight:650; backdrop-filter:blur(9px) }
+  .route { display:block; height:3px; position:absolute; top:0; left:0; width:var(--progress,0%); background:linear-gradient(90deg,#7477fc,var(--sector,#73f6ff)); box-shadow:0 0 10px #80eaff; transition:width .35s }
+  .flight-toast { display:block; position:absolute; right:14px; top:10px; z-index:3; padding:6px 12px; border-radius:10px; background:#130f32de; border:1px solid #ae83f1a1; color:#ffe0a3; font-weight:700; font-size:.85rem; pointer-events:none }
+  .target:not(.gun-station,.bomb-target)::before { width:clamp(56px,5vw,86px); height:clamp(34px,5cqh,59px); filter:drop-shadow(0 0 9px #e371ff88) }
+  .target:not(.gun-station) .word-line { background:linear-gradient(150deg,#192948f5,#080d20ed); border-radius:10px; padding:4px 10px; border-color:#a9b4ff9c; box-shadow:0 3px 12px #04092060 }
+  .target.is-match .word-line { color:#b0fcff; background:#063344; border-color:#6bf8ff; box-shadow:0 0 0 3px #62e9ff38,0 0 22px #56e5ff77 }
+  .target.is-near:not(.is-match) .word-line { background:#4b1c21; color:#fff0c6; border-color:#ff9768; box-shadow:0 0 18px #ff693070 }
+  .falling-item { outline:1px dashed #a5ffff; outline-offset:4px }
+  .falling-item.heart { outline-color:#ffa4c1 }
+  .is-boosted .turret::after,.falling-item.emitter::after { content:""; position:absolute; inset:-25%; border:2px solid #bd8bff8a; border-radius:50%; box-shadow:0 0 12px #ae73ff80,inset 0 0 15px #67c5ff59; pointer-events:none }
+  .carrier { top:5%; height:min(50cqh,360px); width:min(84%,940px); filter:drop-shadow(0 6px 24px #af35667a) }
+  .carrier::after { content:attr(data-time); position:absolute; top:89%; left:50%; transform:translateX(-50%); padding:4px 15px; border:1px solid #ff89b4; background:#2d1329; color:#ffd4ed; font:700 15px monospace; border-radius:12px }
+  .carrier.urgent::after { color:white; background:#af243e }
+  .carrier-gauge { top:-5%; font-size:.86rem }
+  .target.gun-station { border-radius:14px; border-color:#ff92ba; background:linear-gradient(140deg,#782749,#241330); box-shadow:0 0 18px #ff6aab77 }
+  .target.gun-station.is-match { background:#085066; border-color:#8dfeff }
+  .cover-card { width:min(54%,455px) }
+  .cover.opening { background:linear-gradient(94deg,#03091aee,#06142a88 42%,transparent 74%) }
+  .opening .mission-tag { display:inline-flex; align-items:center; color:#93f5ff; font-size:.74rem; font-weight:750; text-transform:uppercase; letter-spacing:.13em; margin-bottom:17px; gap:10px }
+  .mission-tag::before { content:""; width:24px; height:3px; background:var(--cyan); box-shadow:0 0 14px #63dcff }
+  .cover-card h2 { font-size:clamp(32px,4vw,68px); line-height:1.04 }
+  #start { padding:12px 26px; border-radius:13px; box-shadow:0 6px 26px #55deff38 }
+  .answer { padding:10px 16px }
+  .answer label[for="answer"] { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
+  .answer input { background:#060f22; border-color:#395373; padding-left:16px }
+  .answer input:focus { outline:1px solid #69dcff; outline-offset:0; box-shadow:0 0 14px #61d6ff1a }
+  .feedback { margin-top:6px; min-height:1.35em; font-size:.86rem }
+  .panel { padding:18px }
+  .setup h2 { font-size:1.05rem; letter-spacing:-.02em }
+  .settings select { min-height:38px; font-size:.94rem }
+  .items { gap:13px }
+  .items li { align-items:center; gap:12px }
+  .items small { font-size:.76rem; line-height:1.4 }
+  .items .item-icon { flex:none; border-radius:13px; background-color:#19294c }
+  .pickup-tip,#flight-log p { font-size:.78rem; color:#a9c0df; line-height:1.5 }
+  .fx-credit { display:inline-block; color:#9aabd0; font-size:.7rem; margin-top:13px; text-underline-offset:3px }
+  .flight-mode .setup > :not(#flight-log,#quit) { display:none }
+  .flight-mode #flight-log { display:block }
+  .flight-mode .top,.flight-mode .intro { display:none }
+  .flight-mode:not(.expanded-flight) main.wrap { padding-top:14px }
+  .flight-mode:not(.expanded-flight) .arena { height:clamp(320px,calc(100dvh - 235px),1080px) }
+  .live-header,.streak-head { display:flex; align-items:center; justify-content:space-between; font-size:.84rem; font-weight:600; color:#c7dbfe }
+  .live-header b,.streak-head b { color:var(--cyan); font:700 .94rem monospace }
+  .map-strip { display:flex; gap:5px; margin:14px 0 8px }
+  .map-strip span { flex:1; min-width:0; display:grid; place-items:center; aspect-ratio: .76; border-radius:9px; background-size:cover; background-position:center; border:1px solid #557198; font-weight:800; color:#fff; text-shadow:0 1px 5px black; opacity:.48 }
+  .map-strip [aria-current],.map-strip .complete { opacity:1; border:1px solid var(--cyan); box-shadow:0 0 10px #51ecfd44 }
+  .map-strip .complete { opacity:.78 }
+  #flight-log p { margin-top:6px }
+  #flight-log h2 { margin:9px 0 6px }
+  #flight-log h2:not(#stage-title),.streak-head { border-top:1px solid #344563; padding-top:16px; margin-top:18px }
+  #streak-meter { width:100%; height:9px; border:0; border-radius:10px; overflow:hidden; margin:12px 0 0; background:#304057; accent-color:#88edff }
+  #streak-meter::-webkit-progress-bar { background:#304057 }
+  #streak-meter::-webkit-progress-value { background:linear-gradient(90deg,#817aff,#62efff) }
+  #hit-history { list-style:none; margin:12px 0 0; padding:0; display:grid; gap:6px }
+  #hit-history button { display:grid; width:100%; grid-template-columns:auto minmax(0,1fr); gap:2px 12px; align-items:center; text-align:left; background:#0c162a; border:1px solid #344866; border-radius:10px; padding:8px 10px; color:#a6c3e8 }
+  #hit-history button:hover { border-color:var(--cyan) }
+  #hit-history strong { grid-row:1/3; font-size:1.2rem; color:white; max-width:5em; overflow-wrap:anywhere }
+  #hit-history span { color:#8defff; font-size:.82rem }
+  #hit-history :is(small,span) { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+  @media (prefers-reduced-motion:no-preference) {
+    .opening-shot { animation:drift 5s ease-in-out infinite alternate }
+    @keyframes drift { to { transform:translate(-1.8%, -2.2%) rotate(-2deg) } }
+    .falling-item { animation:pulse-ring .85s ease-in-out infinite alternate }
+    @keyframes pulse-ring { to { outline-offset:8px; outline-color:transparent } }
+    /* MEX via GIPHY. Local outlines and canvas effects also work offline. */
+    .opening::before { content:""; position:absolute; right:4%; width:40%; height:81%; top:8%; pointer-events:none; opacity:.45 }
+    .opening::before,.falling-item.emitter::after,.is-boosted .turret::after { background:url("https://media.giphy.com/media/f9hDI4ADqHpM4ZNP5N/giphy.webp") center / contain no-repeat }
+    .carrier::before { content:""; position:absolute; pointer-events:none; inset:5% 12%; opacity:.7; background:url("https://media.giphy.com/media/b1ijfyXPS2w6R5rWi1/giphy.webp") left / contain no-repeat,url("https://media.giphy.com/media/b1ijfyXPS2w6R5rWi1/giphy.webp") right / contain no-repeat }
+  }
+  @media (max-height:760px) {
+    #hit-history li:nth-child(n+4) { display:none }
+    .settings { gap:7px; margin:10px 0 }
+    .items { gap:9px }
+    .panel { padding:14px }
+    .ship-status #health { font-size:1rem }
+    .flight-mode:not(.expanded-flight) .arena { height:clamp(280px,calc(100dvh - 250px),550px) }
+  }
+  @media (max-width:1050px) {
+    .hud { gap:6px; padding-inline:10px }
+    .hud div + div { padding-left:6px }
+    .hud button { font-size:.76rem; padding:8px }
+    .ship-status { padding-inline:10px }
+    .sound-controls button { padding:4px 5px }
+    .cover { padding:26px }
+    .cover-card p { font-size:.88rem }
+    .arena { --ship-height:63px }
+  }
+}
