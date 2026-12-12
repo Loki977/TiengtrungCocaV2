@@ -182,3 +182,71 @@ assert.notEqual(gradingHash({ questionId:'q1', answer:'答案', rubricVersion:RU
   gradingHash({ questionId:'q1', answer:'答案。', rubricVersion:RUBRIC_VERSION }));
 
 console.log('Writing grading tests passed: reorder, subjective scoring, claims, retry, privacy, batching and AI recheck.');
+
+// Scope a live grading request to the authenticated owner and one attempt.
+// Use an in-memory Firestore double so no student data or API key is needed.
+const { processDueWritingSubmissions } = require('../functions/writing-grading-core.js');
+const nowMs = Date.now();
+const scope = { userId: 'student', attemptId: 'attempt-one' };
+const data = new Map();
+const attemptPath = 'users/student/mockExamAttempts/attempt-one';
+data.set(attemptPath, { objectiveEarned: 175, passPoints: 180 });
+for (const [id, identity] of Object.entries({
+  mine: scope, unrelated: { ...scope, attemptId: 'attempt-two' }, other: { ...scope, userId: 'another' }
+})) {
+  data.set('writingSubmissions/' + id, {
+    ...batchItems[0], ...identity, status: 'pending_manual', retryAt: nowMs,
+    gradingHash: id, rubricVersion: RUBRIC_VERSION
+  });
+}
+function collection(path, filters = []) {
+  return {
+    where(key, op, value) {
+      assert.equal(op, '==');
+      return collection(path, [...filters, item => item[key] === value]);
+    },
+    limit() { return this; },
+    async get() {
+      const docs = [];
+      for (const [key, value] of data) {
+        if (key.startsWith(path + '/') && filters.every(fn => fn(value))) {
+          docs.push(await this.doc(key.split('/').at(-1)).get());
+        }
+      }
+      return { docs, size: docs.length };
+    },
+    doc(id) {
+      const key = path + '/' + id;
+      return {
+        id, collection: sub => collection(key + '/' + sub),
+        async get() {
+          const value = data.get(key);
+          return { id, ref:this, exists: !!value, data: () => value };
+        },
+        set(patch) { data.set(key, { ...data.get(key), ...patch }); }
+      };
+    }
+  };
+}
+const db = {
+  collection, getAll: (...refs) => Promise.all(refs.map(ref => ref.get())),
+  runTransaction: fn => fn({
+    get: ref => ref.get(), update: (ref, patch) => ref.set(patch), set: (ref, patch) => ref.set(patch)
+  })
+};
+const options = {
+  db, scope, Timestamp: { fromMillis: ms => ms }, nowMs, apiKey: 'fake',
+  fetchImpl: async (_, req) => {
+    const body = JSON.parse(req.body);
+    assert.ok(body.generationConfig.responseJsonSchema);
+    assert.ok(!req.body.includes('must-not-leak'));
+    return response(geminiPayload([batchItems[0]]));
+  }
+};
+assert.equal((await processDueWritingSubmissions(options)).graded, 1);
+assert.equal(data.get(attemptPath).finalEarned, 185);
+assert.equal(data.get(attemptPath).finalStatus, 'passed');
+assert.equal(data.get('writingSubmissions/other').status, 'pending_manual');
+assert.equal(data.get('writingSubmissions/unrelated').status, 'pending_manual');
+assert.equal((await processDueWritingSubmissions(options)).apiCalls, 0);
+console.log('Immediate grading, account isolation and aggregate score passed.');

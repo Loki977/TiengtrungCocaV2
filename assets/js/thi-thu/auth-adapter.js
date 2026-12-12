@@ -152,7 +152,7 @@ export async function createAuthAdapter(config) {
       }
       return payload;
     },
-    async listWritingSubmissions({ attemptId = '' } = {}) {
+    async listWritingSubmissions({ attemptId = '', grade = false } = {}) {
       requireSession();
       const token = await user.getIdToken();
       const response = await fetch('./api/writing', {
@@ -162,7 +162,7 @@ export async function createAuthAdapter(config) {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          action: 'listMine',
+          action: grade ? 'gradeMine' : 'listMine',
           data: { attemptId },
         }),
       });

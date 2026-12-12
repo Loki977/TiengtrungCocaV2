@@ -357,3 +357,67 @@ html.dark-mode .flag-btn.is-flagged { color: #fde68a; border-color: #d97706; bac
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* Mock exam dashboard */
+#homeView { --mock-action:#244977; --mock-soft:#f2f5f9; font-size:.9rem; }
+html.dark-mode #homeView { --mock-soft:#1a3542; --mock-action:#346199; }
+.mock-head,.mock-between,.mock-log,.skill-row { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.mock-head { margin:12px 0 18px; flex-wrap:wrap; }
+.mock-head h1,#homeView h2,#homeView h3 { margin:0; line-height:1.25; }
+.mock-head h1 { font-size:clamp(1.55rem,3vw,2rem); }
+#homeView h2 { font-size:1.13rem; }
+#homeView h3 { font-size:1.08rem; }
+#findExam { padding:10px 16px; color:inherit; border-radius:24px; border:1px solid var(--exam-border); background:var(--exam-surface); width:100%; }
+.mock-head label { width:min(100%,300px); }
+.mock-layout,.mock-stack { display:grid; align-items:start; gap:16px; min-width:0; }
+.mock-layout { grid-template-columns:minmax(0,1fr) minmax(255px,27%); }
+.mock-box.panel { padding:18px; border-radius:20px; box-shadow:0 4px 12px #16375105; min-width:0; }
+.mock-box > h2 { margin-bottom:12px !important; }
+.mock-between span,.mock-note,.mock-info,.draft-note { font-size:.83rem; color:var(--exam-muted); }
+.mock-note { margin:5px 0 10px; }
+#levelCards { display:flex; gap:6px; flex-wrap:wrap; margin:14px 0; }
+.mock-tab,.mock-go { padding:8px 16px; border:0; border-radius:24px; font-weight:700; cursor:pointer; color:inherit; background:var(--mock-soft); }
+.mock-go,.mock-tab[aria-pressed=true] { background:var(--mock-action); color:white; }
+.mock-go:hover,.mock-tab:hover { background:var(--exam-primary); color:white; }
+#examGrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(172px,100%),1fr)); gap:10px; }
+.mock-card { display:flex; flex-direction:column; padding:14px; gap:10px; border-radius:16px; background:var(--mock-soft); min-width:0; }
+.mock-card small { color:var(--exam-primary); font-size:.73rem; }
+.mock-info { margin-top:auto; padding-top:10px; }
+.mock-card .mock-go { font-size:.85rem; }
+.mock-score { font-size:.75rem; }
+.mock-score progress { width:100%; height:7px; display:block; accent-color:var(--exam-primary); }
+.mock-score.is-failed progress { accent-color:#ce3b42; }
+.mock-log,#examTips p,#weeklyBest .mock-between,.grade-line,#revisionBody article { border-top:1px solid var(--exam-border); padding:12px 0; margin:0; }
+#attemptLog { max-height:340px; overflow:auto; }
+.mock-link { border:0; background:none; text-align:left; color:inherit; cursor:pointer; padding:0; }
+.mock-link:hover { text-decoration:underline; }
+.mock-log b { margin-left:auto; text-align:right; }
+.skill-row { padding:10px; margin-top:8px; background:var(--mock-soft); border-radius:14px; }
+.skill-row strong { margin-right:auto; }
+.skill-row b { display:grid; place-items:center; flex:none; width:48px; height:48px; border-radius:50%; font-size:.8rem; background:radial-gradient(closest-side,var(--exam-surface) 78%,transparent 81%), conic-gradient(#d34445 var(--pct),var(--exam-border) 0); }
+#revision { margin:auto; width:min(94vw,650px); max-height:86vh; padding:20px; border:0; border-radius:18px; background:var(--exam-surface); color:var(--exam-text); }
+#revision::backdrop { background:#06192b99; }
+#revision audio { display:block; width:100%; margin-bottom:8px; }
+#revision summary { cursor:pointer; color:var(--exam-primary); }
+.grade-line { text-align:left; overflow-wrap:anywhere; }
+.grade-line [lang=zh-CN] { font-size:1.05rem; }
+.draft-note { width:100%; }
+#pauseBtn { min-height:36px; padding:6px 12px; font-size:.84rem; }
+@media(max-width:900px) {
+  .mock-layout { grid-template-columns:1fr; }
+  .exam-toolbar-right { display:grid; grid-template-columns:auto auto; align-items:center; }
+  #pauseBtn { grid-column:2; grid-row:1/3; }
+  .exam-toolbar__identity strong { max-width:30vw; }
+}
+@media(max-width:600px) {
+  .mock-head label { width:100%; }
+  #examGrid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .mock-box.panel,.mock-card { padding:12px; }
+  .mock-card small,.mock-info,.mock-log { font-size:.76rem; }
+  #levelCards { display:grid; grid-template-columns:repeat(3,1fr); }
+  .mock-tab,.mock-go { padding:9px 5px; font-size:.8rem; }
+  .mock-score .mock-between { flex-wrap:wrap; gap:0; }
+  .exam-toolbar__identity .badge { display:none; }
+  .exam-toolbar-right { flex:none; }
+  .exam-toolbar { gap:4px; }
+}

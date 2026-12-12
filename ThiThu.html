@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Noto+Serif+SC:wght@600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./assets/css/thi-thu.css?v=learning-catalog-1">
+  <link rel="stylesheet" href="./assets/css/thi-thu.css?v=mock-ai-1">
   <link rel="stylesheet" href="./assets/css/dark-mode.css?v=2">
   <link rel="stylesheet" href="./assets/css/app-shell.css?v=201-sync">
   <script src="./assets/js/dark-mode.js"></script>
@@ -45,26 +45,36 @@
       </section>
 
       <section id="homeView" hidden>
-        <section class="learning-hero" aria-labelledby="examPageTitle">
-          <div class="learning-hero__copy">
-            <h1 id="examPageTitle">Phòng thi thử HSK</h1>
-            <p>Chọn cấp độ HSK 2.0 để thi tính giờ hoặc luyện từng phần Nghe, Đọc, Viết.</p>
-          </div>
-        </section>
-
-        <section class="learning-selection" aria-labelledby="examLevelsTitle">
-          <div class="learning-selection__heading">
-            <h2 id="examLevelsTitle">Chọn cấp độ</h2>
-            <p><span id="examCount">0</span> đề hoàn chỉnh</p>
-          </div>
-          <div id="levelCards" class="learning-selection__grid" role="group" aria-labelledby="examLevelsTitle"></div>
-        </section>
-        <div class="learning-selection__heading exam-list-heading" aria-live="polite">
-          <h2 id="examListTitle">Đề thi HSK 1</h2>
-          <p id="examListSummary"></p>
+        <div class="mock-head">
+          <h1 id="examPageTitle">Thi thử HSK</h1>
+          <label><input type="search" id="findExam" placeholder="Tìm tên đề, chủ đề…" aria-label="Tìm đề thi"></label>
         </div>
-        <div id="examGrid" class="exam-grid"></div>
-        <div id="emptyState" class="panel empty-state" hidden>Chưa có đề phù hợp.</div>
+        <div class="mock-layout">
+          <div class="mock-stack">
+            <section class="panel mock-box">
+              <div class="mock-between"><h2>Phần cần ôn</h2><span id="reviewLevel"></span></div>
+              <p class="mock-note">Các kỹ năng dưới 60% điểm trong 10 lượt gần nhất</p>
+              <div id="weakSkills"></div>
+            </section>
+            <section class="panel mock-box">
+              <div class="mock-between"><h2 id="examLevelsTitle">HSK 2.0</h2><span><b id="examCount">0</b> đề thi</span></div>
+              <div id="levelCards" role="group" aria-labelledby="examLevelsTitle"></div>
+              <div class="mock-between mock-note" aria-live="polite"><span id="examListTitle"></span><span id="examListSummary"></span></div>
+              <div id="examGrid"></div>
+              <div id="emptyState" hidden>Chưa có đề phù hợp ở cấp độ này.</div>
+            </section>
+            <section class="panel mock-box"><h2>Lịch sử làm bài</h2><div id="attemptLog"></div></section>
+          </div>
+          <aside class="mock-stack">
+            <a href="./hsk-placement.html" class="panel mock-box mock-between"><b>Đánh giá năng lực</b><span>Thi xếp lớp ↗</span></a>
+            <section class="panel mock-box"><h2>Mẹo làm bài</h2><div id="examTips"></div></section>
+            <section class="panel mock-box"><h2>Thành tích tuần này</h2><div id="weeklyBest"></div></section>
+          </aside>
+        </div>
+        <dialog id="revision" aria-labelledby="revisionTitle">
+          <form method="dialog" class="mock-between"><h2 id="revisionTitle">Ôn câu sai</h2><button class="btn btn-ghost">Đóng</button></form>
+          <div id="revisionBody"></div>
+        </dialog>
       </section>
 
       <section id="introView" class="panel intro-panel" hidden>
@@ -108,6 +118,7 @@
           <audio id="introAudio" preload="none" hidden></audio>
         </div>
         <div class="action-row">
+          <p id="draftNote" class="draft-note"></p>
           <button id="resumeBtn" class="btn btn-ghost" type="button" hidden>Tiếp tục lượt đang làm</button>
           <button id="startBtn" class="btn btn-primary" type="button">Bắt đầu làm bài</button>
         </div>
@@ -124,6 +135,7 @@
           </div>
           <div class="exam-toolbar-right">
             <span id="progressText">Câu 1/1</span>
+            <button id="pauseBtn" type="button" class="btn btn-ghost">Tạm dừng</button>
             <time id="timer" class="timer" aria-label="Thời gian còn lại">00:00</time>
           </div>
         </div>
@@ -217,6 +229,6 @@
   </div>
   <script src="./assets/js/site-shell.js?v=201-sync"></script>
   <script type="module" src="./assets/js/firebase-auth.js?v=remembered-login-1"></script>
-  <script type="module" src="./assets/js/thi-thu/app.js?v=learning-catalog-1"></script>
+  <script type="module" src="./assets/js/thi-thu/app.js?v=mock-ai-1"></script>
 </body>
 </html>

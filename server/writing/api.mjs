@@ -1,3 +1,4 @@
+import { gradeAttempt } from './grade-attempt.mjs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,7 +18,6 @@ const {
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const EXAM_INDEX = path.join(ROOT, 'assets/data/mock-tests/exams/index.json');
 const ALLOWED_ORIGIN = /^https:\/\/.*\.vercel\.app$|^https:\/\/tiengtrungcoca\.firebaseapp\.com$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i;
-const FOUR_HOURS_MS = 4 * 60 * 60 * 1000;
 const RATE_WINDOW_MS = 15 * 60 * 1000;
 const RATE_MAX_ATTEMPTS = 6;
 const MAX_ANSWER_CHARS = 6000;
@@ -119,7 +119,7 @@ function flattenQuestions(exam) {
 }
 
 function gradingPrompt(question) {
-  const parts = [question.prompt || question.instruction || 'Viết câu trả lời bằng tiếng Trung.'];
+  const parts = [question.instruction, question.prompt || 'Viết câu trả lời bằng tiếng Trung.'];
   if (question.sourceText) parts.push(`Tài liệu nguồn:\n${question.sourceText}`);
   if (question.imageAlt) parts.push(`Mô tả hình:\n${question.imageAlt}`);
   return safeText(parts.filter(Boolean).join('\n\n'), 5000);
@@ -164,6 +164,8 @@ function publicSubmission(document) {
     suggestedAnswer: data.suggestedAnswer || '',
     submittedAt: timestamp(data.submittedAt),
     aiEligibleAt: timestamp(data.aiEligibleAt),
+    retryAt: timestamp(data.retryAt),
+    exhausted: Boolean(data.aiRetryExhausted),
     gradedAt: timestamp(data.gradedAt),
     rubricVersion: data.rubricVersion
   };
@@ -192,13 +194,17 @@ async function submitAttempt(req, token, data) {
 
   const nowMs = Date.now();
   const submittedAt = Timestamp.fromMillis(nowMs);
-  const aiEligibleAt = Timestamp.fromMillis(nowMs + FOUR_HOURS_MS);
+  const aiEligibleAt = submittedAt;
   const rateRef = db.collection('writingRateLimits').doc(rateLimitId(token.uid, requestIp(req), nowMs));
   const submissionRefs = answerEntries.map(({ question }) =>
     db.collection('writingSubmissions').doc(submissionId(token.uid, attemptId, question.id))
   );
 
+  const answerKey = readJson(exam.answerKeyPath);
+  const attemptResult = scoreExam(exam, questions, answerKey, safeAnswers);
+  const attemptRef = db.collection('users').doc(token.uid).collection('mockExamAttempts').doc(attemptId);
   const result = await db.runTransaction(async transaction => {
+    const attempt = await transaction.get(attemptRef);
     const [rateSnapshot, ...existing] = await Promise.all([
       transaction.get(rateRef),
       ...submissionRefs.map(ref => transaction.get(ref))
@@ -207,11 +213,19 @@ async function submitAttempt(req, token, data) {
     const allIdempotent = existing.every((snapshot, index) => {
       if (!snapshot.exists) return false;
       const { question, answer } = answerEntries[index];
-      return snapshot.data().gradingHash === gradingHash({
-        questionId: question.id,
-        answer,
-        rubricVersion: RUBRIC_VERSION
-      });
+      return snapshot.data().testId === testId && snapshot.data().answer === answer;
+    });
+    if (attempt.exists && (!allIdempotent || attempt.data().examId !== testId || attempt.data().writingSubmissionIds?.length !== submissionRefs.length)) {
+      throw new WritingApiError(409, 'attempt_conflict', 'Lượt thi đã tồn tại.');
+    }
+    if (!attempt.exists) transaction.create(attemptRef, {
+      ...attemptResult, details: [], answers: safeAnswers,
+      examId: testId, attemptId, mode: safeText(data.mode, 24) || 'official',
+      standardVersion: exam.standardVersion,
+      elapsedSeconds: Math.max(0, Math.floor(Number(data.elapsedSeconds || 0))),
+      writingSyncStatus: 'submitted',
+      writingSubmissionIds: submissionRefs.map(ref => ref.id),
+      submittedAt
     });
     if (allIdempotent) return { idempotent: true, ids: submissionRefs.map(ref => ref.id) };
     if (existing.some(snapshot => snapshot.exists)) {
@@ -232,7 +246,7 @@ async function submitAttempt(req, token, data) {
     answerEntries.forEach(({ question, answer }, index) => {
       const rubric = rubricFor(question.questionType, exam.level);
       const id = submissionRefs[index].id;
-      const hash = gradingHash({ questionId: question.id, answer, rubricVersion: RUBRIC_VERSION });
+      const hash = gradingHash({ questionId: testId + ':' + question.id, answer, rubricVersion: RUBRIC_VERSION });
       transaction.create(submissionRefs[index], {
         submissionId: id,
         userId: token.uid,
@@ -277,33 +291,25 @@ async function submitAttempt(req, token, data) {
   });
 
   const saved = await db.getAll(...result.ids.map(id => db.collection('writingSubmissions').doc(id)));
-  const answerKey = readJson(exam.answerKeyPath);
-  const attemptResult = scoreExam(exam, questions, answerKey, safeAnswers);
-  const attemptRef = db.collection('users').doc(token.uid).collection('mockExamAttempts').doc(attemptId);
-  await attemptRef.set({
-    ...attemptResult,
-    details:[],
-    examId:testId,
-    attemptId,
-    mode:safeText(data.mode, 24) || 'official',
-    standardVersion:exam.standardVersion,
-    elapsedSeconds:Math.max(0, Math.floor(Number(data.elapsedSeconds || 0))),
-    writingSyncStatus:'submitted',
-    writingSubmissionIds:result.ids,
-    submittedAt
-  }, { merge:false });
   return {
     ok: true,
     idempotent: result.idempotent,
-    pendingCount: saved.length,
+    pendingCount: saved.filter(doc => doc.exists && doc.data().finalScore == null).length,
     submissions: saved.filter(document => document.exists).map(publicSubmission)
   };
 }
 
-async function listMine(token, data) {
-  const { db } = services();
-  const attemptId = safeText(data.attemptId, 180);
-  const snapshot = await db.collection('writingSubmissions').where('userId', '==', token.uid).limit(100).get();
+async function listMine(token, data, grade = false) {
+  const { db, Timestamp } = services();
+  const attemptId = grade ? safeId(data.attemptId, 'attempt_id') : safeText(data.attemptId, 180);
+  if (grade) {
+    if (!await gradeAttempt(db, Timestamp, token.uid, attemptId)) {
+      throw new WritingApiError(503, 'unavailable', 'AI chưa được cấu hình. Bài đã lưu để chấm sau.');
+    }
+  }
+  let query = db.collection('writingSubmissions').where('userId', '==', token.uid);
+  if (attemptId) query = query.where('attemptId', '==', attemptId);
+  const snapshot = await query.limit(100).get();
   const submissions = snapshot.docs
     .filter(document => !attemptId || document.data().attemptId === attemptId)
     .sort((a, b) => (b.data().submittedAt?.toMillis?.() || 0) - (a.data().submittedAt?.toMillis?.() || 0))
@@ -316,7 +322,7 @@ async function deleteAttempt(token, data) {
   const attemptId = safeId(data.attemptId, 'attempt_id');
   const submissions = await db.collection('writingSubmissions')
     .where('userId', '==', token.uid)
-    .limit(100)
+    .where('attemptId', '==', attemptId)
     .get();
   const ownedSubmissions = submissions.docs.filter(document => document.data().attemptId === attemptId);
   const batch = db.batch();
@@ -336,6 +342,7 @@ export async function handleWritingRequest(req, res) {
     const action = safeText(body.action, 80);
     const data = body.data && typeof body.data === 'object' ? body.data : {};
     if (action === 'submitAttempt') return res.status(200).json(await submitAttempt(req, token, data));
+    if (action === 'gradeMine') return res.status(200).json(await listMine(token, data, true));
     if (action === 'listMine') return res.status(200).json(await listMine(token, data));
     if (action === 'deleteAttempt') return res.status(200).json(await deleteAttempt(token, data));
     throw new WritingApiError(404, 'unknown_action', 'Writing action không tồn tại.');

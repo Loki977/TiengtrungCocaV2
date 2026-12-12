@@ -31,16 +31,28 @@ export class ExamAudioController {
     return true;
   }
 
+  restorePosition(seconds) {
+    if (!(seconds > 0) || !this.questionId) return;
+    this.audio.currentTime = seconds;
+    this.continuing = true;
+    this.onStateChange({ playing: false, playCount: this.playCount });
+  }
+
   async play() {
     if (!this.audio.src) return;
-    if (this.mode === 'official' && this.playCount >= this.repeatCount) {
+    if (!this.canPlay()) {
       throw new Error('Audio đã phát đủ số lần quy định.');
     }
     if (this.audio.paused) {
       if (this.audio.ended || this.audio.currentTime >= this.audio.duration - 0.2) this.audio.currentTime = 0;
-      this.playCount += 1;
+      if (!this.continuing) this.playCount += 1;
+      this.continuing = false;
       this.counts.set(this.questionId, this.playCount);
-      await this.audio.play();
+      try { await this.audio.play(); }
+      catch (error) {
+        this.continuing = true;
+        throw error;
+      }
     }
   }
 
@@ -56,6 +68,7 @@ export class ExamAudioController {
   }
 
   stop() {
+    this.continuing = false;
     this.audio.pause();
     this.audio.removeAttribute('src');
     this.audio.load();
@@ -71,6 +84,6 @@ export class ExamAudioController {
   }
 
   canPlay() {
-    return this.mode !== 'official' || this.playCount < this.repeatCount;
+    return this.continuing || this.mode !== 'official' || this.playCount < this.repeatCount;
   }
 }

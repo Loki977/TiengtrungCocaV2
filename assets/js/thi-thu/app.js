@@ -1,9 +1,9 @@
-import { createAuthAdapter } from './auth-adapter.js?v=site-account-1';
+import { createAuthAdapter } from './auth-adapter.js?v=mock-ai-1';
 import { loadConfig, loadExamIndex, loadExam, loadAnswerKey, flattenQuestions } from './data-loader.js';
 import { formatDuration, hasAnswer, scoreExam, evaluateWriting } from './exam-engine.js';
 import { SectionTimer } from './timer.js';
-import { AttemptStore, createAttemptId, getOwnerId } from './autosave.js?v=site-account-1';
-import { ExamAudioController } from './audio-controller.js';
+import { AttemptStore, createAttemptId, getOwnerId } from './autosave.js?v=mock-ai-1';
+import { ExamAudioController } from './audio-controller.js?v=mock-ai-1';
 import { ReorderBoard } from './reorder-board.js';
 
 const $ = selector => document.querySelector(selector);
@@ -15,7 +15,7 @@ const els = Object.fromEntries([
   'examCount', 'levelCards', 'examListTitle', 'examListSummary', 'examGrid', 'emptyState', 'backToListBtn', 'introLevel', 'introStandard',
   'introTitle', 'introDescription', 'introDuration', 'introTimedDuration', 'introQuestions', 'introPassScore',
   'introSectionCards', 'soundTestBtn', 'introViBtn', 'introZhBtn', 'introAudio', 'resumeBtn', 'startBtn',
-  'examLevel', 'examTitle', 'sectionProgress', 'progressText', 'timer', 'sectionName', 'partName', 'flagBtn',
+  'examLevel', 'examTitle', 'sectionProgress', 'progressText', 'timer', 'pauseBtn', 'draftNote', 'sectionName', 'partName', 'flagBtn',
   'hsk6SourceNotice', 'examAudioPanel', 'examAudioTitle', 'audioRule', 'audioPlayBtn', 'examAudio',
   'questionInstruction', 'questionPrompt', 'questionContext', 'questionContextHanzi', 'questionContextPinyin',
   'questionText', 'questionHanzi', 'questionPinyin', 'questionImage', 'answerArea', 'prevBtn', 'nextBtn',
@@ -44,6 +44,8 @@ const state = {
   attemptId: null,
   store: null,
   startedAt: 0,
+  pausedAt: 0,
+  pausedMs: 0,
   submitted: false,
   lastResult: null,
   answerKey: null,
@@ -95,7 +97,6 @@ function renderLevelCards() {
     state.selectedLevel = [...availableLevels][0] || 'HSK 1';
   }
 
-  const chineseLevels = ['一级', '二级', '三级', '四级', '五级', '六级'];
   els.levelCards.replaceChildren();
   for (let levelNumber = 1; levelNumber <= 6; levelNumber += 1) {
     const level = `HSK ${levelNumber}`;
@@ -103,22 +104,15 @@ function renderLevelCards() {
     const selected = level === state.selectedLevel;
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'learning-card';
+    button.className = 'mock-tab';
     button.dataset.level = level;
     button.dataset.tone = levelNumber <= 3 ? 'yellow' : levelNumber === 4 ? 'orange' : 'red';
     button.setAttribute('aria-pressed', String(selected));
     button.setAttribute('aria-label', `${level}, ${examTotal} đề thi${selected ? ', đang chọn' : ''}`);
-    button.innerHTML = `
-      <span class="learning-card__head">
-        <strong class="learning-card__id">${level}</strong>
-        <span class="learning-card__count">${examTotal} đề thi</span>
-      </span>
-      <span class="learning-card__foot">
-        <span class="learning-card__title" lang="zh-CN">${chineseLevels[levelNumber - 1]}</span>
-        <span class="learning-card__indicator" aria-hidden="true">✓</span>
-      </span>`;
+    button.textContent = level;
     button.addEventListener('click', () => {
       state.selectedLevel = level;
+      $('#findExam').value = '';
       const restoreFocus = document.activeElement === button;
       renderLevelCards();
       renderExamCards();
@@ -142,8 +136,8 @@ function latestResultForExam(examId) {
 function resultCardModel(result) {
   if (!result) return null;
   const pending = Number(result.pendingWritingMax || 0) > 0 && !['passed', 'not_passed'].includes(result.finalStatus);
-  const earned = pending ? Number(result.objectiveEarned || 0) : Number(result.finalEarned ?? result.objectiveEarned ?? 0);
-  const maximum = pending ? Number(result.objectiveMax || 0) : Number(result.finalMax || result.objectiveMax || 0);
+  const earned = Number(result.finalEarned ?? result.objectiveEarned ?? 0);
+  const maximum = Number(result.finalMax || result.objectiveMax || 0);
   return {
     pending,
     earned: Math.round(earned * 100) / 100,
@@ -180,47 +174,164 @@ async function deleteSavedResult(result) {
   }
 }
 
+async function showHistory(meta, saved) {
+  try {
+    showOnly(els.loadingView);
+    state.meta = meta;
+    state.exam = await loadExam(meta.path);
+    state.questions = flattenQuestions(state.exam);
+    state.answerKey = await loadAnswerKey(state.exam);
+    const unlocked = effectiveAccessType(meta) !== 'vip' || state.auth.isVipActive();
+    const details = saved.answers && unlocked ? scoreExam(state.exam, state.questions, state.answerKey, saved.answers).details : [];
+    state.lastResult = { ...saved, details, fromHistory: true, cloudSyncStatus: state.auth.user ? 'synced' : 'session_only' };
+    state.submitted = true;
+    renderResult(false);
+    showOnly(els.resultView);
+    if (saved.writingSubmissionIds?.length) void refreshGrades(state.lastResult);
+  } catch {
+    showOnly(els.homeView);
+    toast('Chưa mở được kết quả. Vui lòng thử lại.');
+  }
+}
+
 function renderExamCards() {
   const active = state.index.filter(item => item.active !== false);
-  const exams = active.filter(item => item.level === state.selectedLevel);
+  const level = active.filter(item => item.level === state.selectedLevel);
+  const query = $('#findExam').value.trim().toLowerCase();
+  const exams = level.filter((item, index) => [item.title, item.description, item.id, 'đề ' + (index + 1), 'đề ' + String(index+1).padStart(2,'0')].join(' ').toLowerCase().includes(query));
   els.examCount.textContent = active.length;
-  els.examListTitle.textContent = `Đề thi ${state.selectedLevel}`;
-  els.examListSummary.textContent = `${exams.length} đề hoàn chỉnh`;
+  els.examListTitle.textContent = 'Đề thi ' + state.selectedLevel;
+  els.examListSummary.textContent = exams.length + ' đề';
   els.emptyState.hidden = exams.length > 0;
   els.examGrid.replaceChildren();
-  exams.forEach(meta => {
-    const accessType = effectiveAccessType(meta);
-    const locked = accessType === 'vip' && !state.auth.isVipActive();
-    const savedResult = latestResultForExam(meta.id);
-    const resultModel = resultCardModel(savedResult);
+  for (const meta of exams) {
+    const vip = effectiveAccessType(meta) === 'vip';
+    const locked = vip && !state.auth.isVipActive();
+    const result = resultCardModel(latestResultForExam(meta.id));
     const card = document.createElement('article');
-    card.className = `exam-card panel${locked ? ' is-vip-locked' : ''}`;
-    card.innerHTML = `
-      <div class="card-meta">
-        <span class="badge">${escapeHtml(meta.level)}</span>
-        <span class="meta-pill">HSK 2.0</span>
-        <span class="access-pill ${accessType === 'vip' ? 'is-vip' : 'is-free'}">${accessType === 'vip' ? 'VIP' : 'Miễn phí'}</span>
-      </div>
-      <h3>${escapeHtml(meta.title)}</h3>
-      <p>${escapeHtml(meta.description)}</p>
-      <div class="exam-meta">
-        <span>${meta.questionCount} câu</span>
-        <span>${meta.officialTotalDurationMinutes} phút công bố</span>
-        <span>${meta.timedDurationMinutes} phút tính giờ</span>
-      </div>
-      ${resultModel ? `
-        <div class="exam-card-result ${resultModel.className}" aria-label="Kết quả gần nhất: ${resultModel.label}">
-          <span><strong>${resultModel.earned}/${resultModel.maximum}</strong> điểm</span>
-          <b>${resultModel.label}</b>
-        </div>` : ''}
-      <div class="exam-card-actions">
-        <button class="btn btn-primary" data-action="open" type="button">${locked ? 'Mở khóa VIP' : 'Xem cấu trúc đề'}</button>
-        ${savedResult ? '<button class="btn btn-ghost btn-delete-result" data-action="delete" type="button">Xóa kết quả</button>' : ''}
-      </div>`;
-    card.querySelector('[data-action="open"]').addEventListener('click', () => openIntro(meta));
-    card.querySelector('[data-action="delete"]')?.addEventListener('click', () => deleteSavedResult(savedResult));
+    card.className = 'mock-card';
+    card.title = meta.description;
+    card.innerHTML = '<div class="mock-between"><h3>Đề ' + String(level.indexOf(meta)+1).padStart(2,'0') + '</h3><small>' + (vip ? 'VIP' : 'Miễn phí') + '</small></div>'
+      + (result ? '<div class="mock-score ' + result.className + '"><div class="mock-between">' + result.label + '<b>' + result.earned + '/' + result.maximum + '</b></div><progress max="' + result.maximum + '" value="' + result.earned + '"></progress></div>' : '')
+      + '<div class="mock-info">' + meta.questionCount + ' câu · ' + meta.officialTotalDurationMinutes + ' phút<br>Nghe, Đọc' + (meta.levelNumber >= 3 ? ', Viết' : '') + '</div>'
+      + '<button class="mock-go" data-action="open" type="button">' + (locked ? 'Mở khóa VIP' : result ? 'Làm lại' : 'Bắt đầu') + '</button>';
+    card.querySelector('button').onclick = () => openIntro(meta);
     els.examGrid.append(card);
-  });
+  }
+  renderDashboard(level);
+  const cards = [...els.examGrid.children];
+  AttemptStore.draftsForLevel(getOwnerId(state.auth.user), state.selectedLevel).then(drafts => {
+    cards.forEach((card, i) => {
+      const meta = exams[i];
+      if (!card.isConnected || (effectiveAccessType(meta) === 'vip' && !state.auth.isVipActive())) return;
+      const saved = drafts.filter(row => row.examId === meta.id).sort((a,b) => b.savedAt-a.savedAt)[0];
+      if (!saved) return;
+      const button = card.querySelector('button');
+      button.textContent = 'Tiếp tục · ' + Object.values(saved.answers || {}).filter(hasAnswer).length + '/' + meta.questionCount;
+      button.onclick = () => {
+        const radio = $$('input[name="examMode"]').find(input => input.value === saved.mode);
+        if (radio) radio.checked = true;
+        openIntro(meta);
+      };
+    });
+  }).catch(() => toast('Chưa tải được tiến độ. Kiểm tra kết nối trước khi bắt đầu.'));
+}
+
+function renderDashboard(level) {
+  const rows = state.savedResults.filter(r => level.some(m => m.id === r.examId));
+  const metaFor = row => level.find(m => m.id === row.examId);
+  const recent = rows.slice(0,10);
+  const skills = new Map();
+  for (const row of recent) for (const section of row.sections || []) {
+    const skill = skills.get(section.id) || { earned:0, max:0, title:section.title };
+    const writing = section.id === 'writing';
+    skill.earned += section.earned + (writing ? row.writingEarned || 0 : 0);
+    skill.max += section.objectiveMax + (writing ? row.gradedWritingMax || 0 : 0);
+    skills.set(section.id, skill);
+  }
+  $('#reviewLevel').textContent = state.selectedLevel;
+  const weak = $('#weakSkills');
+  weak.replaceChildren();
+  for (const [id,skill] of skills) {
+    if (!skill.max || skill.earned >= .6*skill.max) continue;
+    const percent = Math.floor(100*skill.earned/skill.max);
+    const line = document.createElement('div');
+    line.className = 'skill-row';
+    line.innerHTML = '<b style="--pct:' + percent + '%">' + percent + '%</b><strong>' + escapeHtml(skill.title) + '</strong><button class="mock-go">Ôn tối đa 10 câu</button>';
+    line.querySelector('button').onclick = () => reviewMistakes(recent, metaFor, id);
+    weak.append(line);
+  }
+  if (!weak.children.length) weak.textContent = rows.length ? 'Chưa có kỹ năng nào dưới 60%.' : 'Hoàn thành một đề để nhận gợi ý ôn tập.';
+  const log = $('#attemptLog');
+  log.replaceChildren();
+  if (!rows.length) log.textContent = state.auth.user ? 'Chưa có lượt thi ở cấp độ này.' : 'Đăng nhập để lưu kết quả và tiếp tục trên máy khác.';
+  for (const row of rows) {
+    const meta = metaFor(row);
+    const model = resultCardModel(row);
+    const line = document.createElement('div');
+    line.className = 'mock-log';
+    const date = new Date(row.submittedAt).toLocaleString('vi-VN',{dateStyle:'short',timeStyle:'short'});
+    line.innerHTML = '<button class="mock-link">Đề ' + (level.indexOf(meta)+1) + ' · ' + date + '<br>' + (row.mode === 'practice' ? 'Luyện tập' : 'Thi thật') + ' · ' + formatDuration(row.elapsedSeconds || 0) + '</button><b>' + model.earned + '/' + model.maximum + '<br>' + model.label + '</b><button class="text-button">Xóa</button>';
+    line.firstElementChild.onclick = () => showHistory(meta, row);
+    line.lastElementChild.onclick = () => deleteSavedResult(row);
+    log.append(line);
+  }
+  const start = new Date();
+  start.setHours(0,0,0,0);
+  start.setDate(start.getDate() - (start.getDay()+6)%7);
+  const best = rows.filter(r => r.submittedAt >= start && !r.pendingWritingMax)
+    .sort((a,b) => resultCardModel(b).earned-resultCardModel(a).earned).slice(0,3);
+  $('#weeklyBest').innerHTML = best.map((r,i) => '<div class="mock-between"><span>#' + (i+1) + ' · Đề ' + (level.indexOf(metaFor(r))+1) + '</span><b>' + resultCardModel(r).earned + '/' + resultCardModel(r).maximum + '</b></div>').join('') || 'Chưa có bài đã chấm trong tuần này.';
+  const n = level[0]?.levelNumber;
+  const tips = ['Đọc trước lựa chọn. Khi nghe, chú ý từ phủ định và mốc thời gian.',
+    n < 3 ? 'Đối chiếu người, hành động và địa điểm trước khi chọn đúng hoặc sai.' : 'Đọc câu hỏi trước, sau đó tìm đoạn có từ đồng nghĩa với từ khóa.',
+    ['','','','Xếp chủ ngữ và vị ngữ trước rồi mới thêm trạng ngữ.', 'Đặt câu ngắn, dùng đúng từ cho sẵn và kiểm tra trật tự từ.', 'Lập dàn ý trước khi viết. Rà lại từ bắt buộc và độ dài đoạn văn.', 'Trong 10 phút đọc, ghi nhớ sự kiện và kết quả. Khi tóm tắt, tránh thêm ý kiến riêng.'][n]];
+  $('#examTips').innerHTML = tips.filter(Boolean).map((tip,i) => '<p><b>' + ['Nghe','Đọc','Viết'][i] + '</b> · ' + tip + '</p>').join('');
+}
+
+async function reviewMistakes(rows, metaFor, section) {
+  const body = $('#revisionBody');
+  body.textContent = 'Đang tìm câu cần ôn…';
+  $('#revision').showModal();
+  const cards = new Map();
+  try {
+    for (const row of rows) {
+      const meta = metaFor(row);
+      if (!row.answers || (effectiveAccessType(meta) === 'vip' && !state.auth.isVipActive())) continue;
+      const exam = await loadExam(meta.path);
+      const details = scoreExam(exam, flattenQuestions(exam), await loadAnswerKey(exam), row.answers).details;
+      for (const d of details) {
+        const q = d.question;
+        if (q.sectionId !== section || d.isCorrect || cards.size >= 10) continue;
+        const key = meta.id + ':' + q.id;
+        if (!cards.has(key)) cards.set(key, d);
+      }
+      if (cards.size === 10) break;
+    }
+    body.replaceChildren();
+    for (const {question:q, userAnswer, keyEntry} of cards.values()) {
+      const item = document.createElement('article');
+      const answer = keyEntry?.correctAnswer ?? keyEntry?.acceptedAnswers?.join(' / ') ?? 'Xem nhận xét phần viết trong lịch sử.';
+      item.innerHTML = '<b>' + escapeHtml(q.prompt || q.instruction) + '</b><p>' + escapeHtml(q.context || '') + ' ' + escapeHtml(q.hanzi || q.tokens?.join(' / ') || q.sourceText || '') + '</p>'
+        + (q.options || []).map(o => '<p>' + escapeHtml(o.id + '. ' + o.text) + '</p>').join('')
+        + '<details><summary>Xem đáp án</summary><p>Bài làm · ' + escapeHtml(userAnswer || 'Bỏ trống') + '</p><b>' + escapeHtml(answer) + '</b><p>' + escapeHtml(keyEntry?.explanation || q.transcript || '') + '</p></details>';
+      if (q.imagePath) {
+        const image = new Image();
+        image.src = q.imagePath;
+        image.alt = q.imageAlt || '';
+        image.style.maxWidth = '100%';
+        item.prepend(image);
+      }
+      if (q.audioPath) {
+        const audio = new Audio(q.audioPath);
+        audio.controls = true;
+        audio.preload = 'none';
+        item.prepend(audio);
+      }
+      body.append(item);
+    }
+    if (!cards.size) body.textContent = 'Lượt thi này chưa có dữ liệu câu hỏi để ôn. Hãy xem điểm trong lịch sử.';
+  } catch { body.textContent = 'Chưa tải được câu hỏi. Hãy thử lại.'; }
 }
 
 async function openIntro(meta) {
@@ -280,13 +391,27 @@ let resumeRequest = 0;
 async function updateResumeButton() {
   const request = ++resumeRequest;
   els.resumeBtn.hidden = true;
+  els.startBtn.disabled = true;
+  const policy = state.auth.user
+    ? 'Tự lưu theo tài khoản. Bấm Tạm dừng trước khi rời để giữ thời gian.'
+    : 'Khách chỉ lưu trong phiên này. Đăng nhập trước khi thi để lưu lâu dài.';
+  els.draftNote.textContent = policy + (state.questions.some(q => SUBJECTIVE_WRITING_TYPES.has(q.questionType))
+    ? ' Khi nộp, nội dung tự luận được gửi tới Gemini để chấm.' : '');
   try {
     const saved = await latestAttempt();
     if (request !== resumeRequest || !saved) return;
+    const done = Object.values(saved.answers || {}).filter(hasAnswer).length;
+    const time = saved.pausedAt && saved.mode === 'official' ? ' · còn ' + formatDuration(Math.max(0, Math.ceil((saved.sectionDeadline-saved.pausedAt)/1000))) : '';
+    els.draftNote.textContent += ' Đã làm ' + done + '/' + state.questions.length + ' câu' + time + '.';
     els.resumeBtn.hidden = false;
     els.resumeBtn.textContent = `Tiếp tục lượt ${saved.mode === 'official' ? 'thi thật' : 'luyện tập'}`;
   } catch {
-    if (request === resumeRequest) toast('Chưa tải được lượt thi đang làm. Vui lòng mở lại đề.');
+    if (request === resumeRequest) {
+      toast('Chưa tải được lượt thi đang làm. Vui lòng mở lại đề.');
+      resumeRequest++;
+    }
+  } finally {
+    if (request === resumeRequest) els.startBtn.disabled = false;
   }
 }
 
@@ -317,8 +442,9 @@ function lastIndexOfSection(sectionIndex) {
 }
 
 async function startExam(resume = false) {
+  if (!resume && !els.resumeBtn.hidden && !confirm('Bắt đầu mới sẽ thay thế lượt đang làm ở chế độ này. Tiếp tục?')) return;
   if (!state.auth.user && state.questions.some(question => SUBJECTIVE_WRITING_TYPES.has(question.questionType))) {
-    toast('Vui lòng đăng nhập để bài tự luận được lưu và giáo viên có thể chấm.');
+    toast('Vui lòng đăng nhập để bài tự luận được lưu và AI có thể chấm.');
     setTimeout(() => state.auth.goToLogin(), 800);
     return;
   }
@@ -334,6 +460,10 @@ async function startExam(resume = false) {
     }
     if (exam !== state.exam || mode !== selectedMode()) return;
     if (!saved) { void updateResumeButton(); return; }
+    if (saved.standardVersion && saved.standardVersion !== exam.standardVersion) {
+      toast('Đề đã đổi phiên bản. Hãy bắt đầu lượt mới.');
+      return;
+    }
   }
   state.store?.close();
   state.mode = mode;
@@ -354,7 +484,10 @@ async function startExam(resume = false) {
     ? state.exam.sections.length - 1
     : (Number.isInteger(saved?.unlockedSectionIndex) ? saved.unlockedSectionIndex : state.currentSectionIndex);
   state.currentIndex = Number.isInteger(saved?.currentIndex) ? saved.currentIndex : firstIndexOfSection(state.currentSectionIndex);
-  state.sectionDeadline = Number(saved?.sectionDeadline || 0);
+  const breakMs = saved?.pausedAt ? Math.max(0, Date.now() - saved.pausedAt) : 0;
+  state.pausedMs = (saved?.pausedMs || 0) + breakMs;
+  state.pausedAt = 0;
+  state.sectionDeadline = saved?.sectionDeadline ? saved.sectionDeadline + breakMs : 0;
   state.hsk6Phase = saved?.hsk6Phase || null;
   state.startedAt = Number(saved?.startedAt || Date.now());
   state.submitted = false;
@@ -367,9 +500,16 @@ async function startExam(resume = false) {
   els.attemptModeLabel.textContent = mode === 'official' ? 'Chế độ thi thật' : 'Chế độ luyện tập';
   els.finishSectionBtn.hidden = mode !== 'official';
   els.submitBtn.hidden = mode === 'official' && state.currentSectionIndex < state.exam.sections.length - 1;
+  if (saved && state.mode === 'official' && state.sectionDeadline && state.sectionDeadline <= Date.now()) {
+    showOnly(els.examView);
+    renderNavigator();
+    handleTimerExpired();
+    return;
+  }
   setupSectionTimer(Boolean(saved));
   renderNavigator();
   renderQuestion();
+  if (saved?.audioQuestion === audioController.questionId) audioController.restorePosition(saved.audioPosition);
   saveProgress();
   showOnly(els.examView);
 }
@@ -396,7 +536,7 @@ function updateTimer(seconds) {
   state.timerRemaining = seconds;
   els.timer.textContent = formatDuration(seconds);
   els.timer.classList.toggle('is-warning', seconds <= 300);
-  if (seconds % 10 === 0) saveProgress();
+  if (seconds % 10 === 0 && state.timerSaved !== seconds) { state.timerSaved = seconds; saveProgress(); }
 }
 
 function handleTimerExpired() {
@@ -578,9 +718,12 @@ function renderQuestionAudio(question) {
     ? `Phát tự động tối đa ${question.repeatCount} lần; không tua hoặc nghe lại.`
     : 'Chế độ luyện tập cho phép nghe lại.';
   if (state.mode === 'official' && changed && audioController.canPlay()) {
-    window.setTimeout(() => audioController.play().catch(() => {
+    window.setTimeout(() => {
+      if (state.pausedAt || state.submitted || audioController.questionId !== question.id) return;
+      audioController.play().catch(() => {
       toast('Trình duyệt chặn phát tự động. Hãy bấm “Phát audio”.');
-    }), 120);
+      });
+    }, 120);
   }
   const listeningIndex = state.questions.filter(item => item.sectionId === 'listening').findIndex(item => item.id === question.id);
   if (listeningIndex >= 0) preloadListeningWindow(listeningIndex + 1, 3);
@@ -695,8 +838,35 @@ function advanceSection(auto) {
   toast(auto ? `Hết giờ. Đã chuyển sang phần ${state.exam.sections[state.currentSectionIndex].title}.` : `Đã bắt đầu phần ${state.exam.sections[state.currentSectionIndex].title}.`);
 }
 
-function saveProgress() {
-  if (!state.store || state.submitted) return;
+async function pauseExam() {
+  if (state.submitted || state.pausedAt || !state.store) return;
+  if (state.store.conflict) return toast('Lượt thi đang mở ở tab khác.');
+  if (state.mode === 'official' && state.sectionDeadline <= Date.now()) return;
+  state.pausedAt = Date.now();
+  sectionTimer.stop();
+  els.examView.inert = true;
+  els.examAudio.pause();
+  try {
+    saveProgress(true);
+    await state.store.flush();
+    if (state.store.conflict) throw new Error();
+    state.store.close();
+    state.store = null;
+    showOnly(els.introView);
+    await updateResumeButton();
+    toast(state.auth.user ? 'Đã tạm dừng và lưu vào tài khoản.' : 'Đã dừng. Giữ tab này để làm tiếp.');
+  } catch {
+    state.pausedAt = 0;
+    setupSectionTimer(true);
+    saveProgress();
+    toast('Chưa lưu được. Đồng hồ đã chạy lại, hãy kiểm tra mạng.');
+  } finally {
+    els.examView.inert = false;
+  }
+}
+
+function saveProgress(pausing = false) {
+  if (!state.store || state.submitted || (state.pausedAt && !pausing)) return;
   try {
     state.store.save({
       answers: state.answers,
@@ -709,27 +879,34 @@ function saveProgress() {
       hsk6Phase: state.hsk6Phase,
       audioPlayCounts: audioController.getCounts(),
       startedAt: state.startedAt,
+      pausedAt: state.pausedAt,
+      pausedMs: state.pausedMs,
+      audioQuestion: audioController.questionId,
+      audioPosition: els.examAudio.ended ? 0 : els.examAudio.currentTime || 0,
       standardVersion: state.exam.standardVersion,
     });
   } catch (error) {
+    if (pausing) throw error;
     toast(error.message);
   }
 }
 
 async function submitExam(auto = false) {
-  if (state.submitted) return;
+  if (state.submitted || state.pausedAt) return;
   if (state.store?.conflict) { toast('Lượt thi này đang mở ở tab khác.'); return; }
   const unanswered = state.questions.filter(question => !hasAnswer(state.answers[question.id])).length;
   if (!auto && !window.confirm(unanswered ? `Bạn còn ${unanswered} câu trống. Vẫn nộp bài?` : 'Nộp bài ngay?')) return;
   saveProgress();
   state.submitted = true;
+  els.examView.inert = true;
   sectionTimer.stop();
   audioController.stop();
   try {
     state.answerKey = await loadAnswerKey(state.exam);
     const result = scoreExam(state.exam, state.questions, state.answerKey, state.answers);
-    result.elapsedSeconds = Math.max(0, Math.round((Date.now() - state.startedAt) / 1000));
+    result.elapsedSeconds = Math.max(0, Math.round((Date.now() - state.startedAt - state.pausedMs) / 1000));
     result.examId = state.exam.id;
+    result.answers = structuredClone(state.answers);
     result.attemptId = state.attemptId;
     result.mode = state.mode;
     result.standardVersion = state.exam.standardVersion;
@@ -778,42 +955,105 @@ async function submitExam(auto = false) {
     }
     renderResult(auto);
     showOnly(els.resultView);
+    if (result.writingSyncStatus === 'submitted') void refreshGrades(result);
   } catch (error) {
     state.submitted = false;
+    if (state.sectionDeadline > Date.now()) setupSectionTimer(true);
     console.error(error);
-    toast('Chưa thể chấm bài. Bài làm vẫn được lưu; hãy thử lại.');
+    toast('Chưa thể chấm bài. Bài làm vẫn được lưu, hãy thử lại.');
+  } finally {
+    els.examView.inert = false;
+  }
+}
+
+const rounded = value => Math.round(value * 100) / 100;
+
+async function refreshGrades(result) {
+  if (result.grading) return;
+  result.grading = true;
+  result.gradeNotice = 'Đang cập nhật điểm từng câu viết…';
+  renderResult(false);
+  try {
+    const { submissions } = await state.auth.listWritingSubmissions({
+      attemptId: result.attemptId, grade: Boolean(result.pendingWritingMax)
+    });
+    if (state.lastResult !== result) return;
+    if (!submissions.length) throw new Error('Chưa tìm thấy bài viết. Hãy cập nhật điểm sau.');
+    result.writingSubmissions = submissions;
+    const graded = submissions.filter(item => item.finalScore != null);
+    const pending = submissions.filter(item => item.finalScore == null);
+    result.writingEarned = rounded(graded.reduce((n,item) => n + item.finalScore, 0));
+    result.pendingWritingMax = rounded(pending.reduce((n,item) => n + item.maxScore, 0));
+    result.finalEarned = rounded(result.objectiveEarned + result.writingEarned);
+    result.finalStatus = pending.length ? 'pending_writing' : result.finalEarned >= result.passPoints ? 'passed' : 'not_passed';
+    const next = Math.max(...pending.map(item => item.retryAt || 0));
+    result.gradeNotice = !pending.length ? 'Đã chấm phần viết' :
+      pending.some(item => item.exhausted) ? 'Bài đã lưu, cần giáo viên kiểm tra.' :
+      next > Date.now() ? 'Bài đã lưu. Thử chấm lại sau ' + new Date(next).toLocaleString('vi-VN') :
+      'Bài đã lưu, còn câu đang chờ chấm.';
+  } catch (error) {
+    result.gradeNotice = error.message || 'Chưa tải được điểm. Bài đã lưu.';
+  } finally {
+    result.grading = false;
+    if (state.lastResult === result && !els.resultView.hidden) {
+      const reviewing = !els.reviewList.hidden;
+      renderResult(false);
+      if (reviewing) {
+        els.reviewList.hidden = false;
+        els.reviewBtn.textContent = 'Ẩn đáp án';
+      }
+    }
+  }
+}
+
+function writingFeedback(result) {
+  const failed = result.writingSyncStatus === 'failed';
+  const rows = result.writingSubmissions || [];
+  els.writingStatus.hidden = !result.pendingWritingMax && !rows.length && !result.gradeNotice;
+  if (els.writingStatus.hidden) return;
+  els.writingStatus.innerHTML = '<strong>' + escapeHtml(failed ? 'Chưa gửi được bài tự luận.' : result.gradeNotice || 'Đã lưu bài viết') + '</strong>';
+  for (const [i, question] of state.questions.entries()) {
+    const row = rows.find(item => item.questionId === question.id);
+    if (!row) continue;
+    const score = row.finalScore == null ? 'Chờ chấm' : rounded(row.finalScore) + '/' + rounded(row.maxScore);
+    const box = document.createElement('article');
+    box.className = 'grade-line';
+    box.innerHTML = '<b>Câu ' + (i+1) + ' · ' + score + '</b><p lang="zh-CN">' + escapeHtml(row.answer) + '</p>'
+      + (row.feedback ? '<p>' + escapeHtml(row.feedback) + '</p>' : '')
+      + (row.suggestedAnswer ? '<p><b>Gợi ý sửa</b> · ' + escapeHtml(row.suggestedAnswer) + '</p>' : '');
+    els.writingStatus.append(box);
+  }
+  if (!result.grading && (failed || result.pendingWritingMax || !rows.length)) {
+    const btn = document.createElement('button');
+    btn.className = 'btn btn-ghost';
+    btn.textContent = failed ? 'Gửi lại bài tự luận' : 'Cập nhật điểm viết';
+    btn.onclick = failed ? retryWritingSubmission : () => refreshGrades(result);
+    els.writingStatus.append(btn);
   }
 }
 
 function renderResult(auto) {
   const result = state.lastResult;
   els.resultTitle.textContent = state.exam.title;
-  els.resultScore.textContent = result.objectiveEarned;
-  els.resultMaxScore.textContent = result.pendingWritingMax ? result.objectiveMax : result.finalMax;
+  els.resultScore.textContent = result.finalEarned ?? result.objectiveEarned;
+  els.resultMaxScore.textContent = result.finalMax;
   els.resultSummary.textContent = auto
     ? 'Hệ thống đã tự kết thúc lượt thi khi hết giờ.'
-    : (result.pendingWritingMax ? 'Đã chấm các câu khách quan. Bài tự luận chưa được cộng vào tổng điểm.' : (result.finalStatus === 'passed' ? 'Bạn đã đạt ngưỡng của đề.' : 'Bạn chưa đạt ngưỡng của đề.'));
+    : (result.pendingWritingMax ? 'Điểm tạm tính. Còn ' + result.pendingWritingMax + ' điểm tự luận chờ chấm.' : (result.finalStatus === 'passed' ? 'Bạn đã đạt ngưỡng của đề.' : 'Bạn chưa đạt ngưỡng của đề.'));
   els.resultSaveStatus.textContent = result.cloudSyncStatus === 'synced'
     ? 'Đã lưu trong tài khoản.'
     : (result.cloudSyncStatus === 'sync_failed'
       ? 'Chưa gửi được kết quả lên tài khoản. Hãy thử lại.'
       : 'Kết quả chỉ hiển thị trong phiên này.');
-  els.writingStatus.hidden = !result.pendingWritingMax;
-  if (result.pendingWritingMax) {
-    const syncFailed = result.writingSyncStatus === 'failed';
-    els.writingStatus.innerHTML = `
-      <strong>${syncFailed ? 'Bài tự luận chưa gửi được' : 'Đang chờ giáo viên chấm'}</strong>
-      <p>Điểm hiện tại là ${result.objectiveEarned}/${result.objectiveMax}. Còn ${result.pendingWritingMax} điểm tự luận chờ chấm theo rubric.</p>
-      <p>${syncFailed
-        ? 'Hãy kiểm tra kết nối rồi gửi lại.'
-        : 'Giáo viên được ưu tiên chấm trước; AI chỉ chấm dự phòng nếu bài vẫn chưa được xử lý sau 4 giờ.'}</p>
-      ${syncFailed ? '<button class="btn" id="retryWritingSyncBtn" type="button">Gửi lại bài tự luận</button>' : ''}`;
-    document.getElementById('retryWritingSyncBtn')?.addEventListener('click', retryWritingSubmission);
-  }
+  writingFeedback(result);
   els.resultSections.replaceChildren();
   result.sections.forEach(section => {
     const item = document.createElement('article');
-    item.innerHTML = `<span>${escapeHtml(section.title)}</span><strong>${section.earned}/${section.objectiveMax}${section.pendingMax ? ` + ${section.pendingMax} chờ chấm` : ''}</strong><small>${section.correct}/${section.total} câu khách quan đúng</small>`;
+    const writing = section.id === 'writing';
+    const earned = rounded(section.earned + (writing ? result.writingEarned || 0 : 0));
+    const pending = writing ? result.pendingWritingMax : 0;
+    item.innerHTML = '<span>' + escapeHtml(section.title) + '</span><strong>' + earned + '/' + rounded(section.objectiveMax + section.pendingMax) + '</strong><small>'
+      + (pending ? pending + ' điểm chờ chấm' : writing ? 'Điểm phần viết' : section.correct + '/' + section.total + ' câu đúng') + '</small>';
     els.resultSections.append(item);
   });
   els.correctCount.textContent = result.correct;
@@ -844,6 +1084,7 @@ function renderResult(auto) {
     });
     els.resultSaveStatus.append(' ', retry);
   }
+  els.reviewBtn.hidden = !result.details?.length;
   els.reviewList.hidden = true;
   els.reviewBtn.textContent = 'Xem đáp án & transcript';
 }
@@ -868,7 +1109,7 @@ async function retryWritingSubmission(event) {
     state.lastResult.writingSubmissions = submitted.submissions;
     await state.store.complete(state.lastResult).catch(() => {});
     renderResult(false);
-    toast('Đã gửi bài tự luận. Giáo viên có thể chấm trên CMS.');
+    void refreshGrades(state.lastResult);
   } catch (error) {
     console.warn(error);
     button.disabled = false;
@@ -926,10 +1167,16 @@ function closeAnswerSheet() {
 }
 
 function bindEvents() {
-  els.backToListBtn.addEventListener('click', () => showOnly(els.homeView));
+  $('#findExam').oninput = renderExamCards;
+  $('#revision').onclose = () => $$('#revision audio').forEach(a => a.pause());
+  els.backToListBtn.addEventListener('click', () => {
+    renderExamCards();
+    showOnly(els.homeView);
+  });
   $$('input[name="examMode"]').forEach(input => input.addEventListener('change', updateResumeButton));
   els.startBtn.addEventListener('click', () => startExam(false));
   els.resumeBtn.addEventListener('click', () => startExam(true));
+  els.pauseBtn.addEventListener('click', pauseExam);
   els.prevBtn.addEventListener('click', () => navigateTo(state.currentIndex - 1));
   els.nextBtn.addEventListener('click', nextQuestion);
   els.finishSectionBtn.addEventListener('click', () => {
@@ -958,6 +1205,7 @@ function bindEvents() {
     }
   });
   els.retryBtn.addEventListener('click', () => {
+    if (state.lastResult?.fromHistory) return openIntro(state.meta);
     showOnly(els.introView);
     updateResumeButton();
   });
@@ -977,7 +1225,7 @@ function bindEvents() {
   };
   window.addEventListener('beforeunload', event => {
     saveProgress();
-    if (!state.submitted && !els.examView.hidden) {
+    if (!els.examView.hidden) {
       event.preventDefault();
       event.returnValue = '';
     }

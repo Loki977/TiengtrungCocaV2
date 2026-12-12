@@ -45,7 +45,12 @@ export class AttemptStore {
       return { drafts: { ...drafts, [this.key]: payload } };
     }));
     try {
-      await this.saving;
+      const saved = await this.saving;
+      const stored = saved?.drafts?.[this.key];
+      if (stored && (stored.completed || stored.attemptId !== payload.attemptId || stored.savedAt > payload.savedAt)) {
+        this.conflict = true;
+        throw new Error('Đã có lượt thi mới hơn trên thiết bị khác.');
+      }
     } catch (error) {
       if (!this.pending) this.pending = payload;
       throw error;
@@ -135,6 +140,13 @@ export class AttemptStore {
     for (const key of Object.keys(storage)) {
       if (key.startsWith(resultPrefix) && key.endsWith(':result')) storage.removeItem(key);
     }
+  }
+
+  static async draftsForLevel(ownerId, level) {
+    if (!ownerId) return [...guestDrafts.values()];
+    const { readStudyData } = await studyData();
+    const data = await readStudyData(ownerId, draftDoc(level));
+    return Object.values(data.drafts || {}).filter(row => !row.completed);
   }
 
   static async latest({ ownerId, examId, level, mode }) {

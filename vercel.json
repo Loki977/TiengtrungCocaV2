@@ -1,6 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
+    "api/writing.js": {
+      "includeFiles": "assets/data/mock-tests/{exams,answer-keys}/**/*.json",
+      "maxDuration": 120
+    },
     "api/admin.js": {
       "includeFiles": "assets/{courses/hsk-standard/**/*.json,data/{course-catalog.json,all.json,self-study/supplements.json,tang-thu-cac/*.json,mock-tests/exams/index.json,translation-challenge/manifest.json,writing/hsk*.json}}"
     }
