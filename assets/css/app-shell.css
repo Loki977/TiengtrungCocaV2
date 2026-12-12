@@ -688,6 +688,7 @@ html.dark-mode .cc-shell__link[aria-current="page"] {
 
 .cc-auth-dialog {
   width: min(440px, 100%);
+  max-height: min(720px, calc(100vh - 36px));
   max-height: min(720px, calc(100dvh - 36px));
   overflow: hidden auto;
   padding: 24px;
@@ -934,7 +935,7 @@ html.dark-mode .cc-auth-required-note {
   outline-offset: 2px;
 }
 
-@media (max-width: 899px) {
+@media not all and (min-width: 900px) {
   body.cc-shell-ready,
   body.cc-shell-ready.cc-shell-expanded {
     margin-left: 0;
@@ -1109,7 +1110,7 @@ html.dark-mode .cc-auth-required-note {
 
 .cc-shell-menu-bar { display: none; }
 
-@media (max-width: 899px) {
+@media not all and (min-width: 900px) {
   body.cc-shell-ready.cc-shell-menu-right {
     padding-top: calc(6px + env(safe-area-inset-top, 0px));
   }
@@ -1261,4 +1262,22 @@ html.dark-mode .cc-auth-required-note {
   }
   html[data-desktop] body.cc-shell-ready .cc-ai-chat-launcher__badge { width: 10px; height: 10px; border-width: 1px; }
   html[data-desktop] body:has(.cc-shell-settings.is-open) .cc-ai-chat-launcher { visibility: hidden; }
+}
+
+/* Keep the whole menu reachable in landscape and at high browser zoom. */
+@media (max-height: 540px) {
+  .cc-shell .cc-shell__inner {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  .cc-shell__inner > :is(.cc-shell__top, .cc-shell__account, .cc-shell__nav, .cc-shell__footer) {
+    flex-shrink: 0;
+  }
+  .cc-shell .cc-shell-settings.is-open {
+    inset: 6px;
+  }
+  .cc-shell__inner:has(.cc-shell-settings.is-open) {
+    overflow: hidden;
+  }
 }

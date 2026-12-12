@@ -537,10 +537,17 @@
         showCoursePanel();
         return;
       }
+      await window.CCFirebase?.authReady;
+      if (request !== detailRequest) return;
       const authorized = await authorizeLessonAccess(level, lessonId, { interactive:false });
       if (request !== detailRequest) return;
       if (!authorized) {
-        detailWrap.innerHTML = '<p style="padding:24px;text-align:center;color:#9a3412">🔒 Bạn chưa có quyền truy cập bài học này.</p>';
+        const access = getLessonAccessConfig(level, lessonId);
+        const reason = access.enabled && access.unlockType === 'guided'
+          ? getLearningPathAccess(level, lessonId).message
+          : 'Bạn chưa có quyền truy cập bài học này.';
+        detailWrap.innerHTML = '<p role="status" style="padding:24px;text-align:center"></p>';
+        detailWrap.firstElementChild.textContent = '🔒 ' + reason;
         return;
       }
 
@@ -562,7 +569,6 @@
       const prevId = currentIndex > 0 ? currentLessonsIndex[currentIndex - 1].lessonId : null;
       const nextId = currentIndex < currentLessonsIndex.length - 1 ? currentLessonsIndex[currentIndex + 1].lessonId : null;
 
-      await window.CCFirebase?.authReady;
       if (request !== detailRequest) return;
       const uid = window.CCFirebase?.auth?.currentUser?.uid || null;
       if (uid !== detailUid) {

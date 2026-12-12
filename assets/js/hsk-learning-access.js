@@ -80,18 +80,12 @@
       return result(true, 'open', 'Bài học đã được mở.', placement);
     }
 
-    if (placement.status !== 'completed' || !placement.level) {
-      if (levelNumber !== 1 || id > 3) {
-        return result(false, 'placement_required', 'Hãy làm bài test trình độ để mở khóa lộ trình phù hợp.', placement);
-      }
-      if (id === 1 || completed[`hsk1-${id - 1}`]) {
-        return result(true, 'starter_path', 'Bài học miễn phí trong lộ trình khởi đầu.', placement);
-      }
-      return result(false, 'previous_lesson', `Hãy hoàn thành Bài ${id - 1} trước để mở khóa bài học này.`, placement);
+    if (placement.level && levelNumber <= placement.level) {
+      return result(true, 'placement_level', `Đã mở theo kết quả HSK ${placement.level}.`, placement);
     }
 
-    if (levelNumber <= placement.level) {
-      return result(true, 'placement_level', `Đã mở theo kết quả HSK ${placement.level}.`, placement);
+    if (levelNumber === 1 && id === 1) {
+      return result(true, 'starter_path', 'Bắt đầu lộ trình từ bài đầu tiên.', placement);
     }
 
     if (id === 1) {
@@ -100,13 +94,13 @@
       if (completed[`${previousLevel}-${previousLastLesson}`]) {
         return result(true, 'next_course', 'Đã mở sau khi hoàn thành cấp trước.', placement);
       }
-      return result(false, 'previous_course', `Hãy hoàn thành ${previousLevel.toUpperCase()} trước để mở khóa cấp học này.`, placement);
+      return result(false, 'previous_course', `Hoàn thành Bài ${previousLastLesson} của HSK ${levelNumber - 1} hoặc kiểm tra trình độ đạt HSK ${levelNumber} trở lên để mở bài này.`, placement);
     }
 
     if (completed[`${normalizedLevel}-${id - 1}`]) {
       return result(true, 'sequential', 'Đã mở sau khi hoàn thành bài trước.', placement);
     }
-    return result(false, 'previous_lesson', `Hãy hoàn thành Bài ${id - 1} trước để mở khóa bài học này.`, placement);
+    return result(false, 'previous_lesson', `Hoàn thành Bài ${id - 1} hoặc kiểm tra trình độ đạt HSK ${levelNumber} trở lên để mở bài này.`, placement);
   }
 
   function getDisplayLevel(stats = {}, storage = null) {

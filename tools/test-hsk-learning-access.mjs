@@ -12,8 +12,8 @@ function storage(values = {}) {
 const noPlacement = storage();
 assert.equal(access.resolveLessonAccess({ level: 'hsk1', lessonId: 1, storage: noPlacement }).allowed, true);
 assert.equal(access.resolveLessonAccess({ level: 'hsk1', lessonId: 2, storage: noPlacement }).reason, 'previous_lesson');
-assert.equal(access.resolveLessonAccess({ level: 'hsk1', lessonId: 4, storage: noPlacement }).reason, 'placement_required');
-assert.equal(access.resolveLessonAccess({ level: 'hsk2', lessonId: 1, storage: noPlacement }).reason, 'placement_required');
+assert.equal(access.resolveLessonAccess({ level: 'hsk1', lessonId: 4, storage: noPlacement }).reason, 'previous_lesson');
+assert.equal(access.resolveLessonAccess({ level: 'hsk2', lessonId: 1, storage: noPlacement }).reason, 'previous_course');
 assert.equal(access.getDisplayLevel({ currentLevel: 'HSK 6' }, noPlacement), 1);
 
 const starterProgress = storage({ cc_local_progress: { completedLessonIds: { 'hsk1-1': true } } });
@@ -22,6 +22,22 @@ assert.equal(access.resolveLessonAccess({ level: 'hsk1', lessonId: 3, storage: s
 globalThis.CCFirebase = { getCurrentUser: () => ({ uid: 'signed-in-user' }) };
 assert.equal(access.resolveLessonAccess({ level: 'hsk1', lessonId: 2, storage: starterProgress }).allowed, false, 'signed-in users must not inherit anonymous local lesson progress');
 delete globalThis.CCFirebase;
+
+// Walking the whole curriculum must work without taking a placement test.
+const sequential = { completedLessonIds: {} };
+for (const [level, total] of Object.entries(access.COURSE_TOTALS)) {
+  for (let lessonId = 1; lessonId <= total; lessonId++) {
+    assert.equal(access.resolveLessonAccess({ level, lessonId, stats: sequential }).allowed, true);
+    if (lessonId < total) {
+      const locked = access.resolveLessonAccess({ level, lessonId: lessonId + 1, stats: sequential });
+      assert.equal(locked.allowed, false);
+      assert.match(locked.message, /kiểm tra trình độ/);
+    }
+    sequential.completedLessonIds[`${level}-${lessonId}`] = true;
+  }
+}
+assert.equal(access.resolveLessonAccess({ level: 'hsk2', lessonId: 1,
+  stats: { completedLessonIds: { 'hsk1-14': true } } }).allowed, false);
 
 const placedHsk3 = {
   placementStats: { status: 'completed', estimatedHskLevel: 3, completedAt: '2026-07-24T00:00:00.000Z' }

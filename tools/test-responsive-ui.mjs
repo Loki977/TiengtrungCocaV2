@@ -75,7 +75,7 @@ assert.match(shellCss, /\.cc-shell \[hidden\]\s*\{[^}]*display:\s*none\s*!import
 assert.match(shellCss, /\.cc-shell-mobile-toggle svg/, 'the mobile menu icon must inherit the shared SVG sizing');
 assert.match(
   shellCss,
-  /@media \(max-width:\s*899px\)[\s\S]*body\.cc-shell-ready > header\[data-cc-legacy-shell-header\]\s*\{[^}]*position:\s*relative\s*!important/s,
+  /@media not all and \(min-width:\s*900px\)[\s\S]*body\.cc-shell-ready > header\[data-cc-legacy-shell-header\]\s*\{[^}]*position:\s*relative\s*!important/s,
   'mobile website brand headers must scroll with the document'
 );
 assert.match(

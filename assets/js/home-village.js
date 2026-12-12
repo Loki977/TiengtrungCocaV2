@@ -20,22 +20,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     navigation.append(more);
 
-    const desktop = window.matchMedia('(min-width: 900px)');
     const install = document.getElementById('installApp');
-    const actions = install.parentElement;
-    function arrangeNavigation() {
-      if (desktop.matches) {
-        install.classList.replace('village-install', 'cc-shell__link');
-        install.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Cài ứng dụng';
-        more.before(install);
-      } else if (install.parentElement !== actions) {
-        install.classList.replace('cc-shell__link', 'village-install');
-        install.textContent = 'Cài ứng dụng';
-        actions.append(install);
-      }
-    }
-    arrangeNavigation();
-    desktop.addEventListener('change', arrangeNavigation);
+    install.classList.replace('village-install', 'cc-shell__link');
+    install.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Cài ứng dụng';
+    more.before(install);
   }
 
   const map = document.querySelector('.village-map');

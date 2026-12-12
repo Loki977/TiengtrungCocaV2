@@ -1,6 +1,6 @@
 import './speech-service.js?v=5';
 import { createFlightEffects, createFlightAudio } from './typing-flight.js?v=201';
-import { missions as stages, startingHealth, maxHealth, boostShots, pickupLifetime, flightPath, flightPosition, rollDrop, imageRoot } from './typing-missions.js?v=201';
+import { missions as stages, startingHealth, maxHealth, boostShots, pickupLifetime, flightPath, flightPosition, rollDrop, imageRoot } from './typing-missions.js?v=202';
 
 const $ = (id) => document.getElementById(id);
 const ui = Object.fromEntries([
@@ -711,20 +711,14 @@ function nearestTargets() {
 
 function dropFrom(target) {
   const canDropBomb = run.stage > 0 && run.elapsed >= run.nextBomb && !run.targets.some(t => t.bomb);
-  // Every pilot gets a core early, even on a run with unlucky drops.
-  run.sinceCore++;
-  const kind = run.sinceCore >= (run.coreSeen ? 8 : 4) ? 'emitter' : rollDrop(run.health, canDropBomb);
-  if (kind === 'emitter') {
-    run.coreSeen = true;
-    run.sinceCore = 0;
-  }
+  const kind = rollDrop(run.health, canDropBomb);
   if (kind === 'bomb') {
     spawn(stages[run.stage], 'bomb', positionOf(target));
     run.nextBomb = run.elapsed + 12000;
     return 'Bom xuất hiện! Gõ lần lượt hai từ để kích nổ.';
   }
   if (kind) createPickup(kind, positionOf(target));
-  return kind === 'heart' ? 'Tim đang rơi.' : kind === 'emitter' ? 'Lõi tăng nòng đang rơi.' : '';
+  return kind === 'heart' ? 'Tim đang rơi.' : '';
 }
 
 function shoot(event) {
@@ -948,7 +942,7 @@ async function start() {
     if (deck.length < 30) throw new Error('Not enough vocabulary');
     run = {
       deck, used: new Set(), targets: [], missed: new Map(), tier: 0, stage: 0, elapsed: 0,
-      score: 0, combo: 0, bestCombo: 0, health: startingHealth, barrels: 1, charges: 0, sinceCore: 0, coreSeen: false, correct: 0,
+      score: 0, combo: 0, bestCombo: 0, health: startingHealth, barrels: 1, charges: 0, correct: 0,
       drops: [], nextBomb: 0, nextVolley: 0,
       owner: gameOwner(), recordKey: recordKey(),
       mode: ui.mode.value, scale: paceScale[ui.pace.value]

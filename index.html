@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="vi">
+<html lang="vi" data-desktop="studio">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,7 +7,7 @@
     <link rel="icon" href="assets/images/brand/favicon-orange.png" type="image/png" />
     <link rel="manifest" href="cam-coca.webmanifest" />
     <link rel="apple-touch-icon" href="assets/images/brand/app-192.png" />
-    <meta name="theme-color" content="#074529" />
+    <meta name="theme-color" content="#48332f" />
     <meta property="og:title" content="Tiếng Trung Cam & Coca" />
     <meta property="og:description" content="Học tiếng Trung hiệu quả với phương pháp gamified độc đáo." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -25,8 +25,8 @@
     <template id="village-preload">
       <link rel="preload" as="image" href="assets/images/home/village/riverside.webp" media="(min-width: 900px)" fetchpriority="high">
     </template>
-    <script defer src="assets/js/home-village.js?v=2.0.1"></script>
-    <link rel="stylesheet" href="assets/css/home-village.css?v=2.0.1">
+    <script defer src="assets/js/home-village.js?v=studio-2"></script>
+    <link rel="stylesheet" href="assets/css/home-village.css?v=studio-2">
     <script type="module" src="assets/js/install-app.js?v=1"></script>
     <link rel="stylesheet" href="assets/css/data-loading.css?v=account-loading-1">
 </head>
@@ -91,7 +91,7 @@
         </div>
       </section>
       <div class="village-actions">
-        <div class="desk-art" aria-hidden="true" hidden>
+        <div class="desk-art" aria-hidden="true">
           <div class="desk-sun"></div>
           <svg viewBox="0 0 500 200" preserveAspectRatio="none">
             <path opacity=".19" d="M0 165 80 142 135 151 226 84 254 94 285 72 342 97 384 55 398 58 480 3 500 15V200H0Z"/>
@@ -100,14 +100,13 @@
           </svg>
           <div class="desk-character"></div>
         </div>
-        <div class="desk-lesson" hidden>
+        <div class="desk-lesson">
           <span class="desk-kicker">Bài học đầu tiên</span>
           <h2>Xin chào! <span lang="zh-Hans">你好</span></h2>
           <p>Học cách chào hỏi bằng tiếng Trung.</p>
           <div class="desk-meter" hidden><span data-progress-style="currentLessonProgress"></span></div>
         </div>
-        <a class="desk-start" hidden href="hsk.html?level=hsk1&amp;lesson=1"><span>Bắt đầu từ HSK 1</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
-        <a class="village-start" href="hsk.html?level=hsk1&amp;lesson=1"><span aria-hidden="true">▶</span> Bắt đầu từ HSK 1</a>
+        <a class="desk-start" href="hsk.html?level=hsk1&amp;lesson=1"><span>Bắt đầu từ HSK 1</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
         <a class="village-placement" href="hsk-placement.html" data-placement-direct>Kiểm tra trình độ</a>
         <button id="installApp" class="village-install" type="button" hidden>Cài ứng dụng</button>
       </div>
@@ -125,7 +124,7 @@
           <div><h3 data-progress="currentLessonTitle">Chưa có bài học gần đây</h3>
             <p data-progress="currentLessonMeta">Chọn một bài để bắt đầu hành trình.</p>
             <button id="continueLearningBtn" type="button">Chọn bài học →</button></div>
-          <div class="desk-goal" hidden>
+          <div class="desk-goal">
             <svg viewBox="0 0 116 116" aria-hidden="true"><circle cx="58" cy="58" r="50"/><circle cx="58" cy="58" r="50" stroke-dasharray="0 314" data-progress-ring="dailyGoal"/><path d="M65 26 36 62h19l-5 28 30-39H61Z"/></svg>
             <div>Mục tiêu hôm nay<strong><span data-progress="todayXp">0</span> <span data-progress="dailyGoal">/ 250 XP</span></strong></div>
           </div>
@@ -201,7 +200,7 @@
       </div>
     </div>
 
-    <script src="assets/js/site-shell.js?v=201-sync"></script>
+    <script src="assets/js/site-shell.js?v=studio-2"></script>
     <script src="assets/js/app.js?v=auth-modal-20260726"></script>
     <script src="assets/js/home-trailer.js?v=201"></script>
     <script type="module" src="assets/js/firebase-auth.js?v=remembered-login-1"></script>

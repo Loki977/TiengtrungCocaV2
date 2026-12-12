@@ -8,10 +8,11 @@
   const views = ['town', 'studio', 'orbit'];
   function applyDesktopView(view) {
     const root = document.documentElement;
-    document.querySelectorAll('.desk-views, .desk-lesson, .desk-start, .desk-art, .desk-goal, .sunlight')
+    document.querySelectorAll('.desk-views, .sunlight')
       .forEach(element => { element.hidden = !desktop.matches; });
     if (!desktop.matches) {
-      delete root.dataset.desktop;
+      if (viewPicker) root.dataset.desktop = 'studio';
+      else delete root.dataset.desktop;
       return;
     }
     if (!view) {
@@ -399,7 +400,7 @@
   }
 
   function isMobile() {
-    return window.matchMedia('(max-width: 899px)').matches;
+    return !desktop.matches;
   }
 
   function setExpanded(expanded, options = {}) {

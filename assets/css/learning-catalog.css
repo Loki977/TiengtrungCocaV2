@@ -13,6 +13,7 @@
   --learning-shadow: 0 5px 16px rgba(35, 46, 65, .05);
   margin: 0;
   min-height: 100vh;
+  min-height: 100dvh;
   color: var(--learning-ink);
   background: var(--learning-canvas);
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -169,6 +170,7 @@ body.learning-page.cc-shell-ready main.learning-content {
 }
 
 .learning-hero .learning-scene {
+  --learning-mascot-size: clamp(53px, 11vw, 90px);
   --learning-mascot-size: clamp(53px, 19cqi, 90px);
   container-type: inline-size;
   position: relative;
@@ -323,6 +325,7 @@ html.dark-mode .learning-card[data-tone="green"] {
   align-items: center;
   justify-content: space-between;
   gap: 4px;
+  flex-wrap: wrap;
 }
 
 .learning-card .learning-card__id {
@@ -423,7 +426,14 @@ html.dark-mode .learning-card .learning-card__title {
   }
 }
 
-@media (max-width: 899px) {
+@supports not (container-type: inline-size) {
+  .learning-selection__grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  }
+  .learning-hero .learning-scene { --learning-mascot-size: clamp(53px, 11vw, 90px); }
+}
+
+@media not all and (min-width: 900px) {
   .learning-page.cc-shell-ready.cc-shell-menu-right {
     padding-top: 0;
   }

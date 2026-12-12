@@ -40,8 +40,7 @@ export function flightPosition(target, ratio, field, reduced) {
 
 export function rollDrop(health, canDropBomb) {
   const roll = Math.random();
-  if (roll < .05) return 'emitter';
-  if (roll >= .05 && roll < .14 && health < maxHealth) return 'heart';
-  if (roll >= .14 && roll < .18 && canDropBomb) return 'bomb';
+  if (roll < .09 && health < maxHealth) return 'heart';
+  if (roll >= .09 && roll < .13 && canDropBomb) return 'bomb';
   return '';
 }
