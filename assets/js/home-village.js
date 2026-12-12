@@ -1,3 +1,7 @@
+if (document.documentElement.dataset.desktop === 'town') {
+  document.head.append(document.getElementById('village-preload').content);
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   const shell = document.getElementById('ccAccountShell');
   if (shell) {
@@ -15,6 +19,23 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!primary.has(item.dataset.ccNav)) more.append(item);
     }
     navigation.append(more);
+
+    const desktop = window.matchMedia('(min-width: 900px)');
+    const install = document.getElementById('installApp');
+    const actions = install.parentElement;
+    function arrangeNavigation() {
+      if (desktop.matches) {
+        install.classList.replace('village-install', 'cc-shell__link');
+        install.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Cài ứng dụng';
+        more.before(install);
+      } else if (install.parentElement !== actions) {
+        install.classList.replace('cc-shell__link', 'village-install');
+        install.textContent = 'Cài ứng dụng';
+        actions.append(install);
+      }
+    }
+    arrangeNavigation();
+    desktop.addEventListener('change', arrangeNavigation);
   }
 
   const map = document.querySelector('.village-map');
@@ -38,4 +59,14 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   zoomIn.addEventListener('click', () => setZoom(zoom + 0.5));
   zoomOut.addEventListener('click', () => setZoom(zoom - 0.5));
+  document.querySelector('.desk-views').addEventListener('click', event => {
+    if (!event.target.closest('button')) return;
+    if (zoom !== 1) setZoom(1);
+    if (document.documentElement.dataset.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const panels = document.querySelectorAll('.village-actions, .village-map, .village-journey, .village-practice');
+    panels.forEach((panel, index) => panel.animate?.(
+      [{ opacity: .65, translate: '0 9px' }, { opacity: 1, translate: '0 0' }],
+      { duration: 250, delay: index * 25, easing: 'ease-out', fill: 'backwards' }
+    ));
+  });
 });

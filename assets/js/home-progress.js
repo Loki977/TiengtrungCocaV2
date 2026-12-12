@@ -164,10 +164,30 @@ function renderCourses(courses) {
   });
 }
 
+function renderDesktopLesson(lesson, percent) {
+  const block = $('.desk-lesson');
+  const link = $('.desk-start');
+  if (!block || !link) return;
+  const heading = block.querySelector('h2');
+  if (lesson.empty) {
+    heading.innerHTML = 'Xin chào! <span lang="zh-Hans">你好</span>';
+  } else {
+    heading.textContent = lesson.title;
+  }
+  block.querySelector('.desk-kicker').textContent = lesson.empty
+    ? 'Bài học đầu tiên' : `${lesson.level.toUpperCase()} · ${lesson.kind === 'writing' ? 'Luyện viết' : 'Đang học'} · ${percent}%`;
+  block.querySelector('p').textContent = lesson.empty ? 'Học cách chào hỏi bằng tiếng Trung.' : lesson.meta;
+  block.querySelector('.desk-meter').hidden = lesson.empty;
+  link.href = lesson.empty ? 'hsk.html?level=hsk1&lesson=1' : lesson.href;
+  link.querySelector('span').textContent = lesson.empty ? 'Bắt đầu từ HSK 1' : 'Tiếp tục học';
+}
+
 function renderProgress(rawProgress) {
   const progress = normalizeProgress(rawProgress);
   const lesson = getResumeLesson(progress);
   const lessonPercent = Math.max(0, Math.min(100, Number(lesson.progress) || 0));
+  // A partial resume record should not inherit the sample title or description.
+  renderDesktopLesson(getResumeLesson(rawProgress || {}), lessonPercent);
   const dailyGoal = Number(progress.dailyGoal) || 250;
   const todayXp = Number(progress.todayXp) || 0;
   const ringValue = Math.max(0, Math.min(314, Math.round((todayXp / dailyGoal) * 314)));

@@ -1147,3 +1147,118 @@ html.dark-mode .cc-auth-required-note {
   .cc-shell-menu-right .cc-shell__top { justify-content: space-between; }
   .cc-shell-menu-right .cc-shell__menu { order: 1; }
 }
+
+/* Desktop navigation follows the workspace selected on the home page. */
+@media (min-width: 900px) {
+  html[data-desktop] {
+    --rail-bg: linear-gradient(165deg,#0d5042,#10382f 74%,#092e29);
+    --rail-ink: #f1fbf7;
+    --rail-detail: #bfdfd5;
+    --rail-tint: #ffdb84;
+    --rail-current: #ffe5ac;
+    --rail-selected: #223a2c;
+  }
+  html[data-desktop="studio"] {
+    --rail-bg: linear-gradient(165deg,#48332f,#352829 74%,#2b2222);
+    --rail-ink: #fff6e8;
+    --rail-detail: #e6cebe;
+    --rail-tint: #ffbe90;
+    --rail-current: #ffd7b7;
+    --rail-selected: #59281b;
+  }
+  html[data-desktop="orbit"] {
+    --rail-bg: radial-gradient(ellipse at 14% 6%,#2b2659,transparent 60%),#151931;
+    --rail-ink: #f3f1ff;
+    --rail-detail: #c0c5ef;
+    --rail-tint: #a3ecff;
+    --rail-current: #bfb5ff;
+    --rail-selected: #201643;
+  }
+  html[data-desktop] body .cc-shell {
+    --cc-shell-text: var(--rail-ink);
+    --cc-shell-muted: var(--rail-detail);
+    --cc-shell-border: #ffffff24;
+    --cc-shell-hover: #ffffff14;
+    --cc-shell-active: var(--rail-tint);
+    --cc-shell-surface-strong: #ffffff14;
+    color: var(--rail-ink);
+    background: var(--rail-bg);
+    box-shadow: 4px 0 20px #051b2510;
+    backdrop-filter: none;
+  }
+  html[data-desktop] .cc-shell .cc-shell__link {
+    color: var(--rail-ink); transition: background .2s, color .2s;
+  }
+  html[data-desktop] .cc-shell .cc-shell__link:hover,
+  html[data-desktop] .cc-shell summary:hover {
+    color: var(--rail-tint); background: var(--cc-shell-hover);
+  }
+  html[data-desktop] .cc-shell .cc-shell__link[aria-current="page"] {
+    color: var(--rail-selected); background: var(--rail-current); box-shadow: none;
+  }
+  html[data-desktop] .cc-shell .cc-shell__brand-text { color: var(--rail-tint); }
+  html[data-desktop] .cc-shell .cc-shell__vip { color: var(--rail-tint); }
+  html[data-desktop] .cc-shell .cc-shell__user-copy { color: var(--rail-ink); }
+  html[data-desktop] .cc-shell .cc-shell-settings {
+    --cc-shell-surface-strong: #fff;
+    --cc-shell-text: #26314b;
+    --cc-shell-muted: #56627a;
+    --cc-shell-border: #d4dce3;
+    --cc-shell-hover: #f5f7fb;
+    --cc-shell-active: #15634c;
+  }
+  html.dark-mode[data-desktop] .cc-shell .cc-shell-settings {
+    --cc-shell-surface-strong: #162136;
+    --cc-shell-text: #f2f6ff;
+    --cc-shell-muted: #c1ccde;
+    --cc-shell-border: #38485e;
+    --cc-shell-hover: #253550;
+    --cc-shell-active: #ffcf99;
+  }
+  html[data-desktop] body:not(.village-home) .cc-shell__nav { gap: 4px; }
+  html[data-desktop] body:not(.village-home) .cc-shell__link {
+    width: calc(var(--cc-shell-rail) - 20px);
+    min-height: 44px;
+  }
+  html[data-desktop] body:not(.village-home) .cc-shell:is(:hover,.is-expanded) .cc-shell__link { width: 100%; }
+}
+
+/* Carry the selected accent into course, practice and account views. */
+@media (min-width: 900px) {
+  html[data-desktop] {
+    --study-highlight: #10634c;
+    --study-wash: #e6f4e9;
+    --study-text: #173f35;
+  }
+  html[data-desktop="studio"] {
+    --study-highlight: #a24029;
+    --study-wash: #faead9;
+    --study-text: #472d23;
+  }
+  html[data-desktop="orbit"] {
+    --study-highlight: #5541af;
+    --study-wash: #ede9ff;
+    --study-text: #29244e;
+  }
+  html[data-desktop]:not(.dark-mode) :is(.page-hero,.deck-banner) {
+    background: radial-gradient(ellipse at 50% 15%,#fff,transparent 78%),var(--study-wash) !important;
+  }
+  html[data-desktop]:not(.dark-mode) :is(.page-hero h1,.deck-banner__title) {
+    color: var(--study-text) !important;
+  }
+  html[data-desktop] body :is(.hsk-tab,.deck-btn,.profile-tab).active {
+    color: white !important; background: var(--study-highlight) !important;
+  }
+  html[data-desktop] body :is(.hsk-tab,.deck-btn,.profile-tab):focus-visible {
+    outline: 3px solid var(--cc-shell-focus); outline-offset: 2px;
+  }
+  html[data-desktop] .fc-page .deck-banner { padding-block: 28px 24px !important; }
+  html[data-desktop] .fc-page .deck-banner__title { transform: none; margin-bottom: 18px !important; }
+  html[data-desktop] .fc-page .deck-selector { margin-bottom: 20px !important; }
+  html[data-desktop] body:not(.village-home):has(.cc-ai-chat-launcher) .cc-shell__footer { padding-top: 68px; }
+  html[data-desktop] body.cc-shell-ready:not(.village-home) .cc-ai-chat-launcher {
+    inset: auto auto 68px 10px; width: 52px; height: 60px; z-index: 5001;
+  }
+  html[data-desktop] body.cc-shell-ready .cc-ai-chat-launcher__badge { width: 10px; height: 10px; border-width: 1px; }
+  html[data-desktop] body:has(.cc-shell-settings.is-open) .cc-ai-chat-launcher { visibility: hidden; }
+}

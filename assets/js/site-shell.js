@@ -3,8 +3,46 @@
 
   if (window.CCSiteShell) return;
 
+  const desktop = window.matchMedia('(min-width: 900px)');
+  const viewKey = 'cc_desktopView';
+  const views = ['town', 'studio', 'orbit'];
+  function applyDesktopView(view) {
+    const root = document.documentElement;
+    document.querySelectorAll('.desk-views, .desk-lesson, .desk-start, .desk-art, .desk-goal, .sunlight')
+      .forEach(element => { element.hidden = !desktop.matches; });
+    if (!desktop.matches) {
+      delete root.dataset.desktop;
+      return;
+    }
+    if (!view) {
+      try { view = localStorage.getItem(viewKey); } catch (_) { /* Use the default. */ }
+    }
+    root.dataset.desktop = views.includes(view) ? view : 'studio';
+    document.querySelectorAll('.desk-views button').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.view === root.dataset.desktop));
+    });
+  }
+  const viewPicker = document.querySelector('.desk-views');
+  const previewView = viewPicker && new URLSearchParams(location.search).get('view');
+  applyDesktopView(views.includes(previewView) ? previewView : null);
+  desktop.addEventListener('change', () => {
+    applyDesktopView();
+    if (shell) setExpanded(false, { restoreFocus: false });
+  });
+  viewPicker?.addEventListener('click', event => {
+    const view = event.target.closest('button')?.dataset.view;
+    if (!desktop.matches || !views.includes(view)) return;
+    applyDesktopView(view);
+    try { localStorage.setItem(viewKey, view); } catch (_) { /* Session-only view. */ }
+    if (views.includes(previewView)) {
+      const url = new URL(location.href);
+      url.searchParams.set('view', view);
+      history.replaceState(history.state, '', url);
+    }
+  });
+
   const scriptUrl = document.currentScript?.src || new URL('assets/js/site-shell.js', document.baseURI).href;
-  const stylesheetUrl = new URL('../css/app-shell.css?v=auth-unified-1', scriptUrl).href;
+  const stylesheetUrl = new URL('../css/app-shell.css?v=201-sync', scriptUrl).href;
   const aiChatScriptUrl = new URL('./ai-chat.js?v=cam-thu-ky-2', scriptUrl).href;
   const brandLogoUrl = new URL('../images/brand/site-logo.webp', scriptUrl).href;
   const faviconUrl = new URL('../images/brand/favicon-orange.png', scriptUrl).href;

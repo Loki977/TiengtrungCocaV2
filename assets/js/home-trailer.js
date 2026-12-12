@@ -133,5 +133,6 @@
   }
   syncDesktop();
   desktop.addEventListener('change', syncDesktop);
-  openTrailer();
+  const preview = new URLSearchParams(location.search).get("view");
+  if (!["town", "studio", "orbit"].includes(preview)) openTrailer();
 })();

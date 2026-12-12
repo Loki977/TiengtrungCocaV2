@@ -19,12 +19,14 @@
     <link rel="stylesheet" href="assets/css/home-trailer.css?v=3" />
     <link rel="stylesheet" href="assets/css/responsive.css" />
     <link rel="stylesheet" href="assets/css/dark-mode.css?v=2" />
-    <link rel="stylesheet" href="assets/css/app-shell.css?v=cam-thu-ky-1" />
+    <link rel="stylesheet" href="assets/css/app-shell.css?v=201-sync" />
     <link rel="stylesheet" href="assets/css/hsk-placement-invite.css" />
     <script src="assets/js/dark-mode.js"></script>
-    <link rel="preload" as="image" href="assets/images/home/village/riverside.webp" media="(min-width: 900px)" fetchpriority="high">
-    <link rel="stylesheet" href="assets/css/home-village.css?v=mobile-destinations-1">
-    <script defer src="assets/js/home-village.js?v=2"></script>
+    <template id="village-preload">
+      <link rel="preload" as="image" href="assets/images/home/village/riverside.webp" media="(min-width: 900px)" fetchpriority="high">
+    </template>
+    <script defer src="assets/js/home-village.js?v=2.0.1"></script>
+    <link rel="stylesheet" href="assets/css/home-village.css?v=2.0.1">
     <script type="module" src="assets/js/install-app.js?v=1"></script>
     <link rel="stylesheet" href="assets/css/data-loading.css?v=account-loading-1">
 </head>
@@ -45,11 +47,20 @@
       <header class="village-intro">
         <h1>Hôm nay mình học gì?<i aria-hidden="true"></i></h1>
         <p>Học tiếng Trung mỗi ngày cùng <strong>Cam&amp;Coca</strong></p>
+        <div class="desk-views" role="group" aria-label="Giao diện trên máy tính" hidden>
+          <button type="button" data-view="town" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V11m14 0v10M9 21v-6h6v6M2 10q7 0 10-7 3 7 10 7l-3 1H5Z"/></svg>Phố cổ</button>
+          <button type="button" data-view="studio" aria-pressed="true" title="Thư phòng · Giao diện mặc định">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></svg>Thư phòng</button>
+          <button type="button" data-view="orbit" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><ellipse cx="12" cy="12" rx="12" ry="3" transform="rotate(-30 12 12)"/></svg>Ngân hà</button>
+        </div>
       </header>
       <section class="village-map" aria-label="Khu học tập">
         <div class="village-viewport" id="village-viewport">
           <div class="village-scene">
             <div class="village-landscape" role="img" aria-label="Coca đeo ba lô đi dọc bờ kênh, qua các hiệu sách và cầu đá."></div>
+            <div class="sunlight" aria-hidden="true" hidden><i></i><i></i><i></i><i></i><i></i></div>
             <nav class="village-stops" aria-label="Chọn hoạt động học">
               <a class="village-stop stop-course" href="hsk.html">
                 <svg class="stop-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"></path><path d="M4 5.5v16M8 7h7"></path></svg>
@@ -80,6 +91,22 @@
         </div>
       </section>
       <div class="village-actions">
+        <div class="desk-art" aria-hidden="true" hidden>
+          <div class="desk-sun"></div>
+          <svg viewBox="0 0 500 200" preserveAspectRatio="none">
+            <path opacity=".19" d="M0 165 80 142 135 151 226 84 254 94 285 72 342 97 384 55 398 58 480 3 500 15V200H0Z"/>
+            <path opacity=".27" d="M0 190 145 139 180 150 250 109 301 138 391 80 422 93 500 42V200H0Z"/>
+            <path opacity=".4" d="M0 200 96 172 213 183 318 146 359 163 500 98V200Z"/>
+          </svg>
+          <div class="desk-character"></div>
+        </div>
+        <div class="desk-lesson" hidden>
+          <span class="desk-kicker">Bài học đầu tiên</span>
+          <h2>Xin chào! <span lang="zh-Hans">你好</span></h2>
+          <p>Học cách chào hỏi bằng tiếng Trung.</p>
+          <div class="desk-meter" hidden><span data-progress-style="currentLessonProgress"></span></div>
+        </div>
+        <a class="desk-start" hidden href="hsk.html?level=hsk1&amp;lesson=1"><span>Bắt đầu từ HSK 1</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
         <a class="village-start" href="hsk.html?level=hsk1&amp;lesson=1"><span aria-hidden="true">▶</span> Bắt đầu từ HSK 1</a>
         <a class="village-placement" href="hsk-placement.html" data-placement-direct>Kiểm tra trình độ</a>
         <button id="installApp" class="village-install" type="button" hidden>Cài ứng dụng</button>
@@ -98,6 +125,10 @@
           <div><h3 data-progress="currentLessonTitle">Chưa có bài học gần đây</h3>
             <p data-progress="currentLessonMeta">Chọn một bài để bắt đầu hành trình.</p>
             <button id="continueLearningBtn" type="button">Chọn bài học →</button></div>
+          <div class="desk-goal" hidden>
+            <svg viewBox="0 0 116 116" aria-hidden="true"><circle cx="58" cy="58" r="50"/><circle cx="58" cy="58" r="50" stroke-dasharray="0 314" data-progress-ring="dailyGoal"/><path d="M65 26 36 62h19l-5 28 30-39H61Z"/></svg>
+            <div>Mục tiêu hôm nay<strong><span data-progress="todayXp">0</span> <span data-progress="dailyGoal">/ 250 XP</span></strong></div>
+          </div>
           <dl><div><dt>Ngày liên tiếp</dt><dd data-progress="streak">0</dd></div><div><dt>Tổng XP</dt><dd data-progress="xp">0</dd></div><div><dt>Bài hoàn thành</dt><dd data-progress="completedLessons">0</dd></div></dl>
         </div>
         <nav class="village-more" aria-label="Luyện tập thêm"><a href="challenge.html">Thử thách hôm nay →</a><a href="ThiThu.html">Thi thử HSK →</a></nav>
@@ -170,13 +201,13 @@
       </div>
     </div>
 
-    <script src="assets/js/site-shell.js?v=remembered-login-1"></script>
+    <script src="assets/js/site-shell.js?v=201-sync"></script>
     <script src="assets/js/app.js?v=auth-modal-20260726"></script>
-    <script src="assets/js/home-trailer.js?v=4"></script>
+    <script src="assets/js/home-trailer.js?v=201"></script>
     <script type="module" src="assets/js/firebase-auth.js?v=remembered-login-1"></script>
     <script type="module" src="assets/js/hsk-placement-invite.js"></script>
   <script type="module" src="assets/js/access-logger.js"></script>
-    <script type="module" src="assets/js/home-progress.js?v=2"></script>
+    <script type="module" src="assets/js/home-progress.js?v=201"></script>
     
   </body>
 </html>
